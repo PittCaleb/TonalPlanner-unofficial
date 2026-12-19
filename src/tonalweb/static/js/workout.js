@@ -72,7 +72,9 @@
         var link = document.createElement(filter ? "a" : "b");
         link.textContent = value;
         if (filter) {
-          link.href = "/workouts?" + new URLSearchParams([[filter, value]]).toString();
+          link.href = filter === "coach" && workout.coachId
+            ? "/coaches/" + encodeURIComponent(workout.coachId)
+            : "/workouts?" + new URLSearchParams([[filter, value]]).toString();
           link.title = "Every workout " + (filter === "coach" ? "with " : "in ") + value;
         }
         part.appendChild(link);

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 7
+DATA_VERSION = 8
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"]
@@ -204,6 +204,10 @@ def workout_labels(
         "level": _clean(summary.get("level")) or _clean(preview.get("level")),
         "program": program,
         "coach": coach,
+        "programId": library.get("programId"),
+        "coachId": library.get("coachId"),
+        "week": library.get("week"),
+        "day": library.get("day"),
         "source": source,
         "guided": guided,
         "inProgram": bool(summary.get("isInProgram")) or bool(program),

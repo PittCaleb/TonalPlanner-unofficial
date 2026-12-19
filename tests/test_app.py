@@ -25,6 +25,7 @@ class FakeTonalClient:
     feed_error = None
     library_error = None
     library_calls = 0
+    coaches_error = None
     catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
@@ -88,10 +89,15 @@ class FakeTonalClient:
         return {"id": workout_id, "title": "WO1 (W1D1)", "programId": "p-1", "coachId": "c-1"}
 
     def get_program(self, program_id):
-        return {"id": program_id, "name": "The Blueprint"}
+        return {"id": program_id, "name": "The Blueprint", "weeks": 1, "workoutsPerWeek": 2, "coachId": "c-1",
+                "programWorkouts": [{"workoutId": "lib-1", "programWeek": 1, "programDay": 1},
+                                    {"workoutId": "lib-2", "programWeek": 1, "programDay": 2}]}
 
     def get_coaches(self):
-        return [{"id": "c-1", "name": "Kim Lee"}, {"id": "c-2", "firstName": "Sam", "lastName": "Ray"}, "junk"]
+        if FakeTonalClient.coaches_error:
+            raise FakeTonalClient.coaches_error
+        return [{"id": "c-1", "name": "Kim Lee", "trainingStyle": "Driven", "about": "Strong & steady.",
+                 "instagramHandle": "kimlee"}, {"id": "c-2", "firstName": "Sam", "lastName": "Ray", "isGuest": True}, "junk"]
 
     def get_custom_workouts(self, offset=0, limit=100):
         return [{"id": "my-own"}] if offset == 0 else []
@@ -130,6 +136,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.feed_error = None
     FakeTonalClient.library_error = None
     FakeTonalClient.library_calls = 0
+    FakeTonalClient.coaches_error = None
     FakeTonalClient.catalog_calls = 0
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
@@ -303,7 +310,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="7"' in page.text
+    assert 'data-version="8"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -312,7 +319,7 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 7
+    assert data["version"] == 8
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
@@ -431,7 +438,7 @@ def test_workouts_page_renders_the_table_shell(client):
     sign_in(client)
     page = client.get("/workouts").text
     assert 'id="workouts-table"' in page
-    assert 'data-version="7"' in page
+    assert 'data-version="8"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):
@@ -444,7 +451,7 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert 'href="/movements/m-bench"' in text
     assert "30m" in text
     assert 'href="/workouts?program=The%20Blueprint"' in text
-    assert 'href="/workouts?coach=Kim%20Lee"' in text
+    assert 'href="/coaches/c-1"' in text
     assert "Arm angle: Low" in text
     assert 'class="mode mode-e"' in text
     assert "+15.0" in text
@@ -462,3 +469,85 @@ def test_workout_page_reports_tonal_errors(client):
     response = client.get("/workouts/broken")
     assert response.status_code == 502
     assert "couldn" in response.text
+
+
+
+# --- Coaches ---
+
+@pytest.mark.parametrize("path", ["/coaches", "/coaches/c-1"])
+def test_coach_pages_need_sign_in(client, path):
+    assert client.get(path).status_code == 303
+
+
+@pytest.mark.parametrize("path", ["/api/coaches", "/api/programs?ids=p-1"])
+def test_catalog_apis_need_sign_in(client, path):
+    response = client.get(path)
+    assert response.status_code == 401
+    assert response.json() == {"error": "signed_out"}
+
+
+def test_coaches_page_renders_the_table_shell(client):
+    sign_in(client)
+    page = client.get("/coaches")
+    assert page.status_code == 200
+    assert 'id="coaches-table"' in page.text
+    assert 'href="/coaches"' in page.text
+
+
+def test_coach_page_shows_the_profile(client):
+    sign_in(client)
+    page = client.get("/coaches/c-1")
+    assert page.status_code == 200
+    assert "Kim Lee" in page.text
+    assert "Driven" in page.text
+    assert "Strong &amp; steady." in page.text
+    assert 'href="https://www.instagram.com/kimlee/"' in page.text
+    assert 'data-coach="c-1"' in page.text
+
+
+def test_unknown_coach_is_a_404(client):
+    sign_in(client)
+    page = client.get("/coaches/nobody")
+    assert page.status_code == 404
+    assert "doesn" in page.text
+
+
+def test_coach_page_signs_out_on_expired_token(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.coaches_error = TonalAuthError("expired")
+    response = client.get("/coaches/c-1", follow_redirects=False)
+    assert response.status_code in (302, 303)
+
+
+def test_coaches_api_lists_profiles(client):
+    sign_in(client)
+    coaches = client.get("/api/coaches").json()["coaches"]
+    assert coaches["c-1"]["trainingStyle"] == "Driven"
+    assert coaches["c-2"]["name"] == "Sam Ray"
+    assert coaches["c-2"]["guest"] is True
+
+
+def test_programs_api_returns_sessions(client):
+    sign_in(client)
+    programs = client.get("/api/programs?ids=p-1,,p-1").json()["programs"]
+    assert programs["p-1"]["name"] == "The Blueprint"
+    assert [s["workoutId"] for s in programs["p-1"]["sessions"]] == ["lib-1", "lib-2"]
+
+
+def test_catalog_api_signs_out_on_expired_token(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.coaches_error = TonalAuthError("expired")
+    response = client.get("/api/coaches")
+    assert response.status_code == 401
+    assert COOKIE_NAME in response.headers.get("set-cookie", "")
+
+
+def test_history_carries_coach_and_program_ids(client):
+    sign_in(client)
+    workout = client.get("/api/movement-history").json()["workouts"][0]
+    assert (workout["coachId"], workout["programId"], workout["workoutId"]) == ("c-1", "p-1", "lib-1")
+
+
+def test_workout_page_links_the_coach_page(client):
+    sign_in(client)
+    assert 'href="/coaches/c-1"' in client.get("/workouts/w-1").text

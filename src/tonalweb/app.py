@@ -267,6 +267,52 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "workouts.html", session=session)
 
+    @app.get("/coaches", response_class=HTMLResponse)
+    def coaches_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "coaches.html", session=session)
+
+    @app.get("/coaches/{coach_id}", response_class=HTMLResponse)
+    def coach_page(request: Request, coach_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        client = client_for(session)
+        try:
+            coach = library.coaches(client).get(coach_id)
+        except TonalAuthError:
+            return signed_out()
+        finally:
+            client.close()
+        return render(request, "coach.html", status_code=200 if coach else 404, session=session,
+                      coach=coach, coach_id=coach_id)
+
+    def catalog_json(request: Request, load):
+        """Tonal catalog records as JSON, for pages that join them with the history in the browser."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        client = client_for(session)
+        try:
+            return load(client)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        finally:
+            client.close()
+
+    @app.get("/api/coaches")
+    def coaches_api(request: Request):
+        return catalog_json(request, lambda client: {"coaches": library.coaches(client)})
+
+    @app.get("/api/programs")
+    def programs_api(request: Request, ids: str = ""):
+        wanted = [i for i in ids.split(",") if i][:MAX_PROGRAMS_PER_REQUEST]
+        return catalog_json(request, lambda client: {"programs": library.programs(client, wanted)})
+
     @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
     def workout_page(request: Request, activity_id: str):
         session = current_session(request)
@@ -332,6 +378,9 @@ def optional_list(fetch, what: str, *args) -> list:
         logger.warning("%s could not be loaded: %s", what, type(error).__name__)
         return []
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
+
+
+MAX_PROGRAMS_PER_REQUEST = 100
 
 
 def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:

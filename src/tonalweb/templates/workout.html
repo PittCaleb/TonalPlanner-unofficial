@@ -32,7 +32,7 @@
       <p class="workout-byline" id="workout-byline"{% if not (workout.program or workout.coach) %} hidden{% endif %}>
         {%- if workout.program %}<span>Program <a href="/workouts?program={{ workout.program | urlencode }}" title="Every workout in {{ workout.program }}">{{ workout.program }}</a></span>{% endif %}
         {%- if workout.program and workout.coach %} &middot; {% endif %}
-        {%- if workout.coach %}<span>Coach <a href="/workouts?coach={{ workout.coach | urlencode }}" title="Every workout with {{ workout.coach }}">{{ workout.coach }}</a></span>{% endif -%}
+        {%- if workout.coach %}<span>Coach <a href="{% if workout.coachId %}/coaches/{{ workout.coachId | urlencode }}{% else %}/workouts?coach={{ workout.coach | urlencode }}{% endif %}" title="Everything you've done with {{ workout.coach }}">{{ workout.coach }}</a></span>{% endif -%}
       </p>
     </div>
 

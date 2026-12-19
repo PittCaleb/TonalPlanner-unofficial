@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Coaches · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/coaches.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="coaches-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Coaches</p>
+        <h1 class="dash-title">Everyone you've trained with.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="filters" role="search" aria-label="Filter coaches">
+      <label class="filter filter-search">
+        <span>Search</span>
+        <input type="search" id="f-search" placeholder="Coach or program" autocomplete="off">
+      </label>
+      <label class="filter">
+        <span>When</span>
+        <select id="f-window">
+          <option value="all">All time</option>
+          <option value="365">Last 12 months</option>
+          <option value="90">Last 90 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <div id="coaches-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="coach-kpis"></div>
+
+      <div class="table-notes table-notes-spaced">
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a coach for their programs and every workout you did with them.</p>
+      </div>
+      <div class="table-wrap" id="table-wrap">
+        <table class="data-table" id="coaches-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="name" class="col-text">Coach</th>
+              <th scope="col" data-sort="style" class="col-text">Style</th>
+              <th scope="col" data-sort="workouts" class="col-num">Workouts</th>
+              <th scope="col" data-sort="share" class="col-text">Share of coached workouts</th>
+              <th scope="col" data-sort="programs" class="col-num">Programs</th>
+              <th scope="col" data-sort="seconds" class="col-num">Time</th>
+              <th scope="col" data-sort="volume" class="col-num">Volume (lbs)</th>
+              <th scope="col" data-sort="prs" class="col-num">1RM PRs</th>
+              <th scope="col" data-sort="first" class="col-num">First</th>
+              <th scope="col" data-sort="last" class="col-num">Last</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted table-empty" id="table-empty" hidden>No coaches match these filters.</p>
+      </div>
+      <p class="muted small-print" id="uncoached-note"></p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

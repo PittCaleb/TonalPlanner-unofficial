@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ coach.name if coach else "Coach" }} · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/coach.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="coach-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
+       data-coach="{{ coach_id }}" data-name="{{ coach.name if coach else '' }}">
+    <p class="crumbs"><a href="/coaches" id="back-link">&larr; All coaches</a></p>
+
+    {% if not coach %}
+      <div class="alert alert-error">Tonal doesn't have a coach with that ID.</div>
+    {% else %}
+
+    <div class="coach-head">
+      <div>
+        <p class="section-kicker">Coach{% if coach.trainingStyle %} &middot; {{ coach.trainingStyle }}{% endif %}</p>
+        <h1 class="dash-title">{{ coach.name }}</h1>
+        <ul class="tags" aria-label="About this coach">
+          {% if coach.guest %}<li class="tag">Guest coach</li>{% endif %}
+          {% if not coach.active %}<li class="tag tag-quiet">No longer on Tonal</li>{% endif %}
+          {% if coach.instagram %}<li class="tag"><a href="https://www.instagram.com/{{ coach.instagram | urlencode }}/" rel="noopener noreferrer" target="_blank">@{{ coach.instagram }}</a></li>{% endif %}
+        </ul>
+      </div>
+      {% if coach.about %}<p class="coach-about">{{ coach.about }}</p>{% endif %}
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+    <p class="muted" id="coach-none" hidden></p>
+
+    <div id="coach-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="coach-kpis"></div>
+
+      <figure class="chart-card chart-card-wide">
+        <figcaption>
+          <h2 class="info-title">Workouts with {{ coach.name }}, by month</h2>
+          <span class="muted" id="chart-note"></span>
+        </figcaption>
+        <div class="chart" id="month-chart"></div>
+      </figure>
+
+      <h2 class="dash-sub">Programs</h2>
+      <p class="muted" id="programs-note">Each square is one session of the program; filled ones you've done. Click one to open that workout.</p>
+      <div class="program-grid" id="program-cards"></div>
+
+      <div id="singles" hidden>
+        <h2 class="dash-sub">Single workouts</h2>
+        <p class="muted">Workouts with {{ coach.name }} outside a program, most done first.</p>
+        <div class="table-wrap">
+          <table class="data-table" id="singles-table">
+            <thead><tr>
+              <th scope="col" class="col-text">Workout</th>
+              <th scope="col" class="col-num">Times</th>
+              <th scope="col" class="col-num">Avg volume (lbs)</th>
+              <th scope="col" class="col-num">Best volume (lbs)</th>
+              <th scope="col" class="col-num">Last done</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 class="dash-sub">Every workout</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="coach-workouts">
+          <thead><tr>
+            <th scope="col" class="col-text">Date</th>
+            <th scope="col" class="col-text">Program</th>
+            <th scope="col" class="col-text">Workout</th>
+            <th scope="col" class="col-num">Time</th>
+            <th scope="col" class="col-num">Movements</th>
+            <th scope="col" class="col-num">Volume (lbs)</th>
+            <th scope="col" class="col-num">PRs</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

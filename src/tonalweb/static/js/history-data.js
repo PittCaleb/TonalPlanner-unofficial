@@ -89,7 +89,29 @@
       : { year: "numeric", month: "short", day: "numeric" });
   }
 
+  function fmtDuration(seconds) {
+    if (!seconds) return "—";
+    var minutes = Math.round(seconds / 60);
+    var hours = Math.floor(minutes / 60);
+    return hours ? hours + "h " + String(minutes % 60).padStart(2, "0") + "m" : minutes + "m";
+  }
+
+  // Tonal's catalog records (coaches, programs) as JSON; a 401 sends you to sign in.
+  function getJson(url) {
+    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (response) {
+      if (response.status === 401) {
+        clearAll();
+        window.location.href = "/login";
+        throw new Error("Your session ended. Please sign in again.");
+      }
+      if (!response.ok) throw new Error("We couldn't reach Tonal just now. Try again in a minute.");
+      return response.json();
+    });
+  }
+
   window.TonalWebHistory = {
+    fmtDuration: fmtDuration,
+    getJson: getJson,
     load: load,
     clearAll: clearAll,
     sessionsOf: sessionsOf,
