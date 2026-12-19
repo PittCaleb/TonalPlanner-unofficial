@@ -285,6 +285,28 @@
     return wrap;
   }
 
+  // The all-time best session for 1RM and for volume (the first one, if tied), whatever range is shown.
+  function allTimePrs() {
+    var prs = { best1rm: null, volume: null };
+    allSessions.forEach(function (s) {
+      if (s.best1rm > 0 && (!prs.best1rm || s.best1rm > prs.best1rm.best1rm)) prs.best1rm = s;
+      if (s.volume > 0 && (!prs.volume || s.volume > prs.volume.volume)) prs.volume = s;
+    });
+    return prs;
+  }
+
+  function withPr(text, isPr, title) {
+    if (!isPr) return text;
+    var wrap = document.createDocumentFragment();
+    var badge = document.createElement("span");
+    badge.className = "delta delta-pr";
+    badge.textContent = "PR";
+    badge.title = title;
+    wrap.appendChild(badge);
+    wrap.appendChild(document.createTextNode(" " + text));
+    return wrap;
+  }
+
   function renderSessions(sessions) {
     var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList"];
     var key = keys[sessionSort.index];
@@ -292,13 +314,17 @@
       var r = key === "date" ? (a.date + a.time).localeCompare(b.date + b.time) : a[key] - b[key];
       return sessionSort.dir === "asc" ? r : -r;
     });
+    var prs = allTimePrs();
     var fragment = document.createDocumentFragment();
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
+      if (s === prs.best1rm) tr.className = "row-pr";
+      var volume = withPr(H.fmtNumber(s.volume), s === prs.volume, "Volume PR: your biggest session");
+      var best = withPr(s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", s === prs.best1rm, "1RM PR: your best estimated 1RM");
       [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"],
         [setListCell(s.setList), "col-perset"],
-        [H.fmtNumber(s.volume), "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
-        [s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", "col-num"]].forEach(function (c) {
+        [volume, "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
+        [best, "col-num"]].forEach(function (c) {
         var td = document.createElement("td");
         if (c[0] instanceof Node) td.appendChild(c[0]); else td.textContent = c[0];
         if (c[1]) td.className = c[1];

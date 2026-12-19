@@ -311,6 +311,8 @@ th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
 .row-link:hover a { color: var(--accent); }
 .delta { font-size: .75rem; font-weight: 700; color: var(--muted); }
 .delta-pr { color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 7px; }
+.row-pr td { background: rgba(200, 240, 49, .08); }
+.row-pr td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
 .empty { color: var(--muted); padding: 24px; margin: 0; }
 .table-hint { color: var(--muted); font-size: .85rem; margin: 0 0 10px; }
 .table-hint::before { content: "↕ "; color: var(--accent); }
