@@ -62,6 +62,27 @@
         tags.appendChild(li);
       });
     }
+    var byline = document.getElementById("workout-byline");
+    if (workout && byline && (workout.program || workout.coach || workout.source)) {
+      var addPart = function (label, value, filter) {
+        if (!value) return;
+        if (byline.children.length) byline.appendChild(document.createTextNode(" · "));
+        var part = document.createElement("span");
+        part.appendChild(document.createTextNode(label + " "));
+        var link = document.createElement(filter ? "a" : "b");
+        link.textContent = value;
+        if (filter) {
+          link.href = "/workouts?" + new URLSearchParams([[filter, value]]).toString();
+          link.title = "Every workout " + (filter === "coach" ? "with " : "in ") + value;
+        }
+        part.appendChild(link);
+        byline.appendChild(part);
+      };
+      addPart("Program", workout.program, "program");
+      addPart("Coach", workout.coach, "coach");
+      addPart("Source", workout.source, "source");
+      byline.hidden = false;
+    }
     if (workout && workout.prs.length) {
       var prNote = document.getElementById("workout-prs");
       if (prNote) prNote.textContent = workout.prs.length + " 1RM PR" + (workout.prs.length > 1 ? "s" : "");

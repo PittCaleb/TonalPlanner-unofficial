@@ -17,7 +17,7 @@
       <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
     </div>
 
-    <div class="filters" role="search" aria-label="Filter workouts">
+    <div class="filters filters-compact" role="search" aria-label="Filter workouts">
       <label class="filter filter-search">
         <span>Search</span>
         <input type="search" id="f-search" placeholder="Workout or movement" autocomplete="off">
@@ -31,7 +31,9 @@
           <option value="30">Last 30 days</option>
         </select>
       </label>
-      <label class="filter"><span>Type</span><select id="f-type"><option value="">Any</option></select></label>
+      <label class="filter"><span>Source</span><select id="f-source"><option value="">Any</option></select></label>
+      <label class="filter"><span>Program</span><select id="f-program"><option value="">Any</option></select></label>
+      <label class="filter"><span>Coach</span><select id="f-coach"><option value="">Any</option></select></label>
       <label class="filter"><span>Target</span><select id="f-target"><option value="">Any</option></select></label>
       <label class="filter"><span>Body</span><select id="f-body"><option value="">Any</option></select></label>
       <label class="filter">
@@ -51,10 +53,11 @@
     <div class="alert alert-error" id="history-error" hidden></div>
 
     <div id="workouts-body" hidden>
+      <div class="focus-banner" id="focus-banner" hidden></div>
       <div class="kpi-grid kpi-grid-wide" id="workout-kpis"></div>
 
       <div class="table-notes table-notes-spaced">
-        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a workout for every block, movement and set.</p>
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a workout for every block, movement and set; click a program or coach to see only theirs.</p>
         <p class="mode-key"><span><span class="delta delta-pr">PR</span>a new best estimated 1RM on a movement</span></p>
       </div>
       <div class="table-wrap" id="table-wrap">
@@ -63,7 +66,9 @@
             <tr>
               <th scope="col" data-sort="when" class="col-text">Date</th>
               <th scope="col" data-sort="name" class="col-text">Workout</th>
-              <th scope="col" data-sort="kind" class="col-text">Type</th>
+              <th scope="col" data-sort="program" class="col-text">Program</th>
+              <th scope="col" data-sort="coach" class="col-text">Coach</th>
+              <th scope="col" data-sort="source" class="col-text">Source</th>
               <th scope="col" data-sort="duration" class="col-num">Time</th>
               <th scope="col" data-sort="movementCount" class="col-num">Movements</th>
               <th scope="col" data-sort="sets" class="col-num">Sets</th>

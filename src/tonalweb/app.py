@@ -239,6 +239,9 @@ def create_app(
             movements = catalog.get(client)
             activities = client.get_all_workout_activities()
             summaries = all_workout_summaries(client)
+            # get_all_activities is newer than some pytonal installs; without it, names just stay off.
+            feed = optional_list(getattr(client, "get_all_activities", list), "Program and coach names")
+            custom_ids = [w.get("id") for w in optional_list(all_custom_workouts, "Custom workouts", client)]
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
             response.delete_cookie(COOKIE_NAME, path="/")
@@ -249,7 +252,7 @@ def create_app(
         finally:
             client.close()
 
-        history = build_movement_history(activities, movements, summaries)
+        history = build_movement_history(activities, movements, summaries, feed, custom_ids)
         history["userId"] = session.user_id
         return history
 
@@ -310,6 +313,30 @@ def all_workout_summaries(client: TonalClient, page_size: int = 100) -> list:
     except requests.RequestException as error:
         logger.warning("Workout names could not be loaded: %s", type(error).__name__)
     return summaries
+
+
+def optional_list(fetch, what: str, *args) -> list:
+    """Calls fetch, but a failure only leaves that extra detail out."""
+    try:
+        result = fetch(*args)
+    except TonalAuthError:
+        raise
+    except requests.RequestException as error:
+        logger.warning("%s could not be loaded: %s", what, type(error).__name__)
+        return []
+    return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
+
+
+def all_custom_workouts(client: TonalClient, page_size: int = 100) -> list:
+    """Every custom workout the user has saved."""
+    workouts: list = []
+    for _ in range(50):
+        page = client.get_custom_workouts(offset=len(workouts), limit=page_size)
+        page = page if isinstance(page, list) else []
+        workouts.extend(page)
+        if len(page) < page_size:
+            break
+    return workouts
 
 
 def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:

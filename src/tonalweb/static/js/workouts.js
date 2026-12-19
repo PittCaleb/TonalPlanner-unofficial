@@ -24,13 +24,15 @@
   var filters = {
     q: document.getElementById("f-search"),
     w: document.getElementById("f-window"),
-    type: document.getElementById("f-type"),
+    source: document.getElementById("f-source"),
+    program: document.getElementById("f-program"),
+    coach: document.getElementById("f-coach"),
     target: document.getElementById("f-target"),
     body: document.getElementById("f-body"),
     prs: document.getElementById("f-prs")
   };
-  var DEFAULTS = { q: "", w: "all", type: "", target: "", body: "", prs: "" };
-  var TEXT_COLUMNS = { name: true, kind: true };
+  var DEFAULTS = { q: "", w: "all", source: "", program: "", coach: "", target: "", body: "", prs: "" };
+  var TEXT_COLUMNS = { name: true, program: true, coach: true, source: true };
 
   var data = null;
   var movementsById = {};
@@ -76,10 +78,12 @@
 
   function populateOptions() {
     var pending = new URLSearchParams(window.location.search);
-    fillSelect(filters.type, uniqueSorted(data.workouts.map(function (w) { return w.type; })));
+    fillSelect(filters.source, uniqueSorted(data.workouts.map(function (w) { return w.source; })));
+    fillSelect(filters.program, uniqueSorted(data.workouts.map(function (w) { return w.program; })));
+    fillSelect(filters.coach, uniqueSorted(data.workouts.map(function (w) { return w.coach; })));
     fillSelect(filters.target, uniqueSorted(data.workouts.map(function (w) { return w.targetArea; })));
     fillSelect(filters.body, uniqueSorted(data.movements.map(function (m) { return m.sessions.length ? m.bodyRegion : null; })));
-    ["type", "target", "body"].forEach(function (name) { if (pending.has(name)) filters[name].value = pending.get(name); });
+    ["source", "program", "coach", "target", "body"].forEach(function (name) { if (pending.has(name)) filters[name].value = pending.get(name); });
   }
 
   function toRow(workout) {
@@ -89,21 +93,26 @@
       id: workout.id,
       when: workout.date + " " + workout.time,
       name: workout.name || "Workout",
-      kind: [workout.type, workout.targetArea].filter(Boolean).join(" · "),
+      program: workout.program || "",
+      coach: workout.coach || "",
+      source: workout.source || "",
       duration: workout.duration,
       movementCount: workout.movements.length,
       sets: workout.sets,
       volume: workout.volume,
       prCount: workout.prs.length,
       regions: regionsOf(workout),
-      search: [workout.name, workout.type, workout.targetArea, workout.level].concat(names).join(" ").toLowerCase()
+      search: [workout.name, workout.type, workout.targetArea, workout.level, workout.program, workout.coach,
+        workout.source].concat(names).join(" ").toLowerCase()
     };
   }
 
   function matches(row) {
     var start = H.windowStart(filters.w.value);
     if (start && row.workout.date < start) return false;
-    if (filters.type.value && row.workout.type !== filters.type.value) return false;
+    if (filters.source.value && row.workout.source !== filters.source.value) return false;
+    if (filters.program.value && row.workout.program !== filters.program.value) return false;
+    if (filters.coach.value && row.workout.coach !== filters.coach.value) return false;
     if (filters.target.value && row.workout.targetArea !== filters.target.value) return false;
     if (filters.body.value && row.regions.indexOf(filters.body.value) < 0) return false;
     if (filters.prs.value === "yes" && !row.prCount) return false;
@@ -165,6 +174,58 @@
     );
   }
 
+  // A program or coach name that narrows the table to just theirs.
+  function filterLink(name, value) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "filter-link";
+    button.textContent = value;
+    button.title = "Show only " + (name === "coach" ? "workouts with " : "") + value;
+    button.addEventListener("click", function (event) {
+      event.stopPropagation();
+      filters[name].value = value;
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    return button;
+  }
+
+  function renderFocus(rows) {
+    var banner = document.getElementById("focus-banner");
+    var coach = filters.coach.value, program = filters.program.value;
+    if (!coach && !program) { banner.hidden = true; return; }
+    var programs = uniqueSorted(rows.map(function (r) { return r.workout.program; }));
+    var coaches = uniqueSorted(rows.map(function (r) { return r.workout.coach; }));
+    var first = rows.length ? rows[rows.length - 1].workout.date : null, last = rows.length ? rows[0].workout.date : null;
+    rows.forEach(function (r) {
+      if (!first || r.workout.date < first) first = r.workout.date;
+      if (!last || r.workout.date > last) last = r.workout.date;
+    });
+    banner.replaceChildren();
+    var title = document.createElement("h2");
+    title.textContent = coach && program ? program + " with " + coach : coach || program;
+    var kicker = document.createElement("p");
+    kicker.className = "section-kicker";
+    kicker.textContent = coach && !program ? "Coach" : "Program";
+    var note = document.createElement("p");
+    note.className = "muted";
+    var parts = [H.fmtNumber(rows.length) + " workout" + (rows.length === 1 ? "" : "s")];
+    if (rows.length) parts.push(H.fmtDate(first) + " – " + H.fmtDate(last));
+    if (coach && !program) parts.push(programs.length ? programs.length + " program" + (programs.length === 1 ? "" : "s") + ": " + programs.join(", ") : "no programs, single workouts only");
+    if (program && !coach && coaches.length) parts.push("Coach" + (coaches.length === 1 ? ": " : "es: ") + coaches.join(", "));
+    note.textContent = parts.join(" · ");
+    var clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "btn btn-ghost btn-small";
+    clear.textContent = "Show all workouts";
+    clear.addEventListener("click", function () { filters.coach.value = ""; filters.program.value = ""; render(); });
+    var text = document.createElement("div");
+    text.appendChild(kicker); text.appendChild(title); text.appendChild(note);
+    banner.appendChild(text);
+    banner.appendChild(clear);
+    banner.hidden = false;
+  }
+
   function render() {
     if (!data) return;
     var rows = data.workouts.map(toRow).filter(matches).sort(compare);
@@ -187,7 +248,12 @@
         name.appendChild(level);
       }
       cell(tr, name);
-      cell(tr, row.kind || "—", "muted");
+      cell(tr, row.program ? filterLink("program", row.program) : "—");
+      cell(tr, row.coach ? filterLink("coach", row.coach) : "—");
+      var source = document.createElement("span");
+      source.className = "source source-" + (w.source || "other").toLowerCase().replace(/\s+/g, "-");
+      source.textContent = w.source || "—";
+      cell(tr, source);
       cell(tr, fmtDuration(w.duration), "col-num");
       cell(tr, H.fmtNumber(row.movementCount), "col-num");
       cell(tr, H.fmtNumber(w.sets), "col-num");
@@ -208,6 +274,7 @@
     els.rows.replaceChildren(fragment);
     els.empty.hidden = rows.length > 0;
     renderKpis(rows);
+    renderFocus(rows);
 
     els.table.querySelectorAll("th[data-sort]").forEach(function (th) {
       var key = th.getAttribute("data-sort");

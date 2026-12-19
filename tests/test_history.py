@@ -167,3 +167,33 @@ def test_format_duration():
     assert format_duration(0) is None
     assert format_duration(2520) == "42m"
     assert format_duration(3900) == "1h 05m"
+
+
+def test_workout_labels_name_the_source():
+    from tonalweb.history import workout_labels
+    program = workout_labels("w", {"name": "Week 1 - Day 1", "level": "Intermediate"},
+                             {"programName": "The Blueprint", "coachName": "Coach Kim", "level": "Advanced"})
+    assert (program["name"], program["program"], program["coach"], program["source"], program["level"]) == (
+        "Week 1 - Day 1", "The Blueprint", "Coach Kim", "Program", "Intermediate")
+    assert program["inProgram"] is True
+    assert workout_labels("mine", {"name": "My Split"}, {}, {"mine"})["source"] == "Custom"
+    assert workout_labels("x", {"workoutType": "Custom"})["source"] == "Custom"
+    assert workout_labels("x", {"workoutType": "Free Lift"})["source"] == "Free lift"
+    assert workout_labels("x", {"isGuidedWorkout": True})["source"] == "Guided"
+    assert workout_labels("x", {}, {"coachName": "Coach Kim"})["source"] == "Guided"
+    assert workout_labels("x", {}, {"workoutTitle": "Quick Bicep Drop"})["name"] == "Quick Bicep Drop"
+    assert workout_labels(None)["source"] == "Other"
+
+
+def test_history_workouts_carry_program_and_custom_labels():
+    activities = [
+        {"id": "a1", "workoutId": "mine", "beginTime": "2026-03-01T17:00:00Z", "workoutSetActivity": []},
+        {"id": "a2", "workoutId": "prog", "beginTime": "2026-03-02T17:00:00Z", "workoutSetActivity": []},
+    ]
+    feed = [{"activityId": "a2", "workoutPreview": {"programName": "The Blueprint", "coachName": "Coach Kim"}},
+            {"activityId": "a9"}, "junk"]
+    history = build_movement_history(activities, [], feed=feed, custom_workout_ids=["mine", None])
+    by_id = {w["id"]: w for w in history["workouts"]}
+    assert by_id["a1"]["source"] == "Custom"
+    assert by_id["a2"]["program"] == "The Blueprint"
+    assert by_id["a2"]["workoutId"] == "prog"
