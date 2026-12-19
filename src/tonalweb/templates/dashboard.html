@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · TonalWeb (unofficial){% endblock %}
+{% block content %}
+
+<section class="section">
+  <div class="wrap">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Signed in</p>
+        <h1 class="dash-title">Hi, {{ session.first_name }}.</h1>
+        <p class="muted">
+          Your session ends on its own in about {{ (session.seconds_left / 60) | round | int }} minutes, or when you sign out.
+        </p>
+      </div>
+      <form method="post" action="/logout">
+        <button class="btn btn-ghost" type="submit">Sign out</button>
+      </form>
+    </div>
+
+    {% if stats %}
+      <div class="kpi-grid">
+        <div class="kpi"><span>Workouts</span><b>{{ "{:,}".format(stats.workouts) if stats.workouts is not none else "—" }}</b></div>
+        <div class="kpi"><span>Hours trained</span><b>{{ "{:,}".format(stats.hours) if stats.hours is not none else "—" }}</b></div>
+        <div class="kpi"><span>Total volume (lbs)</span><b>{{ "{:,}".format(stats.volume) if stats.volume is not none else "—" }}</b></div>
+        <div class="kpi"><span>Weekly streak</span><b>{{ stats.streak_weeks if stats.streak_weeks is not none else "—" }}</b>
+          {% if stats.longest_streak_weeks %}<small>best {{ stats.longest_streak_weeks }}</small>{% endif %}</div>
+      </div>
+      <p class="fine-print">Read live from Tonal just now. Nothing here was saved.</p>
+    {% else %}
+      <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>
+    {% endif %}
+
+    <h2 class="dash-sub">Coming next</h2>
+    <div class="feature-grid">
+      <article class="feature feature-soon"><h3>Workout details</h3><p>Every set, rep and weight from any workout.</p></article>
+      <article class="feature feature-soon"><h3>History deep dive</h3><p>Filter, sort and chart your whole history.</p></article>
+      <article class="feature feature-soon"><h3>Movement history</h3><p>Progress and estimated 1RM, movement by movement.</p></article>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

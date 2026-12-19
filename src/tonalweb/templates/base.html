@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TonalWeb (unofficial){% endblock %}</title>
+  <meta name="description" content="TonalWeb is an unofficial, open-source web app for exploring your Tonal workout and movement history. Not affiliated with Tonal.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="{{ url_for('static', path='/css/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/site.css') }}">
+</head>
+<body>
+  <div class="unofficial-bar" role="note">
+    Unofficial project &middot; not affiliated with, endorsed by, or connected to Tonal
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/" aria-label="TonalWeb home">
+        <span class="wordmark-mark" aria-hidden="true"></span>
+        <span>Tonal<b>Web</b></span>
+        <span class="wordmark-tag">unofficial</span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/#features">Features</a>
+        <a href="/#privacy">Privacy</a>
+        <a href="/#open-source">Open source</a>
+        {% if session %}
+          <a class="nav-cta" href="/dashboard">Dashboard</a>
+        {% else %}
+          <a class="nav-cta" href="/login">Sign in</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="footer-brand">Tonal<b>Web</b> <span class="muted">v{{ version }} &middot; early preview</span></p>
+        <p class="muted small">
+          TonalWeb is an independent, open-source project. It is not affiliated with, endorsed by, or connected to
+          Tonal Systems, Inc. &ldquo;Tonal&rdquo; is a trademark of its owner and is used here only to describe what
+          this app works with.
+        </p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/privacy">Privacy &amp; data</a>
+        <a href="{{ links.tonalweb_github }}" rel="noopener">TonalWeb on GitHub</a>
+        <a href="{{ links.pytonal_github }}" rel="noopener">pytonal-unofficial on GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,190 @@
+"""TonalWeb web app: splash page, pass-through sign-in, and a signed-in landing page."""
+
+import logging
+import os
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import requests
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pytonal_unofficial import TonalAuthError, TonalClient
+
+from . import __version__
+from .ratelimit import AttemptLimiter
+from .session import COOKIE_NAME, Session, SessionCodec
+
+logger = logging.getLogger(__name__)
+HERE = Path(__file__).parent
+
+LINKS = {
+    "pytonal_pypi": "https://pypi.org/project/pytonal-unofficial/",
+    "pytonal_github": "https://github.com/PittCaleb/pytonal-unofficial",
+    "tonalweb_pypi": "https://pypi.org/project/tonalweb-unofficial/",
+    "tonalweb_github": "https://github.com/PittCaleb/TonalWeb-unofficial",
+    "tonal_mcp": "https://github.com/JeffOtano/tonal-mcp",
+    "jeff": "https://github.com/JeffOtano",
+}
+
+SECURITY_HEADERS = {
+    # Everything is served from this site: no third-party scripts, fonts, analytics or trackers.
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    ),
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+def create_app(
+        secret_key: Optional[str] = None,
+        client_id: Optional[str] = None,
+        limiter: Optional[AttemptLimiter] = None,
+) -> FastAPI:
+    app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    templates = Jinja2Templates(directory=HERE / "templates")
+    codec = SessionCodec(secret_key)
+    limiter = limiter or AttemptLimiter()
+    tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if request.url.path not in ("/", "/privacy") and not request.url.path.startswith("/static"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    def current_session(request: Request) -> Optional[Session]:
+        return codec.decode(request.cookies.get(COOKIE_NAME))
+
+    def render(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
+        context.setdefault("session", current_session(request))
+        context.update(links=LINKS, version=__version__)
+        return templates.TemplateResponse(request, name, context, status_code=status_code)
+
+    def set_session_cookie(request: Request, response: Response, session: Session) -> None:
+        response.set_cookie(
+            COOKIE_NAME,
+            codec.encode(session),
+            max_age=session.seconds_left,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="lax",
+            path="/",
+        )
+
+    @app.get("/", response_class=HTMLResponse)
+    def splash(request: Request):
+        return render(request, "index.html")
+
+    @app.get("/privacy", response_class=HTMLResponse)
+    def privacy(request: Request):
+        return render(request, "privacy.html")
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_form(request: Request):
+        if current_session(request):
+            return RedirectResponse("/dashboard", status_code=303)
+        return render(request, "login.html", configured=bool(tonal_client_id))
+
+    @app.post("/login", response_class=HTMLResponse)
+    def login(request: Request, email: str = Form(...), password: str = Form(...)):
+        email = email.strip()
+
+        def fail(message: str, status_code: int) -> HTMLResponse:
+            # The password is never sent back to the page; only the email is refilled.
+            return render(request, "login.html", status_code=status_code, error=message, email=email,
+                          configured=bool(tonal_client_id))
+
+        if not tonal_client_id:
+            return fail("This TonalWeb server isn't set up for sign-in yet (TONAL_CLIENT_ID is missing).", 503)
+        if not limiter.allow(request.client.host if request.client else "unknown"):
+            return fail("Too many sign-in attempts. Please wait a few minutes and try again.", 429)
+
+        # The password goes to Tonal's sign-in and nowhere else. offline_access=False means
+        # Tonal sends back only a short-lived ID token, never a long-lived refresh token.
+        client = TonalClient(email=email, password=password, client_id=tonal_client_id, offline_access=False)
+        try:
+            client.login()
+            profile = client.get_profile()
+            session = Session(
+                token=client.id_token,
+                user_id=client.user_id,
+                first_name=str(profile.get("firstName") or "").strip() or "there",
+                expires_at=client.token_expires_at,
+            )
+        except TonalAuthError:
+            return fail("Tonal didn't accept that email and password.", 401)
+        except requests.RequestException as error:
+            logger.warning("Sign-in could not reach Tonal: %s", type(error).__name__)
+            return fail("We couldn't reach Tonal just now. Please try again in a minute.", 502)
+        finally:
+            client.password = None
+            client.close()
+            del password
+
+        response = RedirectResponse("/dashboard", status_code=303)
+        set_session_cookie(request, response, session)
+        return response
+
+    @app.post("/logout")
+    def logout():
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+
+        client = TonalClient.from_token(session.token, user_id=session.user_id, client_id=tonal_client_id)
+        stats: Dict[str, Any] = {}
+        try:
+            stats = summarize(client.get_statistics(), client.get_current_streak())
+        except TonalAuthError:
+            response = RedirectResponse("/login", status_code=303)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except requests.RequestException as error:
+            logger.warning("Dashboard could not load stats: %s", type(error).__name__)
+        finally:
+            client.close()
+
+        return render(request, "dashboard.html", session=session, stats=stats)
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
+
+    return app
+
+
+def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:
+    """Picks the headline numbers out of Tonal's statistics and streak payloads."""
+    statistics = statistics if isinstance(statistics, dict) else {}
+    streak = streak if isinstance(streak, dict) else {}
+    workouts = statistics.get("workouts") or {}
+    volume = statistics.get("volume") or {}
+    movements = statistics.get("movements") or {}
+    total_seconds = workouts.get("totalDuration")
+    return {
+        "workouts": workouts.get("total"),
+        "hours": round(total_seconds / 3600) if isinstance(total_seconds, (int, float)) else None,
+        "volume": volume.get("total"),
+        "movements": movements.get("total"),
+        "streak_weeks": streak.get("currentStreak"),
+        "longest_streak_weeks": streak.get("maxStreak"),
+    }
+
+
+app = create_app()
