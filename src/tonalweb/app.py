@@ -21,6 +21,8 @@ from .library import WorkoutLibrary
 from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
+from .strength_score import (HISTORY_COLUMNS, gender_label, shape_current, shape_distribution,
+                             shape_history)
 
 logger = logging.getLogger(__name__)
 HERE = Path(__file__).parent
@@ -234,6 +236,53 @@ def create_app(
                           movement_id=movement_id, load_error=False)
         return render(request, "movement.html", session=session, movement=movement,
                       movement_id=movement_id, load_error=load_error)
+
+    @app.get("/api/strength-score")
+    def strength_score(request: Request):
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+
+        client = client_for(session)
+
+        def optional(label, call):
+            try:
+                return call()
+            except TonalAuthError:
+                raise
+            except (requests.RequestException, TonalApiError, ValueError) as error:
+                logger.warning("%s could not load: %s", label, type(error).__name__)
+                return None
+
+        def benchmark(gender=None):
+            # pytonal's get_strength_distribution takes no filter; Tonal accepts gender=Male|Female.
+            return client._fetch_endpoint("strength_dist", query_params={"gender": gender} if gender else None)
+
+        try:
+            # Tonal reads this limit as roughly days, not rows: ask for decades to get every entry.
+            history = client.get_strength_history(limit=36500)
+            current = optional("Current strength score", client.get_strength_scores)
+            user = optional("Profile", client.get_user) or {}
+            benchmarks = {"all": shape_distribution(optional("Benchmark", benchmark))}
+            for gender in ("Male", "Female"):
+                benchmarks[gender] = shape_distribution(optional(gender + " benchmark", lambda g=gender: benchmark(g)))
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except (requests.RequestException, TonalApiError) as error:
+            logger.warning("Strength score could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+        finally:
+            client.close()
+
+        return {
+            "columns": HISTORY_COLUMNS,
+            "history": shape_history(history if isinstance(history, list) else []),
+            "current": shape_current(current if isinstance(current, list) else []),
+            "benchmarks": benchmarks,
+            "gender": gender_label(user.get("gender")),
+        }
 
     @app.get("/api/movement-history")
     def movement_history(request: Request):
