@@ -7,7 +7,7 @@
 {% block content %}
 
 <section class="section section-tight">
-  <div class="wrap wrap-wide" id="movement-app" data-user="{{ session.user_id }}" data-movement="{{ movement_id }}">
+  <div class="wrap wrap-wide" id="movement-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}" data-movement="{{ movement_id }}">
     <p class="crumbs"><a href="/movements" id="back-link">&larr; All movements</a></p>
 
     {% if load_error %}

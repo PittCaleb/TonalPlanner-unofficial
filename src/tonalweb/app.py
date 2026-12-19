@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from pytonal_unofficial import TonalAuthError, TonalClient
 
 from . import __version__
-from .history import build_movement_history, movement_details
+from .history import DATA_VERSION, build_movement_history, movement_details
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
 
@@ -94,7 +94,7 @@ def create_app(
 
     def render(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
         context.setdefault("session", current_session(request))
-        context.update(links=LINKS, version=__version__)
+        context.update(links=LINKS, version=__version__, data_version=DATA_VERSION)
         return templates.TemplateResponse(request, name, context, status_code=status_code)
 
     def set_session_cookie(request: Request, response: Response, session: Session) -> None:

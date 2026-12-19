@@ -28,10 +28,11 @@
     } catch (e) { /* storage unavailable */ }
   }
 
-  function load(userId, force) {
+  // A copy saved by an older version of TonalWeb is missing newer fields, so it's refetched.
+  function load(userId, force, version) {
     if (!force) {
       var cached = readCache(userId);
-      if (cached && cached.userId === userId) return Promise.resolve(cached);
+      if (cached && cached.userId === userId && String(cached.version) === String(version)) return Promise.resolve(cached);
     }
     return fetch("/api/movement-history", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (response) {

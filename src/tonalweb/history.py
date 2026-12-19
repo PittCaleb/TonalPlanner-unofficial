@@ -12,6 +12,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_TZ = "America/New_York"
 
+# Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
+DATA_VERSION = 2
+
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setReps"]
 
@@ -139,6 +142,7 @@ def build_movement_history(
 
     workout_dates.sort()
     return {
+        "version": DATA_VERSION,
         "sessionColumns": SESSION_COLUMNS,
         "workoutCount": len(workout_dates),
         "firstDate": workout_dates[0] if workout_dates else None,

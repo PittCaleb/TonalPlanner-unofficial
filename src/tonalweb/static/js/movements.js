@@ -7,6 +7,7 @@
   if (!app || !H) return;
 
   var userId = app.getAttribute("data-user");
+  var dataVersion = app.getAttribute("data-version");
   var els = {
     summary: document.getElementById("history-summary"),
     loading: document.getElementById("history-loading"),
@@ -240,7 +241,7 @@
     els.error.hidden = true;
     els.reload.disabled = true;
     if (data) els.wrap.classList.add("is-refreshing");
-    H.load(userId, force).then(function (result) {
+    H.load(userId, force, dataVersion).then(function (result) {
       data = result;
       populateOptions();
       els.wrap.hidden = false;

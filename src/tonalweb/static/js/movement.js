@@ -8,6 +8,7 @@
 
   var SVG = "http://www.w3.org/2000/svg";
   var userId = app.getAttribute("data-user");
+  var dataVersion = app.getAttribute("data-version");
   var movementId = app.getAttribute("data-movement");
   var els = {
     name: document.getElementById("movement-name"),
@@ -350,7 +351,7 @@
     resizeTimer = setTimeout(renderAll, 150);
   });
 
-  H.load(userId, false).then(function (data) {
+  H.load(userId, false, dataVersion).then(function (data) {
     var movement = data.movements.find(function (m) { return m.id === movementId; });
     if (movement && !els.name.textContent.trim()) {
       els.name.textContent = movement.name;
