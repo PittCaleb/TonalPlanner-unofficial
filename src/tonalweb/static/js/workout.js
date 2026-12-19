@@ -63,7 +63,7 @@
       });
     }
     var byline = document.getElementById("workout-byline");
-    if (workout && byline && (workout.program || workout.coach || workout.source)) {
+    if (workout && byline && byline.hidden && (workout.program || workout.coach)) {
       var addPart = function (label, value, filter) {
         if (!value) return;
         if (byline.children.length) byline.appendChild(document.createTextNode(" · "));
@@ -80,7 +80,6 @@
       };
       addPart("Program", workout.program, "program");
       addPart("Coach", workout.coach, "coach");
-      addPart("Source", workout.source, "source");
       byline.hidden = false;
     }
     if (workout && workout.prs.length) {

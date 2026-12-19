@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient
 
 from . import __version__
+from .library import WorkoutLibrary
 from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
@@ -71,6 +72,7 @@ def create_app(
         client_id: Optional[str] = None,
         limiter: Optional[AttemptLimiter] = None,
         catalog: Optional[CatalogCache] = None,
+        library: Optional[WorkoutLibrary] = None,
 ) -> FastAPI:
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -79,6 +81,7 @@ def create_app(
     limiter = limiter or AttemptLimiter()
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
     catalog = catalog or CatalogCache()
+    library = library or WorkoutLibrary()
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -242,6 +245,7 @@ def create_app(
             # get_all_activities is newer than some pytonal installs; without it, names just stay off.
             feed = optional_list(getattr(client, "get_all_activities", list), "Program and coach names")
             custom_ids = [w.get("id") for w in optional_list(all_custom_workouts, "Custom workouts", client)]
+            names = library.labels(client, guided_workout_ids(activities, summaries, custom_ids))
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
             response.delete_cookie(COOKIE_NAME, path="/")
@@ -252,7 +256,7 @@ def create_app(
         finally:
             client.close()
 
-        history = build_movement_history(activities, movements, summaries, feed, custom_ids)
+        history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
         history["userId"] = session.user_id
         return history
 
@@ -272,7 +276,10 @@ def create_app(
         client = client_for(session)
         try:
             activity = client.get_workout_detail(activity_id)
-            workout = workout_detail(activity, catalog.get(client)) if isinstance(activity, dict) else None
+            workout = None
+            if isinstance(activity, dict):
+                names = library.labels(client, [activity.get("workoutId")])
+                workout = workout_detail(activity, catalog.get(client), library=names.get(activity.get("workoutId")))
         except TonalAuthError:
             return signed_out()
         except TonalApiError as error:
@@ -325,6 +332,20 @@ def optional_list(fetch, what: str, *args) -> list:
         logger.warning("%s could not be loaded: %s", what, type(error).__name__)
         return []
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
+
+
+def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:
+    """The workout IDs worth looking up for a program and coach: everything but your own custom workouts."""
+    custom = {i for i in custom_ids if i}
+    custom_activities = {
+        s.get("id") for s in summaries
+        if isinstance(s, dict) and "custom" in str(s.get("workoutType") or "").lower()
+    }
+    return {
+        a.get("workoutId") for a in activities
+        if isinstance(a, dict) and a.get("workoutId") and a.get("workoutId") not in custom
+        and a.get("id") not in custom_activities
+    }
 
 
 def all_custom_workouts(client: TonalClient, page_size: int = 100) -> list:

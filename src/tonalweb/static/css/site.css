@@ -424,6 +424,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
 .source-program { color: var(--accent); border-color: rgba(200, 240, 49, .45); }
 .source-custom { color: #8cc4ff; border-color: rgba(106, 168, 255, .5); }
 .source-guided { color: #d6b8ff; border-color: rgba(180, 140, 255, .5); }
+.source-daily-lift { color: #ffd27a; border-color: rgba(255, 196, 77, .5); }
 .source-free-lift { color: #ff9a82; border-color: rgba(255, 107, 74, .5); }
 .focus-banner {
   display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;

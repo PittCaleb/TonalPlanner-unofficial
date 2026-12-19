@@ -5,6 +5,7 @@ row of that list is one set, or one side of a set: single-arm and single-leg mov
 per side, which ``performed_sets`` merges back into one set (the same way tonal-mcp does).
 """
 
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -12,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 5
+DATA_VERSION = 7
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"]
@@ -149,28 +150,46 @@ def _rows_by_movement(activity: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]
     return grouped
 
 
+PROGRAM_CODE = re.compile(r"^W[O0]?\d+\s*\(\s*W(\d+)\s*D(\d+)\s*\)$", re.IGNORECASE)
+
+
+def readable_title(title: Optional[str]) -> Optional[str]:
+    """Turns Tonal's program codes like "WO6 (W2D3)" into "Week 2 - Day 3"; other titles pass through."""
+    match = PROGRAM_CODE.match(title or "")
+    return f"Week {int(match.group(1))} - Day {int(match.group(2))}" if match else title
+
+
 def workout_labels(
         workout_id: Optional[str],
         summary: Optional[Dict[str, Any]] = None,
         preview: Optional[Dict[str, Any]] = None,
         custom_ids: Optional[set] = None,
+        library: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Name, program, coach and source of a workout, from its summary and its activity-feed preview.
+    """Name, program, coach and source of a workout.
 
-    The source is "Custom" for one of your own workouts, "Free lift" for free lift, "Program" when it
+    These come from its summary, its activity-feed preview (newest 50 only) and its library record
+    (program and coach names looked up from the workout's own record), preferring the library's
+    names so one coach doesn't appear under two spellings.
+
+    The source is "Custom" for one of your own workouts, "Free lift" for free lift, "Daily Lift" for Tonal's
+    Daily Lift, "Program" when it
     was part of a program, "Guided" for any other coached workout, and "Other" when nothing says.
     """
     summary = summary or {}
     preview = preview or {}
+    library = library or {}
     workout_type = _clean(summary.get("workoutType")) or _clean(preview.get("workoutType"))
-    program = _clean(preview.get("programName"))
-    coach = _clean(preview.get("coachName"))
+    program = _clean(library.get("program")) or _clean(preview.get("programName"))
+    coach = _clean(library.get("coach")) or _clean(preview.get("coachName"))
     guided = bool(summary.get("isGuidedWorkout") or preview.get("isGuidedWorkout"))
     kind = (workout_type or "").lower()
     if (custom_ids and workout_id in custom_ids) or "custom" in kind:
         source = "Custom"
     elif "free" in kind:
         source = "Free lift"
+    elif "daily" in kind:
+        source = "Daily Lift"
     elif program:
         source = "Program"
     elif guided or coach:
@@ -178,7 +197,8 @@ def workout_labels(
     else:
         source = "Other"
     return {
-        "name": _clean(summary.get("name")) or _clean(preview.get("workoutTitle")),
+        "name": readable_title(_clean(summary.get("name")) or _clean(preview.get("workoutTitle"))
+                               or _clean(library.get("title"))),
         "type": workout_type,
         "targetArea": _clean(summary.get("targetArea")) or _clean(preview.get("targetArea")),
         "level": _clean(summary.get("level")) or _clean(preview.get("level")),
@@ -198,6 +218,7 @@ def build_movement_history(
         summaries: Optional[Iterable[Dict[str, Any]]] = None,
         feed: Optional[Iterable[Dict[str, Any]]] = None,
         custom_workout_ids: Optional[Iterable[str]] = None,
+        library: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Groups every set of every workout by movement, and lists every workout.
 
@@ -264,7 +285,8 @@ def build_movement_history(
         }
         workout["workoutId"] = activity.get("workoutId")
         workout.update(workout_labels(activity.get("workoutId"), summaries_by_id.get(activity.get("id")),
-                                      previews_by_id.get(activity.get("id")), custom_ids))
+                                      previews_by_id.get(activity.get("id")), custom_ids,
+                                      (library or {}).get(activity.get("workoutId"))))
         workouts.append(workout)
 
     movements = []
@@ -289,7 +311,8 @@ def build_movement_history(
 # --- One workout ---
 
 def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
-                   summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                   summary: Optional[Dict[str, Any]] = None,
+                   library: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One workout laid out by block, then movement, then set, with totals and a body-area split."""
     catalog_by_id = {m["id"]: m for m in catalog if isinstance(m, dict) and m.get("id")}
     when = local_datetime(activity)
@@ -362,7 +385,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         ],
         "muscles": sorted(muscle_sets.items(), key=lambda item: (-item[1], item[0])),
     }
-    detail.update(workout_labels(activity.get("workoutId"), summary))
+    detail.update(workout_labels(activity.get("workoutId"), summary, library=library))
     return detail
 
 

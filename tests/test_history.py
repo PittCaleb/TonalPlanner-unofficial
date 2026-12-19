@@ -179,6 +179,7 @@ def test_workout_labels_name_the_source():
     assert workout_labels("mine", {"name": "My Split"}, {}, {"mine"})["source"] == "Custom"
     assert workout_labels("x", {"workoutType": "Custom"})["source"] == "Custom"
     assert workout_labels("x", {"workoutType": "Free Lift"})["source"] == "Free lift"
+    assert workout_labels("x", {"workoutType": "DailyLift", "isGuidedWorkout": True})["source"] == "Daily Lift"
     assert workout_labels("x", {"isGuidedWorkout": True})["source"] == "Guided"
     assert workout_labels("x", {}, {"coachName": "Coach Kim"})["source"] == "Guided"
     assert workout_labels("x", {}, {"workoutTitle": "Quick Bicep Drop"})["name"] == "Quick Bicep Drop"
@@ -197,3 +198,18 @@ def test_history_workouts_carry_program_and_custom_labels():
     assert by_id["a1"]["source"] == "Custom"
     assert by_id["a2"]["program"] == "The Blueprint"
     assert by_id["a2"]["workoutId"] == "prog"
+
+
+def test_readable_title_turns_program_codes_into_weeks_and_days():
+    from tonalweb.history import readable_title
+    assert readable_title("WO6 (W2D3)") == "Week 2 - Day 3"
+    assert readable_title("W01 (W1D1)") == "Week 1 - Day 1"
+    assert readable_title("Action Arms") == "Action Arms"
+    assert readable_title(None) is None
+
+
+def test_library_names_win_over_the_feed():
+    from tonalweb.history import workout_labels
+    labels = workout_labels("w", {}, {"coachName": "Kim", "programName": "Blueprint"},
+                            library={"coach": "Kim Lee", "program": "The Blueprint", "title": "WO1 (W1D2)"})
+    assert (labels["coach"], labels["program"], labels["name"]) == ("Kim Lee", "The Blueprint", "Week 1 - Day 2")
