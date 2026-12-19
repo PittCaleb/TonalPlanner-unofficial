@@ -611,3 +611,20 @@ def test_history_carries_coach_and_program_ids(client):
 def test_workout_page_links_the_coach_page(client):
     sign_in(client)
     assert 'href="/coaches/c-1"' in client.get("/workouts/w-1").text
+
+
+
+# --- Calendar ---
+
+def test_calendar_needs_sign_in(client):
+    assert client.get("/calendar").status_code == 303
+
+
+def test_calendar_page_renders_the_heatmap_shell(client):
+    sign_in(client)
+    page = client.get("/calendar")
+    assert page.status_code == 200
+    assert 'id="heatmap"' in page.text
+    for metric in ("workouts", "volume", "prs"):
+        assert f'data-metric="{metric}"' in page.text
+    assert 'href="/calendar"' in page.text

@@ -485,6 +485,45 @@ a.filter-link { text-decoration: none; }
 .program-about summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .program-about p { color: #cdd3da; margin: 8px 0 0; }
 
+/* Calendar heatmap: one sequential ramp per metric, dark to bright on the dark card */
+.heat-card {
+  --l0: #222833; --l1: #50661a; --l2: #7d9e22; --l3: #a6cd2a; --l4: #d4ff3f;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; margin: 8px 0 20px;
+}
+.heat-card[data-metric="volume"] { --l1: #1d4a75; --l2: #2470ad; --l3: #3f9be0; --l4: #8fd2ff; }
+.heat-card[data-metric="prs"] { --l1: #6b301a; --l2: #a34623; --l3: #dd6236; --l4: #ffa07a; }
+.heat-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.heat-years, .heat-metrics { display: flex; gap: 6px; flex-wrap: wrap; }
+.heat-year, .heat-metric {
+  font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; border-radius: 999px; padding: 6px 14px;
+  background: transparent; color: var(--muted); border: 1px solid var(--line);
+}
+.heat-year:hover, .heat-metric:hover { color: var(--text); border-color: var(--muted); }
+.heat-year[aria-pressed="true"] { color: var(--text); background: var(--surface-2); border-color: var(--muted); }
+.heat-metric[data-metric="workouts"] { --c: #d4ff3f; }
+.heat-metric[data-metric="volume"] { --c: #8fd2ff; }
+.heat-metric[data-metric="prs"] { --c: #ffa07a; }
+.heat-metric[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #0a0c0f; }
+.heat-metric:focus-visible, .heat-year:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.heat-headline { font-size: 1.15rem; font-weight: 700; margin: 18px 0 8px; }
+.heat-scroll { overflow-x: auto; }
+.heat-svg { display: block; outline: none; }
+.heat-svg:focus-visible { outline: 2px solid var(--muted); outline-offset: 4px; border-radius: 4px; }
+.heat-axis { fill: var(--muted); font-size: 11px; }
+.heat-cell { fill: var(--l0); }
+.heat-l1 { fill: var(--l1); } .heat-l2 { fill: var(--l2); } .heat-l3 { fill: var(--l3); } .heat-l4 { fill: var(--l4); }
+.heat-future { fill: transparent; stroke: var(--line); stroke-width: 1; }
+.heat-focus { fill: none; stroke: var(--text); stroke-width: 2; pointer-events: none; }
+.heat-svg .heat-cell { cursor: pointer; }
+.heat-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+.heat-hint { margin: 0; font-size: .85rem; }
+.heat-legend { display: flex; align-items: flex-start; gap: 8px; font-size: .78rem; color: var(--muted); }
+.heat-legend-end { padding-top: 0; line-height: 14px; }
+.heat-legend-item { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 34px; }
+.heat-legend-item small { font-size: .7rem; white-space: nowrap; }
+.heat-swatch { width: 14px; height: 14px; display: block; }
+.tip-name { color: var(--muted); font-size: .8rem; margin-top: 2px; max-width: 260px; }
+
 /* Privacy page */
 .prose { max-width: 760px; }
 .prose h2 { font-size: 1.4rem; margin-top: 2em; }
