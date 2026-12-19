@@ -7,7 +7,7 @@
 {% block content %}
 
 <section class="section section-tight">
-  <div class="wrap wrap-wide" id="calendar-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+  <div class="wrap wrap-wide" id="calendar-app" data-heatmap="page" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
     <div class="dash-head">
       <div>
         <p class="section-kicker">Calendar</p>
@@ -36,7 +36,7 @@
         <p class="heat-headline" id="heat-headline"></p>
         <div class="heat-scroll"><div id="heatmap"></div></div>
         <div class="heat-foot">
-          <p class="muted heat-hint">Hover a day for its workouts; click it to open one.</p>
+          <p class="muted heat-hint">Hover a day for its workouts; click it to open one. On the right: each day of the week, totalled and averaged.</p>
           <div class="heat-legend" id="heat-legend" aria-hidden="true"></div>
         </div>
       </div>

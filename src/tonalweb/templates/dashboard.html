@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/calendar.js') }}" defer></script>
+{% endblock %}
 {% block content %}
 
 <section class="section">
@@ -60,6 +64,33 @@
     {% else %}
       <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>
     {% endif %}
+
+    <h2 class="dash-sub">Your past 12 months</h2>
+    <div data-heatmap="compact" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+      <div class="heat-card" id="heat-card" data-metric="workouts">
+        <div class="heat-bar">
+          <p class="heat-headline" id="heat-headline">Training days</p>
+          <div class="heat-metrics" role="group" aria-label="What to show">
+            <button type="button" class="heat-metric" data-metric="workouts" aria-pressed="true">Workouts</button>
+            <button type="button" class="heat-metric" data-metric="volume" aria-pressed="false">Volume</button>
+            <button type="button" class="heat-metric" data-metric="prs" aria-pressed="false">PRs set</button>
+          </div>
+        </div>
+        <div class="loading heat-dash-loading" id="history-loading" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Reading your workout history from Tonal. The first time can take 20&ndash;30 seconds.</span>
+        </div>
+        <div class="alert alert-error" id="history-error" hidden></div>
+        <div id="calendar-body" hidden>
+          <div class="heat-scroll"><div id="heatmap"></div></div>
+          <div class="heat-foot">
+            <p class="muted heat-hint">Hover a day for its workouts. <a href="/calendar">Open the calendar &rarr;</a> for other years and totals.</p>
+            <div class="heat-legend" id="heat-legend" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+    </div>
 
     <h2 class="dash-sub">Explore</h2>
     <div class="feature-grid">

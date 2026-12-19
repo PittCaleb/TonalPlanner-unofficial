@@ -24,9 +24,6 @@
         <span class="wordmark-tag">unofficial</span>
       </a>
       <nav class="site-nav" aria-label="Main">
-        <a href="/#features">Features</a>
-        <a href="/#privacy">Privacy</a>
-        <a href="/#open-source">Open source</a>
         {% if session %}
           <a href="/workouts">Workouts</a>
           <a href="/programs">Programs</a>
@@ -35,6 +32,9 @@
           <a href="/movements">Movements</a>
           <a class="nav-cta" href="/dashboard">Dashboard</a>
         {% else %}
+          <a href="/#features">Features</a>
+          <a href="/#privacy">Privacy</a>
+          <a href="/#open-source">Open source</a>
           <a class="nav-cta" href="/login">Sign in</a>
         {% endif %}
       </nav>

@@ -675,3 +675,11 @@ def test_calendar_page_renders_the_heatmap_shell(client):
     for metric in ("workouts", "volume", "prs"):
         assert f'data-metric="{metric}"' in page.text
     assert 'href="/calendar"' in page.text
+
+
+
+def test_dashboard_has_a_compact_heatmap(client):
+    sign_in(client)
+    text = client.get("/dashboard").text
+    assert 'data-heatmap="compact"' in text
+    assert "/static/js/calendar.js" in text

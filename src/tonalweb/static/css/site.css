@@ -548,6 +548,15 @@ a.filter-link { text-decoration: none; }
 .heat-legend-item { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 34px; }
 .heat-legend-item small { font-size: .7rem; white-space: nowrap; }
 .heat-swatch { width: 14px; height: 14px; display: block; }
+.heat-week-track { fill: var(--l0); }
+.heat-week-bar { fill: var(--l3); }
+.heat-week-total, .heat-week-avg { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.heat-week-row.is-top .heat-week-total, .heat-week-row.is-top .heat-week-avg, .heat-week-row.is-top .heat-week-day { fill: var(--text); font-weight: 700; }
+.heat-week-row.is-top .heat-week-bar { fill: var(--l4); }
+.heat-week-row.is-low .heat-week-total, .heat-week-row.is-low .heat-week-avg { fill: #6b7480; }
+.heat-dash-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.heat-dash-head .heat-headline { margin: 0; }
+.heat-dash-loading { margin: 14px 0 0; }
 .tip-name { color: var(--muted); font-size: .8rem; margin-top: 2px; max-width: 260px; }
 
 /* Privacy page */

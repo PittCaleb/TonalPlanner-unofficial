@@ -1,10 +1,12 @@
 // Calendar heatmap: one square per day, shaded by workouts, volume or PRs set, for the past
-// 12 months or any calendar year. Shades are fixed across years so years compare fairly.
+// 12 months or any calendar year, with totals and averages for each day of the week beside it.
+// Shades are fixed across years so years compare fairly. The calendar page has the year buttons
+// and totals; the dashboard shows a compact copy of the past 12 months.
 (function () {
   "use strict";
 
   var H = window.TonalWebHistory;
-  var app = document.getElementById("calendar-app");
+  var app = document.querySelector("[data-heatmap]");
   if (!app || !H) return;
 
   var SVG = "http://www.w3.org/2000/svg";
@@ -31,7 +33,12 @@
     prs: { label: "PRs set", value: function (d) { return d.prs; } }
   };
 
+  var compact = app.getAttribute("data-heatmap") === "compact";
   var state = { range: "past", metric: "workouts" };
+  var WEEKDAYS = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    var d = new Date(2023, 0, 1 + i); // a Sunday, so i is the day of the week
+    return { short: d.toLocaleDateString(undefined, { weekday: "short" }), long: d.toLocaleDateString(undefined, { weekday: "long" }) };
+  });
   var days = {};        // YYYY-MM-DD -> {workouts: [...], volume, prs}
   var thresholds = {};  // metric -> [t1, t2, t3]: a value above tN is at least level N + 1
   var firstYear = new Date().getFullYear();
@@ -115,11 +122,12 @@
     var metric = METRICS[state.metric];
     var gridStart = addDays(range.start, -range.start.getDay()); // the Sunday on or before the start
     var weeks = Math.ceil((Math.round((range.end - gridStart) / DAY) + 1) / 7);
-    var labelW = 32, top = 20, gap = 3;
-    var available = Math.max(els.map.parentNode.clientWidth, 600) - labelW - 4;
+    var labelW = 32, top = 20, gap = 3, panelW = 236;
+    var available = Math.max(els.map.parentNode.clientWidth, 760) - labelW - panelW - 4;
     var size = Math.max(10, Math.min(22, Math.floor(available / weeks) - gap));
     var step = size + gap;
-    var width = labelW + weeks * step, height = top + 7 * step;
+    var gridW = labelW + weeks * step;
+    var width = gridW + panelW, height = top + 7 * step;
     var todayIso = iso(today());
 
     els.map.replaceChildren();
@@ -153,6 +161,7 @@
         class: future ? "heat-cell heat-future" : "heat-cell heat-l" + lvl }, svg);
       cells.push({ key: key, info: info, x: x, y: y, future: future, rect: rect, col: col, row: row });
     }
+    drawWeekdays(svg, range, gridW + 20, top, step, size);
     var focus = svgEl("rect", { width: size + 4, height: size + 4, rx: 4, class: "heat-focus", visibility: "hidden" }, svg);
 
     function at(event) {
@@ -194,6 +203,56 @@
 
     drawLegend();
     renderStats(range);
+  }
+
+  // ---- Each day of the week: total for the range and the average per that weekday ----
+
+  function weekdayStats(range) {
+    var todayIso = iso(today());
+    var rows = WEEKDAYS.map(function () { return { total: 0, days: 0, trained: 0 }; });
+    var metric = METRICS[state.metric];
+    for (var d = new Date(range.start); d <= range.end; d = addDays(d, 1)) {
+      var key = iso(d);
+      if (key > todayIso) break;
+      var row = rows[d.getDay()];
+      row.days++;
+      if (days[key] && days[key].workouts.length) {
+        row.trained++;
+        row.total += metric.value(days[key]);
+      }
+    }
+    rows.forEach(function (r) { r.avg = r.days ? r.total / r.days : 0; });
+    return rows;
+  }
+
+  function fmtValue(v, average) {
+    if (state.metric === "volume") return shortNumber(v);
+    return average ? v.toFixed(2) : H.fmtNumber(v);
+  }
+
+  function drawWeekdays(svg, range, x0, top, step, size) {
+    var rows = weekdayStats(range);
+    var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
+    var min = Math.min.apply(null, rows.map(function (r) { return r.total; }));
+    var g = svgEl("g", { class: "heat-week" }, svg);
+    var barX = x0 + 34, barW = 66, totalX = barX + barW + 52, avgX = totalX + 64;
+    svgEl("text", { x: totalX, y: 12, "text-anchor": "end", class: "heat-axis" }, g).textContent = "Total";
+    svgEl("text", { x: avgX, y: 12, "text-anchor": "end", class: "heat-axis" }, g).textContent = "Avg / day";
+    var nouns = { workouts: ["workout", "workouts"], volume: ["lb", "lbs"], prs: ["PR", "PRs"] }[state.metric];
+    rows.forEach(function (r, i) {
+      var y = top + i * step;
+      var mid = y + size / 2;
+      var row = svgEl("g", { class: max && r.total === max ? "heat-week-row is-top" : max && r.total === min ? "heat-week-row is-low" : "heat-week-row" }, g);
+      svgEl("title", {}, row).textContent = WEEKDAYS[i].long + "s: " + H.fmtNumber(r.total) + " " + nouns[r.total === 1 ? 0 : 1] +
+        " over " + r.days + " " + WEEKDAYS[i].long + "s, trained on " + r.trained + ". Average " + fmtValue(r.avg, true) + " per " + WEEKDAYS[i].long + ".";
+      svgEl("text", { x: x0, y: mid + 4, class: "heat-axis heat-week-day" }, row).textContent = WEEKDAYS[i].short;
+      svgEl("rect", { x: barX, y: mid - 4, width: barW, height: 8, rx: 4, class: "heat-week-track" }, row);
+      if (r.total > 0) {
+        svgEl("rect", { x: barX, y: mid - 4, width: Math.max(4, (r.total / max) * barW), height: 8, rx: 4, class: "heat-week-bar" }, row);
+      }
+      svgEl("text", { x: totalX, y: mid + 4, "text-anchor": "end", class: "heat-week-total" }, row).textContent = fmtValue(r.total, false);
+      svgEl("text", { x: avgX, y: mid + 4, "text-anchor": "end", class: "heat-week-avg" }, row).textContent = fmtValue(r.avg, true);
+    });
   }
 
   function tip(c, svg, width, size) {
@@ -299,6 +358,7 @@
       prs: H.fmtNumber(prs) + (prs === 1 ? " PR set " : " PRs set ") + range.label
     };
     els.headline.textContent = headlines[state.metric];
+    if (!els.kpis) return;
     var bestText = best ? (state.metric === "volume" ? H.fmtNumber(best.value) + " lbs" :
       best.value + (state.metric === "prs" ? (best.value === 1 ? " PR" : " PRs") : (best.value === 1 ? " workout" : " workouts"))) : "—";
     els.kpis.replaceChildren(
@@ -314,6 +374,7 @@
   // ---- Controls ----
 
   function renderYears() {
+    if (!els.years) return;
     els.years.replaceChildren();
     var options = [["past", "Past 12 months"]];
     for (var y = new Date().getFullYear(); y >= firstYear; y--) options.push([String(y), String(y)]);
@@ -333,6 +394,7 @@
     metricButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-metric") === state.metric)); });
     renderYears();
     draw();
+    if (compact) return;
     var params = new URLSearchParams();
     if (state.range !== "past") params.set("y", state.range);
     if (state.metric !== "workouts") params.set("m", state.metric);
@@ -360,7 +422,7 @@
   function start(force) {
     els.loading.hidden = false;
     els.error.hidden = true;
-    els.reload.disabled = true;
+    if (els.reload) els.reload.disabled = true;
     H.load(app.getAttribute("data-user"), force, app.getAttribute("data-version")).then(function (data) {
       days = {};
       firstYear = new Date().getFullYear();
@@ -374,20 +436,20 @@
       });
       if (state.range !== "past" && (Number(state.range) < firstYear || Number(state.range) > new Date().getFullYear())) state.range = "past";
       buildThresholds();
-      els.summary.textContent = H.fmtNumber(data.workouts.length) + " workouts since " + firstYear + ".";
+      if (els.summary) els.summary.textContent = H.fmtNumber(data.workouts.length) + " workouts since " + firstYear + ".";
       els.body.hidden = false;
       update();
     }).catch(function (error) {
       els.error.textContent = error.message;
       els.error.hidden = false;
-      els.summary.textContent = "We couldn't load your workouts.";
+      if (els.summary) els.summary.textContent = "We couldn't load your workouts.";
     }).finally(function () {
       els.loading.hidden = true;
-      els.reload.disabled = false;
+      if (els.reload) els.reload.disabled = false;
     });
   }
 
-  els.reload.addEventListener("click", function () { start(true); });
-  readUrl();
+  if (els.reload) els.reload.addEventListener("click", function () { start(true); });
+  if (!compact) readUrl();
   start(false);
 })();
