@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Movement history · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/movements.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="movements-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Movement history</p>
+        <h1 class="dash-title">Every movement, every session.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="filters" role="search" aria-label="Filter movements">
+      <label class="filter filter-search">
+        <span>Search</span>
+        <input type="search" id="f-search" placeholder="Movement or muscle" autocomplete="off">
+      </label>
+      <label class="filter">
+        <span>When</span>
+        <select id="f-window">
+          <option value="all">All time</option>
+          <option value="365">Last 12 months</option>
+          <option value="90">Last 90 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+      <label class="filter"><span>Body</span><select id="f-body"><option value="">Any</option></select></label>
+      <label class="filter"><span>Push / pull</span><select id="f-pushpull"><option value="">Any</option></select></label>
+      <label class="filter"><span>Arm angle</span><select id="f-arm"><option value="">Any</option></select></label>
+      <label class="filter"><span>Muscle</span><select id="f-muscle"><option value="">Any</option></select></label>
+      <label class="filter"><span>Accessory</span><select id="f-accessory"><option value="">Any</option></select></label>
+      <label class="filter">
+        <span>Show</span>
+        <select id="f-scope">
+          <option value="done">Movements I've done</option>
+          <option value="all">Whole movement library</option>
+        </select>
+      </label>
+      <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a movement for its charts and every session.</p>
+    <div class="table-wrap" id="table-wrap" hidden>
+      <table class="data-table" id="movements-table">
+        <thead>
+          <tr>
+            <th scope="col" data-sort="name" class="col-text">Movement</th>
+            <th scope="col" data-sort="bodyRegion" class="col-text">Body</th>
+            <th scope="col" data-sort="pushPull" class="col-text">Push / pull</th>
+            <th scope="col" data-sort="armAngle" class="col-text">Arm angle</th>
+            <th scope="col" data-sort="muscles" class="col-text col-wide">Muscles</th>
+            <th scope="col" data-sort="count" class="col-num">Sessions</th>
+            <th scope="col" data-sort="volume" class="col-num">Volume (lbs)</th>
+            <th scope="col" data-sort="max1rm" class="col-num">Max 1RM</th>
+            <th scope="col" data-sort="last1rm" class="col-num">Last 1RM</th>
+            <th scope="col" data-sort="lastDate" class="col-num">Last done</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" id="table-empty" hidden>No movements match those filters.</p>
+    </div>
+    <p class="fine-print">
+      Read live from Tonal. Your history is kept only in this browser tab while it's open, so moving between pages
+      is fast; it's never saved on our server. 1RM is Tonal's own estimate. Signing out clears it.
+    </p>
+  </div>
+</section>
+
+{% endblock %}
