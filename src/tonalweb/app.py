@@ -271,6 +271,13 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "workouts.html", session=session)
 
+    @app.get("/strength", response_class=HTMLResponse)
+    def strength_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "strength.html", session=session)
+
     @app.get("/calendar", response_class=HTMLResponse)
     def calendar_page(request: Request):
         session = current_session(request)

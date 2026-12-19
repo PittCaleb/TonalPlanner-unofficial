@@ -112,7 +112,8 @@ def test_build_movement_history_flags_1rm_prs_and_lists_workouts():
         [{"id": "a", "name": "Alpha"}],
         [{"id": "w3", "name": "Third", "workoutType": "Strength", "isInProgram": True}],
     )
-    flags = [s[-1] for s in history["movements"][0]["sessions"]]
+    pr = history["sessionColumns"].index("pr")
+    flags = [s[pr] for s in history["movements"][0]["sessions"]]
     assert flags == [False, False, True]
     newest = history["workouts"][0]
     assert newest["id"] == "w3"
@@ -213,3 +214,36 @@ def test_library_names_win_over_the_feed():
     labels = workout_labels("w", {}, {"coachName": "Kim", "programName": "Blueprint"},
                             library={"coach": "Kim Lee", "program": "The Blueprint", "title": "WO1 (W1D2)"})
     assert (labels["coach"], labels["program"], labels["name"]) == ("Kim Lee", "The Blueprint", "Week 1 - Day 2")
+
+
+
+def test_recovery_mode_workouts_are_flagged_and_their_sets_marked():
+    rows = [{"movementId": "a", "repCount": 8, "oneRepMax": 50, "totalVolume": 200, "maxWeight": 25}]
+    normal = {"id": "n", "beginTime": "2026-03-01T12:00:00Z", "timezone": "UTC", "workoutSetActivity": rows}
+    light = {"id": "r", "beginTime": "2026-03-02T12:00:00Z", "timezone": "UTC", "recoveryWeight": True,
+             "workoutSetActivity": rows}
+    history = build_movement_history([normal, light], [{"id": "a", "name": "Alpha"}], [])
+    columns = history["sessionColumns"]
+    sessions = history["movements"][0]["sessions"]
+    assert [s[columns.index("recovery")] for s in sessions] == [False, True]
+    assert sessions[1][columns.index("setList")][0][2] == ["R"]
+    assert sessions[0][columns.index("setList")][0][2] == []
+    assert {w["id"]: w["recovery"] for w in history["workouts"]} == {"n": False, "r": True}
+
+
+def test_workout_detail_marks_recovery_mode():
+    activity = {"id": "r", "beginTime": "2026-03-02T12:00:00Z", "timezone": "UTC", "recoveryWeight": True,
+                "workoutSetActivity": [{"movementId": "a", "repCount": 8, "totalVolume": 200}]}
+    detail = workout_detail(activity, [{"id": "a", "name": "Alpha"}])
+    assert detail["recovery"] is True
+    assert detail["blocks"][0]["movements"][0]["sets"][0]["modes"] == ["R"]
+
+
+def test_warm_up_sets_do_not_count_toward_the_session_1rm():
+    rows = [{"movementId": "a", "setId": "s1", "warmUp": True, "repCount": 6, "oneRepMax": 90, "totalVolume": 300},
+            {"movementId": "a", "setId": "s2", "repCount": 0, "oneRepMax": 0, "totalVolume": 0}]
+    activity = {"id": "w", "beginTime": "2026-03-02T12:00:00Z", "timezone": "UTC", "workoutSetActivity": rows}
+    history = build_movement_history([activity], [{"id": "a", "name": "Alpha"}], [])
+    session = history["movements"][0]["sessions"][0]
+    assert session[history["sessionColumns"].index("best1rm")] == 0
+    assert workout_detail(activity, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 0

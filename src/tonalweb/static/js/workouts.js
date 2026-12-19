@@ -263,6 +263,13 @@
       link.href = "/workouts/" + encodeURIComponent(w.id);
       link.textContent = row.name;
       name.appendChild(link);
+      if (w.recovery) {
+        var recovery = document.createElement("span");
+        recovery.className = "tag-inline tag-recovery";
+        recovery.textContent = "Recovery";
+        recovery.title = "Done in recovery mode: left out of strength trends";
+        name.appendChild(recovery);
+      }
       if (w.level) {
         var level = document.createElement("span");
         level.className = "tag-inline";
