@@ -256,7 +256,7 @@
   // ---- Sessions table ----
 
   function renderSessions(sessions) {
-    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm"];
+    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setReps"];
     var key = keys[sessionSort.index];
     var rows = sessions.slice().sort(function (a, b) {
       var r = key === "date" ? (a.date + a.time).localeCompare(b.date + b.time) : a[key] - b[key];
@@ -265,7 +265,9 @@
     var fragment = document.createDocumentFragment();
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
-      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [H.fmtNumber(s.reps), "col-num"],
+      var reps = H.fmtNumber(s.reps);
+      if (Array.isArray(s.setReps) && s.setReps.length > 1) reps += " (" + s.setReps.join(" / ") + ")";
+      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [reps, "col-num"],
         [H.fmtNumber(s.volume), "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
         [s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", "col-num"]].forEach(function (c) {
         var td = document.createElement("td");

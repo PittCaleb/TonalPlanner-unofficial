@@ -61,6 +61,7 @@ def test_build_movement_history_orders_sessions_and_movements():
     alpha = history["movements"][0]
     assert [s[0] for s in alpha["sessions"]] == ["2026-01-01", "2026-02-01"]
     assert alpha["sessions"][1][7] == 120.0
+    assert alpha["sessions"][1][8] == [5]
 
 
 def test_build_movement_history_with_nothing():

@@ -270,7 +270,7 @@ def test_movement_history_api_groups_sets_by_movement(client):
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
-    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0]]
+    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0, [10, 8]]]
     row = next(m for m in data["movements"] if m["id"] == "m-row")
     assert row["sessions"] == []
 

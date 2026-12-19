@@ -238,7 +238,7 @@ p { margin: 0 0 1em; }
 .kpi span { color: var(--muted); font-size: .85rem; font-weight: 600; display: block; }
 .kpi b { font-size: 2rem; font-weight: 850; letter-spacing: -.02em; }
 .kpi small { color: var(--muted); margin-left: 6px; }
-.dash-sub { font-size: 1.4rem; margin-top: 56px; }
+.dash-sub { font-size: 1.4rem; margin-top: 56px; margin-bottom: .4em; }
 
 /* Dashboard links */
 .feature-link { color: var(--text); display: block; }
@@ -291,6 +291,8 @@ th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
 .delta { font-size: .75rem; font-weight: 700; color: var(--muted); }
 .delta-pr { color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 7px; }
 .empty { color: var(--muted); padding: 24px; margin: 0; }
+.table-hint { color: var(--muted); font-size: .85rem; margin: 0 0 10px; }
+.table-hint::before { content: "↕ "; color: var(--accent); }
 
 /* One movement */
 .crumbs { margin-bottom: 20px; font-weight: 700; }

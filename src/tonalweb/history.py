@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Each session is sent to the browser as a compact row, in this column order.
-SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm"]
+SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setReps"]
 
 
 def _number(value: Any) -> float:
@@ -107,9 +107,11 @@ def build_movement_history(
             if not movement_id:
                 continue
             totals = per_movement.setdefault(
-                movement_id, {"sets": 0, "reps": 0, "volume": 0.0, "maxWeight": 0.0, "best1rm": 0.0})
+                movement_id, {"sets": 0, "reps": 0, "volume": 0.0, "maxWeight": 0.0, "best1rm": 0.0, "setReps": []})
+            reps = int(_number(set_activity.get("repCount")))
             totals["sets"] += 1
-            totals["reps"] += int(_number(set_activity.get("repCount")))
+            totals["reps"] += reps
+            totals["setReps"].append(reps)
             totals["volume"] += _number(set_activity.get("totalVolume"))
             totals["maxWeight"] = max(totals["maxWeight"], _number(set_activity.get("maxWeight")))
             totals["best1rm"] = max(totals["best1rm"], _number(set_activity.get("oneRepMax")))
@@ -124,6 +126,7 @@ def build_movement_history(
                 round(totals["volume"]),
                 round(totals["maxWeight"], 1),
                 round(totals["best1rm"], 1),
+                totals["setReps"],
             ])
 
     movements = []
