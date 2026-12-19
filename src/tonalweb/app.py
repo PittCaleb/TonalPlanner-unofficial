@@ -452,6 +452,7 @@ def predict_milestone(total_volume: Any, daily: list, today: date, days: int = P
         "volume_per_day": round(per_day),
         "workouts_per_week": round(workouts / days * 7, 1),
         "more_workouts": math.ceil((target - total_volume) / per_workout) if per_workout else None,
+        "volume_per_workout": round(per_workout) if per_workout else None,
     }
 
 

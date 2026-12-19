@@ -231,6 +231,7 @@ def test_dashboard_predicts_the_next_million(client, fake_tonal):
     assert "Next milestone &middot; 1,000,000 lbs" in text
     assert "Based on past 90 days of activity" in text
     assert "about 2 more workouts" in text
+    assert "9,000 lbs per workout on average" in text
 
 
 def test_dashboard_skips_the_prediction_without_daily_totals(client, fake_tonal):
@@ -254,6 +255,7 @@ def test_predict_milestone_projects_recent_pace():
     assert (p["days_away"], p["date"]) == (90, date(2027, 3, 19))
     assert p["more_workouts"] == 9
     assert p["workouts_per_week"] == 0.7
+    assert p["volume_per_workout"] == 10000
 
 
 def test_predict_milestone_edges():
