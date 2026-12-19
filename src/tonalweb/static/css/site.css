@@ -237,7 +237,7 @@ p { margin: 0 0 1em; }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
 .kpi span { color: var(--muted); font-size: .85rem; font-weight: 600; display: block; }
 .kpi b { font-size: 2rem; font-weight: 850; letter-spacing: -.02em; }
-.kpi small { color: var(--muted); margin-left: 6px; }
+.kpi small { color: var(--muted); display: block; margin-top: 2px; font-size: .85rem; }
 .dash-sub { font-size: 1.4rem; margin-top: 56px; margin-bottom: .4em; }
 
 /* Dashboard links */

@@ -188,7 +188,7 @@ def create_app(
         finally:
             client.close()
 
-        return render(request, "dashboard.html", session=session, stats=stats)
+        return render(request, "dashboard.html", session=session, stats=stats, duration=format_duration)
 
     def signed_out() -> RedirectResponse:
         response = RedirectResponse("/login", status_code=303)
@@ -417,8 +417,16 @@ def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:
     volume = statistics.get("volume") or {}
     movements = statistics.get("movements") or {}
     total_seconds = workouts.get("totalDuration")
+    count = workouts.get("total")
+    counted = isinstance(count, (int, float)) and count > 0
+
+    def per_workout(total: Any) -> Optional[float]:
+        return total / count if counted and isinstance(total, (int, float)) else None
+
     return {
-        "workouts": workouts.get("total"),
+        "workouts": count,
+        "avg_minutes": round(per_workout(total_seconds) / 60) if per_workout(total_seconds) is not None else None,
+        "avg_volume": round(per_workout(volume.get("total"))) if per_workout(volume.get("total")) is not None else None,
         "hours": round(total_seconds / 3600) if isinstance(total_seconds, (int, float)) else None,
         "volume": volume.get("total"),
         "movements": movements.get("total"),

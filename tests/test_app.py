@@ -283,6 +283,13 @@ def test_tampered_or_expired_cookie_is_ignored():
 def test_summarize_handles_missing_fields():
     assert summarize(None, None)["workouts"] is None
     assert summarize({"workouts": {"totalDuration": 5400}}, {})["hours"] == 2
+    assert summarize({"workouts": {"totalDuration": 5400}}, {})["avg_minutes"] is None
+
+
+def test_summarize_averages_per_workout():
+    stats = summarize({"workouts": {"total": 4, "totalDuration": 10800}, "volume": {"total": 40002}}, {})
+    assert (stats["avg_minutes"], stats["avg_volume"]) == (45, 10000)
+    assert summarize({"workouts": {"total": 0, "totalDuration": 60}}, {})["avg_minutes"] is None
 
 
 def test_healthz(client):
