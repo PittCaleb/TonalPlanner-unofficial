@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Strength · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/strength.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="strength-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Strength</p>
+        <h1 class="dash-title">Which lifts are moving, and which are stuck.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="filters filters-compact" role="search" aria-label="Filter lifts">
+      <label class="filter">
+        <span>When</span>
+        <select id="f-window">
+          <option value="365">Last 12 months</option>
+          <option value="730">Last 2 years</option>
+          <option value="180">Last 6 months</option>
+          <option value="all">All time</option>
+        </select>
+      </label>
+      <label class="filter"><span>Body area</span><select id="f-region"><option value="">Any</option></select></label>
+      <label class="filter">
+        <span>Status</span>
+        <select id="f-status">
+          <option value="">Any</option>
+          <option value="climbing">Climbing</option>
+          <option value="plateau">Plateau</option>
+          <option value="below">Below best</option>
+          <option value="stale">Not recent</option>
+        </select>
+      </label>
+      <label class="filter">
+        <span>Sort</span>
+        <select id="f-sort">
+          <option value="count">Most done</option>
+          <option value="gain">Biggest gain</option>
+          <option value="stall">Longest since a best</option>
+          <option value="name">Name</option>
+        </select>
+      </label>
+      <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <div id="strength-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="strength-kpis"></div>
+      <div class="callouts" id="callouts"></div>
+      <p class="table-hint strength-hint">Each card is one lift's estimated 1RM, session by session, for the range you picked; the dashed line is your all-time best.
+        Status compares each lift with its own high <b>in this range</b>, so a lift you're rebuilding shows as climbing.
+        <b>Climbing</b>: a new high in the last 8 weeks. <b>Plateau</b>: no new high in 8+ weeks, still within 10% of it.
+        <b>Below best</b>: more than 10% under it. <b>Not recent</b>: not done in 8 weeks. Start and now are the middle of your first and last three sessions, so one odd day doesn't swing them.</p>
+      <div id="strength-groups"></div>
+      <p class="muted" id="strength-empty" hidden>No lift has 4 or more sessions with these filters.</p>
+    </div>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+  </div>
+</section>
+
+{% endblock %}

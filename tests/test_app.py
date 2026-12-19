@@ -683,3 +683,18 @@ def test_dashboard_has_a_compact_heatmap(client):
     text = client.get("/dashboard").text
     assert 'data-heatmap="compact"' in text
     assert "/static/js/calendar.js" in text
+
+
+
+# --- Strength ---
+
+def test_strength_needs_sign_in(client):
+    assert client.get("/strength").status_code == 303
+
+
+def test_strength_page_renders_the_shell(client):
+    sign_in(client)
+    page = client.get("/strength")
+    assert page.status_code == 200
+    assert 'id="strength-groups"' in page.text
+    assert 'href="/strength"' in page.text
