@@ -2,17 +2,20 @@
 
 import logging
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import requests
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pytonal_unofficial import TonalAuthError, TonalClient
 
 from . import __version__
+from .history import build_movement_history, movement_details
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
 
@@ -41,10 +44,33 @@ SECURITY_HEADERS = {
 }
 
 
+class CatalogCache:
+    """Keeps Tonal's movement catalog in memory for a while.
+
+    The catalog is Tonal's public list of movements, the same for everyone, so holding it
+    stores nothing about any user. It just saves re-downloading it on every page.
+    """
+
+    def __init__(self, ttl_seconds: int = 6 * 3600):
+        self.ttl_seconds = ttl_seconds
+        self._lock = threading.Lock()
+        self._movements: Optional[list] = None
+        self._loaded_at = 0.0
+
+    def get(self, client: TonalClient) -> list:
+        with self._lock:
+            if self._movements is None or time.monotonic() - self._loaded_at > self.ttl_seconds:
+                movements = client.get_movement_catalog()
+                self._movements = [m for m in movements if isinstance(m, dict)] if isinstance(movements, list) else []
+                self._loaded_at = time.monotonic()
+            return self._movements
+
+
 def create_app(
         secret_key: Optional[str] = None,
         client_id: Optional[str] = None,
         limiter: Optional[AttemptLimiter] = None,
+        catalog: Optional[CatalogCache] = None,
 ) -> FastAPI:
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -52,6 +78,7 @@ def create_app(
     codec = SessionCodec(secret_key)
     limiter = limiter or AttemptLimiter()
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
+    catalog = catalog or CatalogCache()
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -147,20 +174,83 @@ def create_app(
         if not session:
             return RedirectResponse("/login", status_code=303)
 
-        client = TonalClient.from_token(session.token, user_id=session.user_id, client_id=tonal_client_id)
+        client = client_for(session)
         stats: Dict[str, Any] = {}
         try:
             stats = summarize(client.get_statistics(), client.get_current_streak())
         except TonalAuthError:
-            response = RedirectResponse("/login", status_code=303)
-            response.delete_cookie(COOKIE_NAME, path="/")
-            return response
+            return signed_out()
         except requests.RequestException as error:
             logger.warning("Dashboard could not load stats: %s", type(error).__name__)
         finally:
             client.close()
 
         return render(request, "dashboard.html", session=session, stats=stats)
+
+    def signed_out() -> RedirectResponse:
+        response = RedirectResponse("/login", status_code=303)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
+
+    def client_for(session: Session) -> TonalClient:
+        return TonalClient.from_token(session.token, user_id=session.user_id, client_id=tonal_client_id)
+
+    @app.get("/movements", response_class=HTMLResponse)
+    def movements_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "movements.html", session=session)
+
+    @app.get("/movements/{movement_id}", response_class=HTMLResponse)
+    def movement_page(request: Request, movement_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+
+        client = client_for(session)
+        movement: Optional[Dict[str, Any]] = None
+        load_error = False
+        try:
+            found = next((m for m in catalog.get(client) if m.get("id") == movement_id), None)
+            movement = movement_details(found) if found else None
+        except TonalAuthError:
+            return signed_out()
+        except requests.RequestException as error:
+            logger.warning("Movement page could not load the catalog: %s", type(error).__name__)
+            load_error = True
+        finally:
+            client.close()
+
+        if movement is None and not load_error:
+            return render(request, "movement.html", status_code=404, session=session, movement=None,
+                          movement_id=movement_id, load_error=False)
+        return render(request, "movement.html", session=session, movement=movement,
+                      movement_id=movement_id, load_error=load_error)
+
+    @app.get("/api/movement-history")
+    def movement_history(request: Request):
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+
+        client = client_for(session)
+        try:
+            movements = catalog.get(client)
+            activities = client.get_all_workout_activities()
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except requests.RequestException as error:
+            logger.warning("Movement history could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+        finally:
+            client.close()
+
+        history = build_movement_history(activities, movements)
+        history["userId"] = session.user_id
+        return history
 
     @app.get("/healthz")
     def healthz():

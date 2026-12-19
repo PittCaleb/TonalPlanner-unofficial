@@ -20,6 +20,8 @@ class FakeTonalClient:
     instances = []
     login_error = None
     stats_error = None
+    history_error = None
+    catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
         self.email, self.password, self.client_id = email, password, client_id
@@ -54,6 +56,26 @@ class FakeTonalClient:
     def get_current_streak(self):
         return {"currentStreak": 5, "maxStreak": 12}
 
+    def get_movement_catalog(self):
+        FakeTonalClient.catalog_calls += 1
+        return [
+            {"id": "m-bench", "name": "Bench Press", "bodyRegionDisplay": "Upper", "pushPull": "Push",
+             "muscleGroups": ["Chest", "Triceps"], "onMachineInfo": {"armAngle": "Low", "accessory": "Smart Bar"},
+             "descriptionHow": "Press the bar up.", "countReps": True},
+            {"id": "m-row", "name": "Bent Over Row", "bodyRegion": "Upper", "pushPull": "Pull", "muscleGroups": ["Lats"]},
+        ]
+
+    def get_all_workout_activities(self):
+        if FakeTonalClient.history_error:
+            raise FakeTonalClient.history_error
+        return [{
+            "id": "w-1", "beginTime": "2026-12-01T15:00:00Z", "timezone": "America/New_York",
+            "workoutSetActivity": [
+                {"movementId": "m-bench", "repCount": 10, "totalVolume": 800, "maxWeight": 80, "oneRepMax": 105.5},
+                {"movementId": "m-bench", "repCount": 8, "totalVolume": 720, "maxWeight": 90, "oneRepMax": 112.0},
+            ],
+        }]
+
     def close(self):
         self.closed = True
 
@@ -63,6 +85,8 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.instances = []
     FakeTonalClient.login_error = None
     FakeTonalClient.stats_error = None
+    FakeTonalClient.history_error = None
+    FakeTonalClient.catalog_calls = 0
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
 
@@ -212,3 +236,78 @@ def test_summarize_handles_missing_fields():
 
 def test_healthz(client):
     assert client.get("/healthz").json() == {"ok": True}
+
+
+# --- Movement history ---
+
+@pytest.mark.parametrize("path", ["/movements", "/movements/m-bench"])
+def test_movement_pages_need_sign_in(client, path):
+    response = client.get(path)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
+def test_movement_history_api_needs_sign_in(client):
+    response = client.get("/api/movement-history")
+    assert response.status_code == 401
+    assert response.json() == {"error": "signed_out"}
+
+
+def test_movements_page_renders_the_table_shell(client):
+    sign_in(client)
+    page = client.get("/movements")
+    assert page.status_code == 200
+    assert 'id="movements-table"' in page.text
+    assert 'data-user="user-1"' in page.text
+    assert "never saved on our server" in page.text
+    assert page.headers["cache-control"] == "no-store"
+
+
+def test_movement_history_api_groups_sets_by_movement(client):
+    sign_in(client)
+    data = client.get("/api/movement-history").json()
+    assert data["userId"] == "user-1"
+    assert data["workoutCount"] == 1
+    bench = next(m for m in data["movements"] if m["id"] == "m-bench")
+    assert bench["armAngle"] == "Low"
+    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0]]
+    row = next(m for m in data["movements"] if m["id"] == "m-row")
+    assert row["sessions"] == []
+
+
+def test_movement_catalog_is_cached_between_requests(client):
+    sign_in(client)
+    client.get("/api/movement-history")
+    client.get("/movements/m-bench")
+    assert FakeTonalClient.catalog_calls == 1
+
+
+def test_movement_history_api_reports_tonal_errors(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.history_error = requests.ConnectionError("down")
+    response = client.get("/api/movement-history")
+    assert response.status_code == 502
+
+
+def test_movement_history_api_signs_out_on_expired_token(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.history_error = TonalAuthError("expired")
+    response = client.get("/api/movement-history")
+    assert response.status_code == 401
+    assert COOKIE_NAME in response.headers.get("set-cookie", "")
+
+
+def test_movement_page_shows_library_details(client):
+    sign_in(client)
+    page = client.get("/movements/m-bench").text
+    assert "Bench Press" in page
+    assert "Arm angle: Low" in page
+    assert "Triceps" in page
+    assert "Press the bar up." in page
+
+
+def test_unknown_movement_is_a_404(client):
+    sign_in(client)
+    response = client.get("/movements/nope")
+    assert response.status_code == 404
+    assert "doesn" in response.text

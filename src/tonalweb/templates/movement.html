@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ movement.name if movement else "Movement" }} · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/movement.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="movement-app" data-user="{{ session.user_id }}" data-movement="{{ movement_id }}">
+    <p class="crumbs"><a href="/movements" id="back-link">&larr; All movements</a></p>
+
+    {% if load_error %}
+      <div class="alert alert-warn">We couldn't load this movement's details from Tonal just now. Your history for it is below.</div>
+    {% elif not movement %}
+      <div class="alert alert-error">Tonal doesn't have a movement with that ID.</div>
+    {% endif %}
+
+    <div class="movement-head">
+      <div>
+        <p class="section-kicker">{{ movement.family or "Movement" if movement else "Movement" }}</p>
+        <h1 class="dash-title" id="movement-name">{{ movement.name if movement else "" }}</h1>
+        {% if movement %}
+          <ul class="tags" aria-label="Movement details">
+            {% if movement.bodyRegion %}<li class="tag tag-strong">{{ movement.bodyRegion }}</li>{% endif %}
+            {% if movement.pushPull %}<li class="tag">{{ movement.pushPull }}</li>{% endif %}
+            {% if movement.armAngle %}<li class="tag">Arm angle: {{ movement.armAngle }}</li>{% endif %}
+            {% if movement.accessory %}<li class="tag">{{ movement.accessory }}</li>{% endif %}
+            {% if movement.isAlternating %}<li class="tag">Alternating</li>{% elif movement.isTwoSided %}<li class="tag">One side at a time</li>{% endif %}
+            {% if not movement.countReps %}<li class="tag">Timed</li>{% endif %}
+            {% for t in movement.trainingTypes %}<li class="tag tag-quiet">{{ t }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if movement and (movement.muscleGroups or movement.descriptionHow or movement.descriptionWhy) %}
+      <div class="movement-info">
+        {% if movement.muscleGroups %}
+          <div class="info-card">
+            <h2 class="info-title">Muscles worked</h2>
+            <ul class="tags">{% for m in movement.muscleGroups %}<li class="tag">{{ m }}</li>{% endfor %}</ul>
+          </div>
+        {% endif %}
+        {% if movement.descriptionHow %}
+          <div class="info-card"><h2 class="info-title">How</h2><p>{{ movement.descriptionHow }}</p></div>
+        {% endif %}
+        {% if movement.descriptionWhy %}
+          <div class="info-card"><h2 class="info-title">Why</h2><p>{{ movement.descriptionWhy }}</p></div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your workout history from Tonal&hellip;</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+    <p class="muted" id="never-done" hidden>You haven't done this movement on Tonal yet.</p>
+
+    <div id="movement-history" hidden>
+      <div class="filters" aria-label="Time range">
+        <div class="segmented" role="group" aria-label="Time range" id="range">
+          <button type="button" data-range="all" aria-pressed="true">All time</button>
+          <button type="button" data-range="365" aria-pressed="false">12 months</button>
+          <button type="button" data-range="90" aria-pressed="false">90 days</button>
+          <button type="button" data-range="30" aria-pressed="false">30 days</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-wide" id="movement-kpis"></div>
+
+      <div class="chart-grid">
+        <figure class="chart-card">
+          <figcaption>
+            <h2 class="info-title">Estimated 1RM per session</h2>
+            <ul class="legend" aria-hidden="true">
+              <li><i class="key key-line"></i>Session best</li>
+              <li><i class="key key-dash"></i>Best so far</li>
+            </ul>
+          </figcaption>
+          <div class="chart" id="chart-1rm"></div>
+        </figure>
+        <figure class="chart-card">
+          <figcaption><h2 class="info-title">Volume per session (lbs)</h2></figcaption>
+          <div class="chart" id="chart-volume"></div>
+        </figure>
+        <figure class="chart-card">
+          <figcaption><h2 class="info-title">Heaviest weight per session (lbs)</h2></figcaption>
+          <div class="chart" id="chart-weight"></div>
+        </figure>
+        <figure class="chart-card">
+          <figcaption><h2 class="info-title">Reps per session</h2></figcaption>
+          <div class="chart" id="chart-reps"></div>
+        </figure>
+      </div>
+
+      <h2 class="dash-sub">Sessions</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="sessions-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="0" class="col-text">Date</th>
+              <th scope="col" data-sort="3" class="col-num">Sets</th>
+              <th scope="col" data-sort="4" class="col-num">Reps</th>
+              <th scope="col" data-sort="5" class="col-num">Volume (lbs)</th>
+              <th scope="col" data-sort="6" class="col-num">Heaviest (lbs)</th>
+              <th scope="col" data-sort="7" class="col-num">Best 1RM</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+  </div>
+</section>
+
+{% endblock %}
