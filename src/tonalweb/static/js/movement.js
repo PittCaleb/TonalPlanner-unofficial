@@ -295,7 +295,7 @@
     var fragment = document.createDocumentFragment();
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
-      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [H.fmtNumber(s.reps), "col-num"],
+      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"],
         [setListCell(s.setList), "col-perset"],
         [H.fmtNumber(s.volume), "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
         [s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", "col-num"]].forEach(function (c) {
