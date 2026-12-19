@@ -94,13 +94,16 @@
     var lifts = [];
     data.movements.forEach(function (m) {
       if (m.onMachine === false) return;
-      var all = H.sessionsOf(m, data.sessionColumns).filter(function (s) { return s.best1rm > 0 && s.date; });
+      // Recovery-mode sessions are light on purpose, so they say nothing about strength.
+      var logged = H.sessionsOf(m, data.sessionColumns).filter(function (s) { return s.best1rm > 0 && s.date; });
+      var all = logged.filter(function (s) { return !s.recovery; });
       if (!all.length) return;
       all.sort(function (a, b) { return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
       var bestAll = all.reduce(function (best, s) { return !best || s.best1rm > best.best1rm ? s : best; }, null);
       if (bestAll.best1rm < 10) return; // bodyweight-style moves log a token 1RM
       var sessions = all.filter(function (s) { return !start || s.date >= start; });
       if (sessions.length < MIN_SESSIONS) return;
+      var leftOut = logged.filter(function (s) { return s.recovery && (!start || s.date >= start); }).length;
 
       var head = sessions.slice(0, 3).map(function (s) { return s.best1rm; });
       var tail = sessions.slice(-3).map(function (s) { return s.best1rm; });
@@ -122,7 +125,7 @@
         start: startValue, now: nowValue, gain: startValue ? (nowValue - startValue) / startValue : 0,
         best: bestAll.best1rm, bestDate: bestAll.date, sinceAll: sinceAll,
         bestHere: bestHere.best1rm, bestHereDate: bestHere.date, sinceBest: sinceBest,
-        last: last, sinceLast: sinceLast, status: status
+        last: last, sinceLast: sinceLast, status: status, leftOut: leftOut
       });
     });
     return lifts;
@@ -294,6 +297,9 @@
     stat("All-time best", lift.bestDate === lift.bestHereDate ? "same" : H.fmtNumber(lift.best, 1) + " · " + weeksText(lift.sinceAll));
     stat("Sessions", H.fmtNumber(lift.count));
     stat("Last done", weeksText(lift.sinceLast));
+    if (lift.leftOut) {
+      stats.appendChild(make("p", "lift-left-out", lift.leftOut + (lift.leftOut === 1 ? " recovery-mode session" : " recovery-mode sessions") + " left out"));
+    }
     box.appendChild(stats);
     return box;
   }

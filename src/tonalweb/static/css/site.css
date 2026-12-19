@@ -285,6 +285,12 @@ p { margin: 0 0 1em; }
 .mode-c { color: #8cc4ff; border-color: rgba(106, 168, 255, .6); background: rgba(106, 168, 255, .12); }
 .mode-d { color: #d6b8ff; border-color: rgba(180, 140, 255, .55); background: rgba(180, 140, 255, .12); }
 .mode-w { color: var(--muted); border-color: var(--line); }
+/* Recovery mode: deliberately weak, since these sets don't count toward strength */
+.mode-r { color: #7d8794; border-color: #3a414d; border-style: dashed; background: transparent; opacity: .8; }
+.tag-recovery { color: #7d8794; border: 1px dashed #3a414d; background: transparent; }
+.recovery-note { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+.recovery-note .mode { margin-left: 0; }
+.lift-left-out { grid-column: 1 / -1; color: #7d8794; font-size: .75rem; margin: 2px 0 0; }
 .table-notes { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 10px; }
 .table-notes .table-hint { margin: 0; }
 .mode-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: .8rem; color: var(--muted); }

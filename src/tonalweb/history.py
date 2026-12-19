@@ -13,10 +13,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 8
+DATA_VERSION = 9
 
 # Each session is sent to the browser as a compact row, in this column order.
-SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"]
+SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
+                   "recovery"]
 
 # Set modes, in the order their badges are shown: (set field, badge code).
 SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
@@ -90,6 +91,22 @@ def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # --- Sets ---
+
+RECOVERY = "R"
+
+
+def is_recovery(activity: Dict[str, Any]) -> bool:
+    """Whether the workout was done in Tonal's recovery mode (lighter weights by design)."""
+    return bool(activity.get("recoveryWeight"))
+
+
+def mark_recovery(sets: List[Dict[str, Any]], recovery: bool) -> List[Dict[str, Any]]:
+    """Recovery mode is set per workout, so every set in it gets the recovery code."""
+    if recovery:
+        for s in sets:
+            if RECOVERY not in s["modes"]:
+                s["modes"].append(RECOVERY)
+    return sets
 
 def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Merges per-side rows into one set each, in the order the sets were done.
@@ -255,8 +272,9 @@ def build_movement_history(
         workout_volume = 0.0
         prs = []
         movement_ids = []
+        recovery = is_recovery(activity)
         for movement_id, rows in _rows_by_movement(activity).items():
-            sets = performed_sets(rows)
+            sets = mark_recovery(performed_sets(rows), recovery)
             reps = sum(s["reps"] for s in sets)
             volume = sum(s["volume"] for s in sets)
             best = max((s["oneRepMax"] for s in sets), default=0.0)
@@ -273,7 +291,7 @@ def build_movement_history(
             sessions_by_movement.setdefault(movement_id, []).append([
                 date, time, activity.get("id"), len(sets), reps, round(volume),
                 round(max((s["maxWeight"] for s in sets), default=0.0), 1), round(best, 1),
-                [set_summary(s) for s in sets], is_pr,
+                [set_summary(s) for s in sets], is_pr, recovery,
             ])
 
         workout = {
@@ -286,6 +304,7 @@ def build_movement_history(
             "reps": workout_reps,
             "movements": movement_ids,
             "prs": prs,
+            "recovery": recovery,
         }
         workout["workoutId"] = activity.get("workoutId")
         workout.update(workout_labels(activity.get("workoutId"), summaries_by_id.get(activity.get("id")),
@@ -328,9 +347,10 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
     total_sets = total_reps = 0
     total_volume = 0.0
 
+    recovery = is_recovery(activity)
     for movement_id, rows in _rows_by_movement(activity).items():
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
-        sets = performed_sets(rows)
+        sets = mark_recovery(performed_sets(rows), recovery)
         for number, s in enumerate(sets, 1):
             s["number"] = number
         working = [s for s in sets if "W" not in s["modes"]]
@@ -378,6 +398,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         "duration": _optional_number(activity.get("totalDuration")),
         "activeDuration": _optional_number(activity.get("activeDuration")),
         "percentCompleted": _optional_number(activity.get("percentCompleted")),
+        "recovery": recovery,
         "volume": volume_total,
         "sets": total_sets,
         "reps": total_reps,

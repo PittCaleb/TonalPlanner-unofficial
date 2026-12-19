@@ -8,7 +8,7 @@
 {% macro num(value, digits=0) -%}
   {%- if value is none or value == 0 -%}—{%- elif digits -%}{{ "{:,.{}f}".format(value, digits) }}{%- else -%}{{ "{:,}".format(value | round | int) }}{%- endif -%}
 {%- endmacro %}
-{% set mode_names = {"W": "Warm-up", "D": "Drop set", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains"} %}
+{% set mode_names = {"W": "Warm-up", "D": "Drop set", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains", "R": "Recovery mode: not counted in strength trends"} %}
 
 <section class="section section-tight">
   <div class="wrap wrap-wide" id="workout-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
@@ -24,6 +24,7 @@
     <div class="movement-head">
       <p class="section-kicker">{{ workout.displayDate or "Date unknown" }}{% if workout.displayTime %} &middot; {{ workout.displayTime }}{% endif %}</p>
       <h1 class="dash-title" id="workout-name">{{ workout.name or "Workout" }}</h1>
+      {% if workout.recovery %}<p class="recovery-note"><span class="mode mode-r">R</span>Done in recovery mode. Its sets are left out of strength trends.</p>{% endif %}
       <ul class="tags" id="workout-tags" aria-label="Workout details">
         {% if workout.type %}<li class="tag tag-strong">{{ workout.type }}</li>{% endif %}
         {% if workout.targetArea %}<li class="tag">{{ workout.targetArea }}</li>{% endif %}
@@ -84,6 +85,7 @@
         <span><span class="mode mode-c">C</span>Chains</span>
         <span><span class="mode mode-d">D</span>Drop set</span>
         <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
+        <span><span class="mode mode-r">R</span>Recovery mode (not counted in strength trends)</span>
       </p>
     </div>
 
