@@ -273,6 +273,11 @@ p { margin: 0 0 1em; }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table thead th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; padding: 0; }
 .data-table .col-num { text-align: right; }
+.data-table td.col-perset { color: var(--muted); font-size: .85rem; word-spacing: 2px; }
+.data-table th.col-perset {
+  font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); padding: 12px 10px;
+}
 .data-table .col-wide { white-space: normal; min-width: 180px; max-width: 280px; font-size: .85rem; }
 .sort-button {
   font: inherit; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;

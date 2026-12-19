@@ -266,9 +266,9 @@
     var fragment = document.createDocumentFragment();
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
-      var reps = H.fmtNumber(s.reps);
-      if (Array.isArray(s.setReps) && s.setReps.length > 1) reps += " (" + s.setReps.join(" / ") + ")";
-      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [reps, "col-num"],
+      var perSet = Array.isArray(s.setReps) && s.setReps.length > 1 ? s.setReps.join(" · ") : "";
+      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [H.fmtNumber(s.reps), "col-num"],
+        [perSet, "col-perset"],
         [H.fmtNumber(s.volume), "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
         [s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", "col-num"]].forEach(function (c) {
         var td = document.createElement("td");
