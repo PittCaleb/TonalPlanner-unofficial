@@ -510,7 +510,7 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert "Bench Press" in text
     assert 'href="/movements/m-bench"' in text
     assert "30m" in text
-    assert 'href="/workouts?program=The%20Blueprint"' in text
+    assert 'href="/programs/p-1"' in text
     assert 'href="/coaches/c-1"' in text
     assert "Arm angle: Low" in text
     assert 'class="mode mode-e"' in text
@@ -611,3 +611,51 @@ def test_history_carries_coach_and_program_ids(client):
 def test_workout_page_links_the_coach_page(client):
     sign_in(client)
     assert 'href="/coaches/c-1"' in client.get("/workouts/w-1").text
+
+
+
+# --- Programs ---
+
+@pytest.mark.parametrize("path", ["/programs", "/programs/p-1"])
+def test_program_pages_need_sign_in(client, path):
+    assert client.get(path).status_code == 303
+
+
+def test_programs_page_renders_the_table_shell(client):
+    sign_in(client)
+    page = client.get("/programs")
+    assert page.status_code == 200
+    assert 'id="programs-table"' in page.text
+    assert 'href="/programs"' in page.text
+
+
+def test_program_page_shows_the_program_and_its_coach(client):
+    sign_in(client)
+    page = client.get("/programs/p-1")
+    assert page.status_code == 200
+    assert "The Blueprint" in page.text
+    assert 'href="/coaches/c-1"' in page.text
+    assert 'id="program-data"' in page.text
+    assert '"workoutId": "lib-2"' in page.text
+
+
+def test_unknown_program_is_a_404(client, monkeypatch):
+    sign_in(client)
+    def missing(self, program_id):
+        raise TonalApiError(404, "GET", "/v6/programs/x", "not found")
+    monkeypatch.setattr(FakeTonalClient, "get_program", missing)
+    page = client.get("/programs/nope")
+    assert page.status_code == 404
+    assert "doesn" in page.text
+
+
+def test_program_page_signs_out_on_expired_token(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.coaches_error = TonalAuthError("expired")
+    response = client.get("/programs/p-1", follow_redirects=False)
+    assert response.status_code == 303
+
+
+def test_workout_page_links_the_program_page(client):
+    sign_in(client)
+    assert 'href="/programs/p-1"' in client.get("/workouts/w-1").text
