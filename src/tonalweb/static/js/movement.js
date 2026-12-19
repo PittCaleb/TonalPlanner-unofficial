@@ -256,8 +256,37 @@
 
   // ---- Sessions table ----
 
+  var MODE_NAMES = { W: "Warm-up", D: "Drop set", SF: "Smart Flex", E: "Eccentric", C: "Chains" };
+
+  // Each set as "10 @ 80" plus small mode badges, e.g. "8 @ 90 E", separated by commas.
+  function setListCell(sets) {
+    var wrap = document.createDocumentFragment();
+    if (!Array.isArray(sets)) return wrap;
+    sets.forEach(function (set, idx) {
+      var reps = set[0], weight = set[1], modes = set[2] || [], extra = set[3] || 0;
+      if (idx) wrap.appendChild(document.createTextNode(", "));
+      var span = document.createElement("span");
+      span.className = "set" + (modes.indexOf("W") >= 0 ? " set-warmup" : "");
+      var text = (reps ? reps : "timed") + (weight ? " @ " + Math.round(weight) : "");
+      span.appendChild(document.createTextNode(text));
+      modes.forEach(function (code) {
+        var badge = document.createElement("span");
+        badge.className = "mode mode-" + code.toLowerCase();
+        badge.textContent = code;
+        span.appendChild(badge);
+      });
+      var title = "Set " + (idx + 1) + ": " + (reps ? reps + " reps" : "timed") +
+        (weight ? " at " + H.fmtNumber(weight, 1) + " lbs" : "");
+      if (modes.length) title += " · " + modes.map(function (m) { return MODE_NAMES[m] || m; }).join(", ");
+      if (extra) title += " (+" + H.fmtNumber(extra, 1) + " lbs)";
+      span.title = title;
+      wrap.appendChild(span);
+    });
+    return wrap;
+  }
+
   function renderSessions(sessions) {
-    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setReps"];
+    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList"];
     var key = keys[sessionSort.index];
     var rows = sessions.slice().sort(function (a, b) {
       var r = key === "date" ? (a.date + a.time).localeCompare(b.date + b.time) : a[key] - b[key];
@@ -266,13 +295,12 @@
     var fragment = document.createDocumentFragment();
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
-      var perSet = Array.isArray(s.setReps) && s.setReps.length > 1 ? s.setReps.join(" · ") : "";
       [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"], [H.fmtNumber(s.reps), "col-num"],
-        [perSet, "col-perset"],
+        [setListCell(s.setList), "col-perset"],
         [H.fmtNumber(s.volume), "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
         [s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", "col-num"]].forEach(function (c) {
         var td = document.createElement("td");
-        td.textContent = c[0];
+        if (c[0] instanceof Node) td.appendChild(c[0]); else td.textContent = c[0];
         if (c[1]) td.className = c[1];
         tr.appendChild(td);
       });

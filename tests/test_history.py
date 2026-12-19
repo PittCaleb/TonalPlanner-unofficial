@@ -1,4 +1,4 @@
-from tonalweb.history import build_movement_history, local_datetime, movement_details, movement_info
+from tonalweb.history import build_movement_history, set_summary, local_datetime, movement_details, movement_info
 
 
 def test_local_datetime_uses_the_workout_timezone():
@@ -61,10 +61,20 @@ def test_build_movement_history_orders_sessions_and_movements():
     alpha = history["movements"][0]
     assert [s[0] for s in alpha["sessions"]] == ["2026-01-01", "2026-02-01"]
     assert alpha["sessions"][1][7] == 120.0
-    assert alpha["sessions"][1][8] == [5]
+    assert alpha["sessions"][1][8] == [[5, 100.0, [], 0.0]]
 
 
 def test_build_movement_history_with_nothing():
     history = build_movement_history([], [])
     assert history["movements"] == []
     assert history["firstDate"] is None
+
+
+def test_set_summary_lists_modes_in_badge_order():
+    summary = set_summary({"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
+                           "chainsWeight": 12.5})
+    assert summary == [10, 62.4, ["W", "SF", "C"], 12.5]
+
+
+def test_set_summary_handles_missing_fields():
+    assert set_summary({}) == [0, 0.0, [], 0.0]

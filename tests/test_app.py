@@ -72,7 +72,8 @@ class FakeTonalClient:
             "id": "w-1", "beginTime": "2026-12-01T15:00:00Z", "timezone": "America/New_York",
             "workoutSetActivity": [
                 {"movementId": "m-bench", "repCount": 10, "totalVolume": 800, "maxWeight": 80, "oneRepMax": 105.5},
-                {"movementId": "m-bench", "repCount": 8, "totalVolume": 720, "maxWeight": 90, "oneRepMax": 112.0},
+                {"movementId": "m-bench", "repCount": 8, "totalVolume": 720, "maxWeight": 90, "oneRepMax": 112.0,
+                 "eccentric": True, "eccentricWeight": 15},
             ],
         }]
 
@@ -259,7 +260,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="2"' in page.text
+    assert 'data-version="3"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -268,11 +269,12 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 2
+    assert data["version"] == 3
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
-    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0, [10, 8]]]
+    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0,
+                                  [[10, 80.0, [], 0.0], [8, 90.0, ["E"], 15.0]]]]
     row = next(m for m in data["movements"] if m["id"] == "m-row")
     assert row["sessions"] == []
 

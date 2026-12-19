@@ -13,10 +13,27 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 2
+DATA_VERSION = 3
 
 # Each session is sent to the browser as a compact row, in this column order.
-SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setReps"]
+SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList"]
+
+# Set modes, in the order their badges are shown: (set field, badge code).
+SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
+
+
+def set_summary(set_activity: Dict[str, Any]) -> list:
+    """One set as [reps, weight, mode codes, extra weight]: the weight is the set's heaviest,
+    and the extra weight is what eccentric, chains or Smart Flex added on top, if any."""
+    modes = [code for field, code in SET_MODES if set_activity.get(field)]
+    extra = max(_number(set_activity.get("eccentricWeight")), _number(set_activity.get("chainsWeight")),
+                _number(set_activity.get("romWeight")))
+    return [
+        int(_number(set_activity.get("repCount"))),
+        round(_number(set_activity.get("maxWeight")), 1),
+        modes,
+        round(extra, 1),
+    ]
 
 
 def _number(value: Any) -> float:
@@ -110,11 +127,11 @@ def build_movement_history(
             if not movement_id:
                 continue
             totals = per_movement.setdefault(
-                movement_id, {"sets": 0, "reps": 0, "volume": 0.0, "maxWeight": 0.0, "best1rm": 0.0, "setReps": []})
-            reps = int(_number(set_activity.get("repCount")))
+                movement_id, {"sets": 0, "reps": 0, "volume": 0.0, "maxWeight": 0.0, "best1rm": 0.0, "setList": []})
+            summary = set_summary(set_activity)
             totals["sets"] += 1
-            totals["reps"] += reps
-            totals["setReps"].append(reps)
+            totals["reps"] += summary[0]
+            totals["setList"].append(summary)
             totals["volume"] += _number(set_activity.get("totalVolume"))
             totals["maxWeight"] = max(totals["maxWeight"], _number(set_activity.get("maxWeight")))
             totals["best1rm"] = max(totals["best1rm"], _number(set_activity.get("oneRepMax")))
@@ -129,7 +146,7 @@ def build_movement_history(
                 round(totals["volume"]),
                 round(totals["maxWeight"], 1),
                 round(totals["best1rm"], 1),
-                totals["setReps"],
+                totals["setList"],
             ])
 
     movements = []
