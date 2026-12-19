@@ -115,18 +115,43 @@
         compare.hidden = false;
         return;
       }
-      var prev = sessions[at - 1];
+      // Compare with the last regular session: recovery-mode sessions are light on purpose,
+      // and a session with no volume (the movement was in the workout but not done) has nothing to compare.
+      var isRecovery = function (row) { return idx.recovery !== undefined && !!row[idx.recovery]; };
+      var prev = null, skipped = 0;
+      for (var p = at - 1; p >= 0; p--) {
+        if (!isRecovery(sessions[p]) && sessions[p][idx.volume] > 0) { prev = sessions[p]; break; }
+        if (isRecovery(sessions[p])) skipped++;
+      }
+      var counter = " · session " + (at + 1) + " of " + sessions.length + ".";
       compare.replaceChildren();
-      compare.appendChild(document.createTextNode("Last time, "));
+      if (!prev) {
+        compare.textContent = isRecovery(now)
+          ? "Recovery mode, so not compared. No regular session of this movement before this one" + counter
+          : "Nothing earlier to compare: the earlier sessions of this movement were in recovery mode or had no volume" + counter;
+        compare.hidden = false;
+        return;
+      }
       var link = document.createElement("a");
       link.href = "/workouts/" + encodeURIComponent(prev[idx.activityId]);
       link.textContent = H.fmtDate(prev[idx.date]);
+      var prevText = ": " + (setsText(prev[idx.setList]) || "no working sets");
+      if (isRecovery(now) || !(now[idx.volume] > 0)) {
+        compare.appendChild(document.createTextNode((isRecovery(now) ? "Recovery mode, so not compared." :
+          "Not done this time (no volume), so not compared.") + " Last regular session, "));
+        compare.appendChild(link);
+        compare.appendChild(document.createTextNode(prevText + counter));
+        compare.hidden = false;
+        return;
+      }
+      compare.appendChild(document.createTextNode(skipped ? "Last regular session, " : "Last time, "));
       compare.appendChild(link);
-      compare.appendChild(document.createTextNode(": " + (setsText(prev[idx.setList]) || "no working sets") + ". Volume "));
+      compare.appendChild(document.createTextNode(prevText + ". Volume "));
       compare.appendChild(delta(now[idx.volume], prev[idx.volume], 0, " lbs"));
       compare.appendChild(document.createTextNode(" · best 1RM "));
       compare.appendChild(delta(now[idx.best1rm], prev[idx.best1rm], 1));
-      compare.appendChild(document.createTextNode(" · session " + (at + 1) + " of " + sessions.length + "."));
+      if (skipped) compare.appendChild(document.createTextNode(" · skipped " + skipped + " recovery-mode session" + (skipped === 1 ? "" : "s")));
+      compare.appendChild(document.createTextNode(counter));
       compare.hidden = false;
     });
   }).catch(function () { /* The page is complete without history; comparisons just don't appear. */ });
