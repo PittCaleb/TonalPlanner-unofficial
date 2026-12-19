@@ -1,9 +1,11 @@
 """TonalWeb web app: splash page, pass-through sign-in, and a signed-in landing page."""
 
 import logging
+import math
 import os
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -181,6 +183,8 @@ def create_app(
         stats: Dict[str, Any] = {}
         try:
             stats = summarize(client.get_statistics(), client.get_current_streak())
+            daily = optional_list(client.get_daily_metrics, "Daily totals", PREDICTION_DAYS)
+            stats["prediction"] = predict_milestone(stats.get("volume"), daily, date.today())
         except TonalAuthError:
             return signed_out()
         except requests.RequestException as error:
@@ -188,7 +192,7 @@ def create_app(
         finally:
             client.close()
 
-        return render(request, "dashboard.html", session=session, stats=stats)
+        return render(request, "dashboard.html", session=session, stats=stats, duration=format_duration)
 
     def signed_out() -> RedirectResponse:
         response = RedirectResponse("/login", status_code=303)
@@ -267,6 +271,52 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "workouts.html", session=session)
 
+    @app.get("/coaches", response_class=HTMLResponse)
+    def coaches_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "coaches.html", session=session)
+
+    @app.get("/coaches/{coach_id}", response_class=HTMLResponse)
+    def coach_page(request: Request, coach_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        client = client_for(session)
+        try:
+            coach = library.coaches(client).get(coach_id)
+        except TonalAuthError:
+            return signed_out()
+        finally:
+            client.close()
+        return render(request, "coach.html", status_code=200 if coach else 404, session=session,
+                      coach=coach, coach_id=coach_id)
+
+    def catalog_json(request: Request, load):
+        """Tonal catalog records as JSON, for pages that join them with the history in the browser."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        client = client_for(session)
+        try:
+            return load(client)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        finally:
+            client.close()
+
+    @app.get("/api/coaches")
+    def coaches_api(request: Request):
+        return catalog_json(request, lambda client: {"coaches": library.coaches(client)})
+
+    @app.get("/api/programs")
+    def programs_api(request: Request, ids: str = ""):
+        wanted = [i for i in ids.split(",") if i][:MAX_PROGRAMS_PER_REQUEST]
+        return catalog_json(request, lambda client: {"programs": library.programs(client, wanted)})
+
     @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
     def workout_page(request: Request, activity_id: str):
         session = current_session(request)
@@ -334,6 +384,9 @@ def optional_list(fetch, what: str, *args) -> list:
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
 
 
+MAX_PROGRAMS_PER_REQUEST = 100
+
+
 def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:
     """The workout IDs worth looking up for a program and coach: everything but your own custom workouts."""
     custom = {i for i in custom_ids if i}
@@ -360,6 +413,49 @@ def all_custom_workouts(client: TonalClient, page_size: int = 100) -> list:
     return workouts
 
 
+PREDICTION_DAYS = 90
+MILESTONE_STEP = 1_000_000
+
+
+def predict_milestone(total_volume: Any, daily: list, today: date, days: int = PREDICTION_DAYS,
+                      step: int = MILESTONE_STEP) -> Optional[Dict[str, Any]]:
+    """When lifetime volume reaches the next multiple of `step`, at the pace of the last `days` days.
+
+    Volume per day is the window's volume over the whole window, rest days included, and
+    workouts per day the same, so the prediction assumes the recent mix of training and rest
+    carries on. Returns None without a total or without any volume in the window.
+    """
+    if not isinstance(total_volume, (int, float)) or total_volume < 0:
+        return None
+    start = today - timedelta(days=days - 1)
+    volume = workouts = 0.0
+    for day in daily:
+        try:
+            when = date.fromisoformat(str(day.get("date"))[:10])
+        except ValueError:
+            continue
+        if start <= when <= today:
+            volume += day.get("totalVolume") or 0
+            workouts += day.get("totalWorkouts") or 0
+    target = (int(total_volume) // step + 1) * step
+    if volume <= 0:
+        return {"target": target, "days": days, "date": None}
+    per_day = volume / days
+    days_away = math.ceil((target - total_volume) / per_day)
+    per_workout = volume / workouts if workouts else None
+    return {
+        "target": target,
+        "days": days,
+        "date": today + timedelta(days=days_away),
+        "days_away": days_away,
+        "remaining": round(target - total_volume),
+        "volume_per_day": round(per_day),
+        "workouts_per_week": round(workouts / days * 7, 1),
+        "more_workouts": math.ceil((target - total_volume) / per_workout) if per_workout else None,
+        "volume_per_workout": round(per_workout) if per_workout else None,
+    }
+
+
 def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:
     """Picks the headline numbers out of Tonal's statistics and streak payloads."""
     statistics = statistics if isinstance(statistics, dict) else {}
@@ -368,8 +464,16 @@ def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:
     volume = statistics.get("volume") or {}
     movements = statistics.get("movements") or {}
     total_seconds = workouts.get("totalDuration")
+    count = workouts.get("total")
+    counted = isinstance(count, (int, float)) and count > 0
+
+    def per_workout(total: Any) -> Optional[float]:
+        return total / count if counted and isinstance(total, (int, float)) else None
+
     return {
-        "workouts": workouts.get("total"),
+        "workouts": count,
+        "avg_minutes": round(per_workout(total_seconds) / 60) if per_workout(total_seconds) is not None else None,
+        "avg_volume": round(per_workout(volume.get("total"))) if per_workout(volume.get("total")) is not None else None,
         "hours": round(total_seconds / 3600) if isinstance(total_seconds, (int, float)) else None,
         "volume": volume.get("total"),
         "movements": movements.get("total"),

@@ -190,6 +190,17 @@
     return button;
   }
 
+  // A coach's name opens their page; without an ID it narrows the table instead.
+  function coachLink(workout) {
+    if (!workout.coachId) return filterLink("coach", workout.coach);
+    var a = document.createElement("a");
+    a.className = "filter-link";
+    a.href = "/coaches/" + encodeURIComponent(workout.coachId);
+    a.textContent = workout.coach;
+    a.title = "Everything you've done with " + workout.coach;
+    return a;
+  }
+
   function renderFocus(rows) {
     var banner = document.getElementById("focus-banner");
     var coach = filters.coach.value, program = filters.program.value;
@@ -248,7 +259,7 @@
         name.appendChild(level);
       }
       cell(tr, row.program ? filterLink("program", row.program) : "—");
-      cell(tr, row.coach ? filterLink("coach", row.coach) : "—");
+      cell(tr, row.coach ? coachLink(w) : "—");
       cell(tr, name);
       var source = document.createElement("span");
       source.className = "source source-" + (w.source || "other").toLowerCase().replace(/\s+/g, "-");

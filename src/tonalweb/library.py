@@ -29,12 +29,12 @@ class WorkoutLibrary:
         self.workers = workers
         self._lock = threading.Lock()
         self._workouts: Dict[str, tuple] = {}   # workout id -> (loaded_at, info or None)
-        self._programs: Dict[str, tuple] = {}   # program id -> (loaded_at, name or None)
-        self._coaches: Dict[str, str] = {}
+        self._programs: Dict[str, tuple] = {}   # program id -> (loaded_at, program or None)
+        self._coaches: Dict[str, Dict[str, Any]] = {}
         self._coaches_at = 0.0
 
     def labels(self, client: TonalClient, workout_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
-        """{workout id: {"program", "coach", "title"}} for those Tonal could name.
+        """{workout id: {"title", "program", "coach", "programId", "coachId", "week", "day"}} for those Tonal could name.
 
         A record that can't be fetched just leaves that workout without names; only a sign-in
         failure is raised.
@@ -43,7 +43,7 @@ class WorkoutLibrary:
         workouts = self._load(client, ids, self._workouts, self._fetch_workout)
         program_ids = sorted({w["programId"] for w in workouts.values() if w and w.get("programId")})
         programs = self._load(client, program_ids, self._programs, self._fetch_program)
-        coaches = self._coach_names(client)
+        coaches = self.coaches(client)
 
         out = {}
         for workout_id, info in workouts.items():
@@ -51,10 +51,19 @@ class WorkoutLibrary:
                 continue
             out[workout_id] = {
                 "title": info.get("title"),
-                "program": programs.get(info.get("programId")),
-                "coach": coaches.get(info.get("coachId")),
+                "program": (programs.get(info.get("programId")) or {}).get("name"),
+                "coach": (coaches.get(info.get("coachId")) or {}).get("name"),
+                "programId": info.get("programId") if programs.get(info.get("programId")) else None,
+                "coachId": info.get("coachId") if coaches.get(info.get("coachId")) else None,
+                "week": info.get("programWeek"),
+                "day": info.get("programDay"),
             }
         return out
+
+    def programs(self, client: TonalClient, program_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+        """{program id: program} for those Tonal has: name, level, weeks, sessions and so on."""
+        ids = sorted({i for i in program_ids if i})
+        return {i: p for i, p in self._load(client, ids, self._programs, self._fetch_program).items() if p}
 
     def _load(self, client, ids, cache, fetch) -> Dict[str, Any]:
         now = time.monotonic()
@@ -92,35 +101,67 @@ class WorkoutLibrary:
         ok, record = self._fetch(client.get_library_workout, workout_id)
         if not record:
             return ok, None
-        return True, {key: record.get(key) for key in ("title", "programId", "coachId")}
+        return True, {key: record.get(key) for key in ("title", "programId", "coachId", "programWeek", "programDay")}
 
     def _fetch_program(self, client, program_id):
         get = getattr(client, "get_program", None)
         if get is None:   # pytonal before get_program
             return False, None
         ok, record = self._fetch(get, program_id)
-        name = (record or {}).get("name") or (record or {}).get("title")
-        return ok, name.strip() if isinstance(name, str) and name.strip() else None
+        name = _text((record or {}).get("name") or (record or {}).get("title"))
+        if not name:
+            return ok, None
+        sessions = []
+        for item in record.get("programWorkouts") or []:
+            if isinstance(item, dict) and item.get("workoutId"):
+                sessions.append({"workoutId": item["workoutId"], "week": item.get("programWeek"),
+                                 "day": item.get("programDay"), "title": _text(item.get("workoutTitle"))})
+        sessions.sort(key=lambda x: (x["week"] or 0, x["day"] or 0))
+        return True, {
+            "id": program_id,
+            "name": name,
+            "description": _text(record.get("description")),
+            "level": _text(record.get("level")),
+            "weeks": record.get("weeks"),
+            "workoutsPerWeek": record.get("workoutsPerWeek"),
+            "coachIds": [c for c in record.get("coachIds") or [record.get("coachId")] if c],
+            "sessions": sessions,
+        }
 
-    def _coach_names(self, client) -> Dict[str, str]:
+    def coaches(self, client: TonalClient) -> Dict[str, Dict[str, Any]]:
+        """{coach id: coach} for every Tonal coach: name, training style, bio and so on."""
         with self._lock:
             if self._coaches and time.monotonic() - self._coaches_at < self.ttl_seconds:
                 return self._coaches
         try:
-            coaches = client.get_coaches()
+            records = client.get_coaches()
         except TonalAuthError:
             raise
         except requests.RequestException as error:
             logger.warning("Tonal's coach list could not be loaded: %s", type(error).__name__)
             return self._coaches
-        names = {}
-        for coach in coaches if isinstance(coaches, list) else []:
+        coaches = {}
+        for coach in records if isinstance(records, list) else []:
             if not isinstance(coach, dict) or not coach.get("id"):
                 continue
-            name = coach.get("name") or " ".join(p for p in (coach.get("firstName"), coach.get("lastName")) if p)
-            if name:
-                names[coach["id"]] = name.strip()
+            name = _text(coach.get("name")) or _text(" ".join(
+                p for p in (coach.get("firstName"), coach.get("lastName")) if isinstance(p, str)))
+            if not name:
+                continue
+            handle = _text(coach.get("instagramHandle"))
+            coaches[coach["id"]] = {
+                "id": coach["id"],
+                "name": name,
+                "trainingStyle": _text(coach.get("trainingStyle")),
+                "about": _text(coach.get("about")),
+                "instagram": handle.lstrip("@") if handle else None,
+                "active": coach.get("active") is not False,
+                "guest": bool(coach.get("isGuest")),
+            }
         with self._lock:
-            self._coaches, self._coaches_at = names, time.monotonic()
-        return names
+            self._coaches, self._coaches_at = coaches, time.monotonic()
+        return coaches
 
+
+def _text(value: Any) -> Any:
+    return value.strip() if isinstance(value, str) and value.strip() else None

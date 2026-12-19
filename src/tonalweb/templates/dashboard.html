@@ -20,11 +20,42 @@
     {% if stats %}
       <div class="kpi-grid">
         <div class="kpi"><span>Workouts</span><b>{{ "{:,}".format(stats.workouts) if stats.workouts is not none else "—" }}</b></div>
-        <div class="kpi"><span>Hours trained</span><b>{{ "{:,}".format(stats.hours) if stats.hours is not none else "—" }}</b></div>
-        <div class="kpi"><span>Total volume (lbs)</span><b>{{ "{:,}".format(stats.volume) if stats.volume is not none else "—" }}</b></div>
+        <div class="kpi"><span>Hours trained</span><b>{{ "{:,}".format(stats.hours) if stats.hours is not none else "—" }}</b>
+          {% if stats.avg_minutes is not none %}<small>avg {{ duration(stats.avg_minutes * 60) }} per workout</small>{% endif %}</div>
+        <div class="kpi"><span>Total volume (lbs)</span><b>{{ "{:,}".format(stats.volume) if stats.volume is not none else "—" }}</b>
+          {% if stats.avg_volume is not none %}<small>avg {{ "{:,}".format(stats.avg_volume) }} per workout</small>{% endif %}</div>
         <div class="kpi"><span>Weekly streak</span><b>{{ stats.streak_weeks if stats.streak_weeks is not none else "—" }}</b>
-          {% if stats.longest_streak_weeks %}<small>best {{ stats.longest_streak_weeks }}</small>{% endif %}</div>
+          {% if stats.longest_streak_weeks %}<small>best {{ stats.longest_streak_weeks }} weeks</small>{% endif %}</div>
       </div>
+      {% set p = stats.prediction %}
+      {% if p %}
+        <div class="milestone">
+          <div>
+            <p class="section-kicker">Next milestone &middot; {{ "{:,}".format(p.target) }} lbs</p>
+            {% if p.date %}
+              <p class="milestone-date">{{ p.date.strftime("%B") }} {{ p.date.day }}, {{ p.date.year }}</p>
+              <p class="milestone-detail">
+                {% if p.days_away <= 1 %}Any day now{% else %}In {{ "{:,}".format(p.days_away) }} days{% endif %}
+                &middot; {{ "{:,}".format(p.remaining) }} lbs to go{% if p.more_workouts %}, about {{ "{:,}".format(p.more_workouts) }} more workout{{ "s" if p.more_workouts != 1 }}{% endif %}
+              </p>
+            {% else %}
+              <p class="milestone-date">No prediction yet</p>
+              <p class="milestone-detail">There's no Tonal volume in the past {{ p.days }} days to project from.</p>
+            {% endif %}
+          </div>
+          <div class="milestone-progress">
+            {% set floor = p.target - 1000000 %}
+            {% set done = ((stats.volume - floor) / 1000000 * 100) | round(1) %}
+            <svg class="milestone-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img"
+                 aria-label="{{ done }}% of the way from {{ "{:,}".format(floor) }} to {{ "{:,}".format(p.target) }} lbs">
+              <rect class="split-track" width="100" height="10" rx="5"></rect>
+              <rect class="split-fill" width="{{ [done, 2] | max }}" height="10" rx="5"></rect>
+            </svg>
+            <p class="milestone-scale"><span>{{ "{:,}".format(floor) }}</span><b>{{ done }}%</b><span>{{ "{:,}".format(p.target) }}</span></p>
+          </div>
+          <p class="milestone-note">Based on past {{ p.days }} days of activity{% if p.date %}: {{ p.workouts_per_week }} workouts a week{% if p.volume_per_workout %}, {{ "{:,}".format(p.volume_per_workout) }} lbs per workout on average{% endif %}{% endif %}.</p>
+        </div>
+      {% endif %}
       <p class="fine-print">Read live from Tonal just now. Nothing here was saved.</p>
     {% else %}
       <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>
@@ -34,7 +65,7 @@
     <div class="feature-grid">
       <a class="feature feature-link" href="/movements"><h3>Movement history &rarr;</h3><p>Every movement you've done: sort, filter, and open any one for charts of your 1RM, volume and weight over time.</p></a>
       <a class="feature feature-link" href="/workouts"><h3>Workouts &rarr;</h3><p>Every workout you've done: filter by type, body area or PRs, and open any one for every block, movement and set.</p></a>
-      <article class="feature feature-soon"><h3>History deep dive</h3><p>Coming next: filter, sort and chart your whole history.</p></article>
+      <a class="feature feature-link" href="/coaches"><h3>Coaches &rarr;</h3><p>Every coach you've trained with: how often, how much, and how far you got through each of their programs.</p></a>
     </div>
   </div>
 </section>
