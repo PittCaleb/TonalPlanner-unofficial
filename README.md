@@ -42,6 +42,12 @@ export TONALWEB_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_ur
 .venv/bin/tonalweb --reload                   # http://127.0.0.1:8000
 ```
 
+`TONALWEB_DATA_DIR` is where the sign-in log goes (default `~/.local/share/tonalweb`). The log is
+`usage.sqlite3`, with one row per sign-in: the UTC time, a salted hash of the Tonal user ID and the account's workout
+count. It holds no email, name or IP address. Open it with any SQLite tool, for example
+`sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT user_hash), COUNT(*) FROM sign_ins"`.
+Set `TONALWEB_DATA_DIR=off` to keep no log.
+
 `TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out
 whenever the server restarts. In production, run it behind HTTPS (for example Caddy). The cookie is marked `Secure`
 whenever the request arrives over HTTPS.
