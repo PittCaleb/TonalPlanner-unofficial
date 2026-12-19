@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Programs · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/programs.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="programs-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Programs</p>
+        <h1 class="dash-title">Every program you've started.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="filters" role="search" aria-label="Filter programs">
+      <label class="filter filter-search">
+        <span>Search</span>
+        <input type="search" id="f-search" placeholder="Program or coach" autocomplete="off">
+      </label>
+      <label class="filter">
+        <span>Status</span>
+        <select id="f-status">
+          <option value="">Any</option>
+          <option value="open">Not finished</option>
+          <option value="done">Finished</option>
+        </select>
+      </label>
+      <label class="filter"><span>Coach</span><select id="f-coach"><option value="">Any</option></select></label>
+      <label class="filter">
+        <span>When</span>
+        <select id="f-window">
+          <option value="all">All time</option>
+          <option value="365">Last 12 months</option>
+          <option value="90">Last 90 days</option>
+        </select>
+      </label>
+      <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <div id="programs-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="program-kpis"></div>
+
+      <div class="table-notes table-notes-spaced">
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a program for every session, your volume through it, and what it did for your lifts.</p>
+      </div>
+      <div class="table-wrap" id="table-wrap">
+        <table class="data-table" id="programs-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="name" class="col-text">Program</th>
+              <th scope="col" data-sort="coach" class="col-text">Coach</th>
+              <th scope="col" data-sort="level" class="col-text">Level</th>
+              <th scope="col" data-sort="length" class="col-num">Length</th>
+              <th scope="col" data-sort="progress" class="col-text">Sessions done</th>
+              <th scope="col" data-sort="workouts" class="col-num">Workouts</th>
+              <th scope="col" data-sort="seconds" class="col-num">Time</th>
+              <th scope="col" data-sort="volume" class="col-num">Volume (lbs)</th>
+              <th scope="col" data-sort="prs" class="col-num">1RM PRs</th>
+              <th scope="col" data-sort="last" class="col-num">Dates</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted table-empty" id="table-empty" hidden>No programs match these filters.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

@@ -190,6 +190,17 @@
     return button;
   }
 
+  // A program's name opens its page; without an ID it narrows the table instead.
+  function programLink(workout) {
+    if (!workout.programId) return filterLink("program", workout.program);
+    var a = document.createElement("a");
+    a.className = "filter-link";
+    a.href = "/programs/" + encodeURIComponent(workout.programId);
+    a.textContent = workout.program;
+    a.title = "Your progress through " + workout.program;
+    return a;
+  }
+
   // A coach's name opens their page; without an ID it narrows the table instead.
   function coachLink(workout) {
     if (!workout.coachId) return filterLink("coach", workout.coach);
@@ -258,7 +269,7 @@
         level.textContent = w.level;
         name.appendChild(level);
       }
-      cell(tr, row.program ? filterLink("program", row.program) : "—");
+      cell(tr, row.program ? programLink(w) : "—");
       cell(tr, row.coach ? coachLink(w) : "—");
       cell(tr, name);
       var source = document.createElement("span");
