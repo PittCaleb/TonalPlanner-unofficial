@@ -115,12 +115,15 @@
         compare.hidden = false;
         return;
       }
-      // Compare with the last regular session: recovery-mode sessions are light on purpose,
-      // and a session with no volume (the movement was in the workout but not done) has nothing to compare.
+      // Compare with the last regular session: recovery-mode sessions are light on purpose, and a session
+      // with no working sets (only the warm-up, or nothing done) has nothing to compare.
       var isRecovery = function (row) { return idx.recovery !== undefined && !!row[idx.recovery]; };
+      var worked = function (row) {
+        return (row[idx.setList] || []).some(function (s) { return s[0] > 0 && (s[2] || []).indexOf("W") < 0; });
+      };
       var prev = null, skipped = 0;
       for (var p = at - 1; p >= 0; p--) {
-        if (!isRecovery(sessions[p]) && sessions[p][idx.volume] > 0) { prev = sessions[p]; break; }
+        if (!isRecovery(sessions[p]) && worked(sessions[p])) { prev = sessions[p]; break; }
         if (isRecovery(sessions[p])) skipped++;
       }
       var counter = " · session " + (at + 1) + " of " + sessions.length + ".";
@@ -128,7 +131,7 @@
       if (!prev) {
         compare.textContent = isRecovery(now)
           ? "Recovery mode, so not compared. No regular session of this movement before this one" + counter
-          : "Nothing earlier to compare: the earlier sessions of this movement were in recovery mode or had no volume" + counter;
+          : "Nothing earlier to compare: the earlier sessions of this movement were recovery mode or warm-up only" + counter;
         compare.hidden = false;
         return;
       }
@@ -136,9 +139,9 @@
       link.href = "/workouts/" + encodeURIComponent(prev[idx.activityId]);
       link.textContent = H.fmtDate(prev[idx.date]);
       var prevText = ": " + (setsText(prev[idx.setList]) || "no working sets");
-      if (isRecovery(now) || !(now[idx.volume] > 0)) {
+      if (isRecovery(now) || !worked(now)) {
         compare.appendChild(document.createTextNode((isRecovery(now) ? "Recovery mode, so not compared." :
-          "Not done this time (no volume), so not compared.") + " Last regular session, "));
+          "No working sets this time, so not compared.") + " Last regular session, "));
         compare.appendChild(link);
         compare.appendChild(document.createTextNode(prevText + counter));
         compare.hidden = false;

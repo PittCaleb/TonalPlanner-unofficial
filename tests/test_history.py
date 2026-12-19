@@ -237,3 +237,13 @@ def test_workout_detail_marks_recovery_mode():
     detail = workout_detail(activity, [{"id": "a", "name": "Alpha"}])
     assert detail["recovery"] is True
     assert detail["blocks"][0]["movements"][0]["sets"][0]["modes"] == ["R"]
+
+
+def test_warm_up_sets_do_not_count_toward_the_session_1rm():
+    rows = [{"movementId": "a", "setId": "s1", "warmUp": True, "repCount": 6, "oneRepMax": 90, "totalVolume": 300},
+            {"movementId": "a", "setId": "s2", "repCount": 0, "oneRepMax": 0, "totalVolume": 0}]
+    activity = {"id": "w", "beginTime": "2026-03-02T12:00:00Z", "timezone": "UTC", "workoutSetActivity": rows}
+    history = build_movement_history([activity], [{"id": "a", "name": "Alpha"}], [])
+    session = history["movements"][0]["sessions"][0]
+    assert session[history["sessionColumns"].index("best1rm")] == 0
+    assert workout_detail(activity, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 0

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 9
+DATA_VERSION = 10
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -93,6 +93,11 @@ def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
 # --- Sets ---
 
 RECOVERY = "R"
+
+
+def working_1rm(sets: List[Dict[str, Any]]) -> float:
+    """Best estimated 1RM from working sets: a warm-up set is light on purpose and says nothing about strength."""
+    return max((s["oneRepMax"] for s in sets if "W" not in s["modes"]), default=0.0)
 
 
 def is_recovery(activity: Dict[str, Any]) -> bool:
@@ -277,7 +282,7 @@ def build_movement_history(
             sets = mark_recovery(performed_sets(rows), recovery)
             reps = sum(s["reps"] for s in sets)
             volume = sum(s["volume"] for s in sets)
-            best = max((s["oneRepMax"] for s in sets), default=0.0)
+            best = working_1rm(sets)
             previous = best_so_far.get(movement_id)
             is_pr = previous is not None and best > previous
             if best > 0:
@@ -361,7 +366,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
             volume=round(volume),
             reps=sum(s["reps"] for s in sets),
             maxWeight=round(max((s["maxWeight"] for s in sets), default=0.0), 1),
-            best1rm=round(max((s["oneRepMax"] for s in sets), default=0.0), 1),
+            best1rm=round(working_1rm(sets), 1),
             sideBySide=any(s["sides"] > 1 for s in sets),
         )
         block_number = sets[0]["block"] if sets else None
