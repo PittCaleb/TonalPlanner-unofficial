@@ -28,6 +28,7 @@ class FakeTonalClient:
     coaches_error = None
     daily_error = None
     daily_days = None
+    score_error = None
     catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
@@ -118,6 +119,36 @@ class FakeTonalClient:
             raise requests.ConnectionError("down")
         return self.get_all_workout_activities()[0] | {"totalDuration": 1800, "totalVolume": 1520}
 
+    def get_strength_history(self, **kwargs):
+        if FakeTonalClient.score_error:
+            raise FakeTonalClient.score_error
+        self.history_limit = kwargs.get("limit")
+        return [
+            {"overall": 1377, "upper": 1332, "core": 1381, "lower": 1417, "workoutActivityId": "w-2",
+             "activityTime": "2026-12-16T18:01:50-05:00"},
+            {"overall": 1376, "upper": 1330, "core": 1381, "lower": 1417, "workoutActivityId": "w-1",
+             "activityTime": "2026-12-14T09:10:00-05:00"},
+        ]
+
+    def get_strength_scores(self):
+        return [
+            {"strengthBodyRegion": "Upper Body", "score": 1332, "familyActivity": [
+                {"strengthFamily": "Back", "score": 1753.9}, {"strengthFamily": "Biceps", "score": 1003.6}]},
+            {"strengthBodyRegion": "Lower Body", "score": 1417, "familyActivity": [
+                {"strengthFamily": "Quads", "score": 1199.2}]},
+            {"strengthBodyRegion": "Overall", "score": 1377},
+        ]
+
+    def get_user(self):
+        return {"gender": "MALE"}
+
+    def _fetch_endpoint(self, key, query_params=None, **_):
+        assert key == "strength_dist"
+        if query_params and query_params.get("gender") == "Female":
+            raise TonalApiError(400, "GET", "/x", "gender param")
+        return {"overallScore": 1377, "percentile": 98 if query_params else 99,
+                "distributionPoints": [{"score": 50, "yValue": 1.69}, {"score": 0, "yValue": 0.24}]}
+
     def get_all_workout_activities(self):
         if FakeTonalClient.history_error:
             raise FakeTonalClient.history_error
@@ -148,6 +179,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.coaches_error = None
     FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
+    FakeTonalClient.score_error = None
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
 
@@ -698,3 +730,42 @@ def test_strength_page_renders_the_shell(client):
     assert page.status_code == 200
     assert 'id="strength-groups"' in page.text
     assert 'href="/strength"' in page.text
+
+
+def test_strength_score_api_needs_sign_in(client):
+    assert client.get("/api/strength-score").status_code == 401
+
+
+def test_strength_score_api_shapes_history_breakdown_and_benchmarks(client, fake_tonal):
+    sign_in(client)
+    data = client.get("/api/strength-score").json()
+    assert data["columns"] == ["date", "time", "overall", "upper", "core", "lower", "activityId"]
+    assert data["history"] == [["2026-12-14", "09:10", 1376, 1330, 1381, 1417, "w-1"],
+                               ["2026-12-16", "18:01", 1377, 1332, 1381, 1417, "w-2"]]
+    assert fake_tonal.instances[-1].history_limit >= 3650
+    current = data["current"]
+    assert current["overall"] == 1377
+    assert [r["name"] for r in current["regions"]] == ["Upper", "Lower"]
+    assert current["regions"][0]["families"] == [{"name": "Back", "score": 1754}, {"name": "Biceps", "score": 1004}]
+    assert current["weakest"] == "Biceps"
+    assert data["benchmarks"]["all"] == {"score": 1377, "percentile": 99, "points": [[0, 0.24], [50, 1.69]]}
+    assert data["benchmarks"]["Male"]["percentile"] == 98
+    assert data["benchmarks"]["Female"] is None
+    assert data["gender"] == "Male"
+
+
+def test_strength_score_api_reports_tonal_outage(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.score_error = requests.ConnectionError("down")
+    response = client.get("/api/strength-score")
+    assert response.status_code == 502
+    assert response.json() == {"error": "tonal_unavailable"}
+
+
+def test_strength_page_has_the_score_section_and_dashboard_tile(client):
+    sign_in(client)
+    page = client.get("/strength").text
+    for marker in ['id="score-app"', 'id="score-chart"', 'id="score-brush"', 'data-range="30"', 'data-range="all"',
+                   'id="family-grid"', 'id="bench-chart"', "strength-score.js"]:
+        assert marker in page
+    assert 'id="score-tile"' in client.get("/dashboard").text

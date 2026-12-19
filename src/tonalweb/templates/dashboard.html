@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
   <script src="{{ url_for('static', path='/js/calendar.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/strength-score.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 
@@ -64,6 +65,12 @@
     {% else %}
       <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>
     {% endif %}
+
+    <a class="score-tile" id="score-tile" href="/strength" data-user="{{ session.user_id }}" hidden>
+      <div class="score-tile-main"><b id="tile-overall">—</b><span>Strength Score</span></div>
+      <div class="score-tile-regions" id="tile-regions"></div>
+      <div class="score-tile-side"><span class="score-delta" id="tile-delta"></span><small id="tile-rank"></small></div>
+    </a>
 
     <h2 class="dash-sub">Your past 12 months</h2>
     <div data-heatmap="compact" data-user="{{ session.user_id }}" data-version="{{ data_version }}">

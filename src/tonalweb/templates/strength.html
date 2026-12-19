@@ -3,15 +3,68 @@
 {% block head %}
   <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
   <script src="{{ url_for('static', path='/js/strength.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/strength-score.js') }}" defer></script>
 {% endblock %}
 {% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="score-app" data-user="{{ session.user_id }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Strength</p>
+        <h1 class="dash-title">Strength Score</h1>
+        <p class="muted" id="score-summary">Loading your Strength Score from Tonal&hellip;</p>
+      </div>
+      <p class="score-rank" id="score-rank" hidden></p>
+    </div>
+    <div class="alert alert-error" id="score-error" hidden></div>
+
+    <div id="score-body" hidden>
+      <div class="score-bar">
+        <div class="heat-years" role="group" aria-label="Date range" id="score-ranges">
+          <button type="button" class="heat-year" data-range="30" aria-pressed="false">30 days</button>
+          <button type="button" class="heat-year" data-range="90" aria-pressed="false">90 days</button>
+          <button type="button" class="heat-year" data-range="365" aria-pressed="true">12 months</button>
+          <button type="button" class="heat-year" data-range="all" aria-pressed="false">All time</button>
+        </div>
+        <p class="muted score-span" id="score-span"></p>
+      </div>
+      <div class="score-tiles" id="score-tiles" role="group" aria-label="Lines to show"></div>
+      <div class="score-chart-wrap">
+        <svg class="score-chart" id="score-chart" tabindex="0" role="img" aria-label="Strength Score over time"></svg>
+        <svg class="score-brush" id="score-brush" aria-label="Drag to pick a date range"></svg>
+      </div>
+      <p class="table-hint strength-hint">Click a tile to show or hide its line. Hover the chart, or focus it and use the arrow keys, to step through every score;
+        click to open that workout. Drag the strip under the chart, or either end of it, to pick any dates.
+        <b>This range</b> is the change from the first to the last score in the dates shown; <b>last workout</b> is the change between your two most recent scores.</p>
+
+      <div class="score-lower">
+        <div class="score-card" id="score-families" hidden>
+          <h2 class="dash-sub">Muscle groups today</h2>
+          <p class="muted score-note">Tonal only keeps today's muscle-group scores, not their history. Click one to find movements that train it.</p>
+          <div class="family-grid" id="family-grid"></div>
+        </div>
+        <div class="score-card" id="score-benchmark" hidden>
+          <div class="bench-head">
+            <h2 class="dash-sub">Benchmark</h2>
+            <div class="heat-metrics" role="group" aria-label="Compare with" id="bench-groups"></div>
+          </div>
+          <p class="bench-fact" id="bench-fact"></p>
+          <svg class="bench-chart" id="bench-chart" role="img"></svg>
+          <p class="muted score-note" id="bench-note"></p>
+        </div>
+      </div>
+    </div>
+    <div class="chart-tooltip" id="score-tooltip" role="tooltip" hidden></div>
+  </div>
+</section>
 
 <section class="section section-tight">
   <div class="wrap wrap-wide" id="strength-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
     <div class="dash-head">
       <div>
-        <p class="section-kicker">Strength</p>
-        <h1 class="dash-title">Which lifts are moving, and which are stuck.</h1>
+        <p class="section-kicker">Lift trends</p>
+        <h2 class="dash-title dash-title-sub">Which lifts are moving, and which are stuck.</h2>
         <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
       </div>
       <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
