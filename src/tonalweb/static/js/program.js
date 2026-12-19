@@ -270,6 +270,8 @@
 
   // ---- First vs last estimated 1RM for each movement done at least twice in the program ----
 
+  var gains = { rows: [], sort: { key: "count", dir: "desc" } };
+
   function renderGains(data, workouts) {
     var inProgram = {};
     workouts.forEach(function (w) { inProgram[w.id] = true; });
@@ -282,34 +284,66 @@
       sessions.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
       var first = sessions[0].best1rm, last = sessions[sessions.length - 1].best1rm;
       rows.push({
-        movement: m, count: sessions.length, first: first, last: last,
+        movement: m, name: m.name, count: sessions.length, first: first, last: last,
         best: Math.max.apply(null, sessions.map(function (s) { return s.best1rm; })),
         change: last - first, pct: first ? (last - first) / first : 0
       });
     });
-    rows.sort(function (a, b) { return b.count - a.count || b.pct - a.pct; });
-    els.gains.replaceChildren();
+    gains.rows = rows;
     if (!rows.length) {
       els.gainsNote.textContent = "No movement came up at least twice in this program, so there's nothing to compare yet.";
       document.getElementById("gains-table").hidden = true;
       return;
     }
+    drawGains();
+  }
+
+  function signed(value, text) {
+    var sign = value > 0 ? "+" : value < 0 ? "−" : "±";
+    return make("span", value > 0 ? "delta-up" : value < 0 ? "delta-down" : "muted", sign + text);
+  }
+
+  function drawGains() {
+    var sort = gains.sort;
+    var rows = gains.rows.slice().sort(function (a, b) {
+      var x = a[sort.key], y = b[sort.key];
+      var result = typeof x === "string" ? x.localeCompare(y) : x - y;
+      if (result === 0) result = b.count - a.count || a.name.localeCompare(b.name);
+      else if (sort.dir === "desc") result = -result;
+      return result;
+    });
+    els.gains.replaceChildren();
     rows.forEach(function (r) {
       var tr = make("tr");
-      var a = make("a", "", r.movement.name);
+      var a = make("a", "", r.name);
       a.href = "/movements/" + encodeURIComponent(r.movement.id);
       cell(tr, a);
       cell(tr, H.fmtNumber(r.count), "col-num");
       cell(tr, H.fmtNumber(r.first, 1), "col-num");
       cell(tr, H.fmtNumber(r.last, 1), "col-num");
-      var sign = r.change > 0 ? "+" : r.change < 0 ? "−" : "±";
-      var delta = make("span", r.change > 0 ? "delta-up" : r.change < 0 ? "delta-down" : "muted",
-        sign + Math.abs(r.change).toFixed(1) + " (" + sign + Math.round(Math.abs(r.pct) * 100) + "%)");
-      cell(tr, delta, "col-num");
+      cell(tr, signed(r.change, Math.abs(r.change).toFixed(1)), "col-num");
+      cell(tr, signed(r.pct, (Math.abs(r.pct) * 100).toFixed(1) + "%"), "col-num");
       cell(tr, H.fmtNumber(r.best, 1), "col-num");
       els.gains.appendChild(tr);
     });
+    document.querySelectorAll("#gains-table th[data-sort]").forEach(function (th) {
+      var key = th.getAttribute("data-sort");
+      th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+    });
   }
+
+  document.querySelectorAll("#gains-table th[data-sort]").forEach(function (th) {
+    var button = make("button", "sort-button");
+    button.type = "button";
+    while (th.firstChild) button.appendChild(th.firstChild);
+    th.appendChild(button);
+    button.addEventListener("click", function () {
+      var key = th.getAttribute("data-sort");
+      if (gains.sort.key === key) gains.sort.dir = gains.sort.dir === "asc" ? "desc" : "asc";
+      else gains.sort = { key: key, dir: key === "name" ? "asc" : "desc" };
+      drawGains();
+    });
+  });
 
   H.load(app.getAttribute("data-user"), false, app.getAttribute("data-version")).then(function (data) {
     var workouts = data.workouts.filter(function (w) { return w.programId === program.id; });
