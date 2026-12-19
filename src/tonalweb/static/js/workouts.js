@@ -247,9 +247,9 @@
         level.textContent = w.level;
         name.appendChild(level);
       }
-      cell(tr, name);
       cell(tr, row.program ? filterLink("program", row.program) : "—");
       cell(tr, row.coach ? filterLink("coach", row.coach) : "—");
+      cell(tr, name);
       var source = document.createElement("span");
       source.className = "source source-" + (w.source || "other").toLowerCase().replace(/\s+/g, "-");
       source.textContent = w.source || "—";
@@ -262,7 +262,7 @@
       if (row.prCount) {
         var badge = document.createElement("span");
         badge.className = "delta delta-pr";
-        badge.textContent = row.prCount === 1 ? "PR" : row.prCount + " PRs";
+        badge.textContent = row.prCount + (row.prCount === 1 ? " PR" : " PRs");
         badge.title = w.prs.map(function (id) { return (movementsById[id] || {}).name || id; }).join(", ");
         prs.appendChild(badge);
       } else {
