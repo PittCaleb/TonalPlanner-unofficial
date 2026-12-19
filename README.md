@@ -2,13 +2,58 @@
 
 > **⚠️ Disclaimer:** This is an unofficial project. It is not affiliated with, endorsed by, or connected to Tonal in any way.
 
-TonalWeb-unofficial will be an unofficial web GUI for [Tonal](https://www.tonal.com): a browser-based way to view and work with your own Tonal training data.
+TonalWeb-unofficial is an unofficial web GUI for [Tonal](https://www.tonal.com): a browser-based way to view and work with your own Tonal training data.
 
 It is built on [pytonal-unofficial](https://github.com/PittCaleb/pytonal-unofficial), an unofficial Python client for Tonal's API.
 
 ## Status
 
-Early planning. There's no working code yet.
+Early preview. There's a splash page, a privacy page, a pass-through sign-in, and a signed-in page showing a few
+live stats. The workout, history and movement views are next.
+
+## How sign-in works
+
+TonalWeb never stores passwords or tokens:
+
+- The email and password are passed straight to Tonal's sign-in, used once, and dropped. It asks for no refresh
+  token (`offline_access=False` in pytonal-unofficial).
+- The short-lived ID token, Tonal user ID and first name live only in an encrypted, HTTP-only cookie in the user's
+  browser. The server keeps no session state.
+- Each request rebuilds a client with `TonalClient.from_token()`. When the token expires (about an hour), the user
+  signs in again.
+- Sign-in attempts are rate-limited per IP, and pages send a strict Content-Security-Policy with no third-party
+  assets.
+
+## Running it
+
+Requires Python 3.11+. Until pytonal-unofficial is on PyPI, install it from a local checkout (or from GitHub) first:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e ../pytonal-unofficial    # or: "pytonal-unofficial @ git+https://github.com/PittCaleb/pytonal-unofficial"
+.venv/bin/pip install -e ".[test]"
+```
+
+Set the configuration and start the server:
+
+```bash
+export TONAL_CLIENT_ID="..."                  # the public Auth0 client ID Tonal's apps use (not shipped here)
+export TONALWEB_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+.venv/bin/tonalweb --reload                   # http://127.0.0.1:8000
+```
+
+`TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out
+whenever the server restarts. In production, run it behind HTTPS (for example Caddy). The cookie is marked `Secure`
+whenever the request arrives over HTTPS.
+
+## Tests
+
+```bash
+.venv/bin/pytest
+```
+
+Tonal is mocked in the tests, so no real account is used. CI runs them on every pull request and comments the
+coverage on the PR.
 
 ## Acknowledgments
 

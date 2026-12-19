@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Sign in · TonalWeb (unofficial){% endblock %}
+{% block content %}
+
+<section class="section login-section">
+  <div class="wrap login-grid">
+    <div class="login-card">
+      <h1 class="login-title">Sign in with your Tonal account</h1>
+      <p class="muted">Use the same email and password you use in the Tonal app.</p>
+
+      <div class="passthrough" role="note">
+        <strong>We're only passing this through.</strong>
+        Your email and password go straight to Tonal's own sign-in and nowhere else. TonalWeb never stores or logs
+        your password, and never keeps anything that can sign in to your account.
+      </div>
+
+      {% if not configured %}
+        <div class="alert alert-warn" role="alert">
+          This TonalWeb server isn't set up for sign-in yet. Its operator needs to set
+          <code>TONAL_CLIENT_ID</code>.
+        </div>
+      {% endif %}
+
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form class="login-form" method="post" action="/login" autocomplete="on">
+        <label for="email">Tonal email</label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+               required autofocus value="{{ email or '' }}" placeholder="you@example.com">
+
+        <label for="password">Tonal password</label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="reveal" data-reveal="password" aria-controls="password"
+                  aria-pressed="false">Show</button>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit" {% if not configured %}disabled{% endif %}>
+          Sign in through Tonal
+        </button>
+      </form>
+
+      <p class="tip">
+        <strong>Tip:</strong> let your password manager fill this in. It's quicker, and it confirms you're typing your
+        Tonal password into this site deliberately.
+      </p>
+    </div>
+
+    <aside class="login-aside">
+      <h2>What happens when you sign in</h2>
+      <ol class="mini-steps">
+        <li>Your email and password are sent to Tonal's sign-in, over an encrypted connection.</li>
+        <li>Tonal sends back a temporary pass. We encrypt it into a cookie that only your browser holds.</li>
+        <li>Your password is thrown away. We never ask Tonal for a long-lived token.</li>
+        <li>The pass expires on its own in about an hour. Signing out drops it right away.</li>
+      </ol>
+      <p class="muted small">
+        TonalWeb is unofficial and isn't affiliated with Tonal. Would you rather your password never touch someone else's
+        server? <a href="/#open-source">Run TonalWeb yourself</a>. Details are in
+        <a href="/privacy">Privacy &amp; data</a>.
+      </p>
+    </aside>
+  </div>
+</section>
+
+<script src="{{ url_for('static', path='/js/login.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tonalweb-unofficial"
+version = "0.1.0"
+description = "An unofficial web app for exploring your Tonal training data. Not affiliated with or endorsed by Tonal."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Caleb Cohen" }
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Framework :: FastAPI",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "pytonal-unofficial>=0.1.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx", "coverage"]
+
+[project.scripts]
+tonalweb = "tonalweb.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/PittCaleb/TonalWeb-unofficial"
+Issues = "https://github.com/PittCaleb/TonalWeb-unofficial/issues"
+
+[tool.setuptools.package-data]
+tonalweb = ["templates/*.html", "static/css/*", "static/js/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["tonalweb"]
+
+[tool.coverage.report]
+show_missing = true

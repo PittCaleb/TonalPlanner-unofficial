@@ -1,0 +1,214 @@
+import time
+
+import pytest
+import requests
+from fastapi.testclient import TestClient
+from pytonal_unofficial import TonalAuthError
+
+import tonalweb.app as app_module
+from tonalweb.app import create_app, summarize
+from tonalweb.ratelimit import AttemptLimiter
+from tonalweb.session import COOKIE_NAME, Session, SessionCodec
+
+SECRET = "test-secret"
+PASSWORD = "hunter2-super-secret"
+
+
+class FakeTonalClient:
+    """Stands in for pytonal_unofficial.TonalClient; records how it was used."""
+
+    instances = []
+    login_error = None
+    stats_error = None
+
+    def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
+        self.email, self.password, self.client_id = email, password, client_id
+        self.offline_access = offline_access
+        self.id_token = None
+        self.user_id = None
+        self.token_expires_at = None
+        self.closed = False
+        FakeTonalClient.instances.append(self)
+
+    @classmethod
+    def from_token(cls, id_token, user_id=None, client_id=None, **_):
+        client = cls(client_id=client_id, offline_access=False)
+        client.id_token, client.user_id = id_token, user_id
+        return client
+
+    def login(self):
+        if FakeTonalClient.login_error:
+            raise FakeTonalClient.login_error
+        self.id_token = "id-token-abc"
+        self.token_expires_at = time.time() + 3600
+
+    def get_profile(self):
+        self.user_id = "user-1"
+        return {"id": "user-1", "firstName": "Caleb"}
+
+    def get_statistics(self):
+        if FakeTonalClient.stats_error:
+            raise FakeTonalClient.stats_error
+        return {"workouts": {"total": 1234, "totalDuration": 7200}, "volume": {"total": 987654}}
+
+    def get_current_streak(self):
+        return {"currentStreak": 5, "maxStreak": 12}
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def fake_tonal(monkeypatch):
+    FakeTonalClient.instances = []
+    FakeTonalClient.login_error = None
+    FakeTonalClient.stats_error = None
+    monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
+    return FakeTonalClient
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app(secret_key=SECRET, client_id="cid"), follow_redirects=False)
+
+
+def sign_in(client):
+    return client.post("/login", data={"email": "me@example.com", "password": PASSWORD})
+
+
+def test_splash_has_the_key_messages(client):
+    page = client.get("/").text
+    for text in [
+        "Your Tonal data", "Workout details", "Movement history", "Mine your data",
+        "We never store your password", "We never store tokens", "unless we explicitly ask",
+        "pip install pytonal-unofficial", "pip install tonalweb-unofficial",
+        "https://pypi.org/project/pytonal-unofficial/", "https://github.com/PittCaleb/pytonal-unofficial",
+        "https://pypi.org/project/tonalweb-unofficial/", "https://github.com/PittCaleb/TonalWeb-unofficial",
+        "not affiliated", "Jeff Otano",
+    ]:
+        assert text in page, text
+
+
+def test_login_page_explains_pass_through(client):
+    page = client.get("/login").text
+    assert "only passing this through" in page
+    assert 'autocomplete="current-password"' in page
+    assert "password manager" in page
+
+
+def test_privacy_page(client):
+    assert "never store your password" in client.get("/privacy").text
+
+
+def test_security_headers(client):
+    response = client.get("/")
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert client.get("/login").headers["cache-control"] == "no-store"
+
+
+def test_successful_login_passes_through_without_refresh_token(client, fake_tonal):
+    response = sign_in(client)
+    assert response.status_code == 303 and response.headers["location"] == "/dashboard"
+
+    tonal = fake_tonal.instances[0]
+    assert tonal.email == "me@example.com"
+    assert tonal.client_id == "cid"
+    assert tonal.offline_access is False          # never ask Tonal for a refresh token
+    assert tonal.password is None and tonal.closed  # password dropped after use
+
+    cookie_header = response.headers["set-cookie"]
+    assert "HttpOnly" in cookie_header and "samesite=lax" in cookie_header.lower()
+    assert PASSWORD not in cookie_header and "id-token-abc" not in cookie_header  # encrypted
+
+
+def test_session_cookie_holds_only_token_id_and_name(client):
+    sign_in(client)
+    session = SessionCodec(SECRET).decode(client.cookies[COOKIE_NAME].strip('"'))
+    assert session.token == "id-token-abc" and session.user_id == "user-1" and session.first_name == "Caleb"
+    assert PASSWORD not in repr(session)
+
+
+def test_dashboard_reads_live_stats_with_token_only_client(client, fake_tonal):
+    sign_in(client)
+    page = client.get("/dashboard")
+    assert page.status_code == 200
+    assert "Hi, Caleb." in page.text and "1,234" in page.text and "987,654" in page.text
+    token_client = fake_tonal.instances[-1]
+    assert token_client.password is None and token_client.id_token == "id-token-abc"
+
+
+def test_rejected_login_keeps_email_but_never_echoes_password(client, fake_tonal):
+    fake_tonal.login_error = TonalAuthError("nope")
+    response = sign_in(client)
+    assert response.status_code == 401
+    assert "accept that email and password" in response.text
+    assert 'value="me@example.com"' in response.text
+    assert PASSWORD not in response.text
+    assert COOKIE_NAME not in response.headers.get("set-cookie", "")
+
+
+def test_tonal_unreachable(client, fake_tonal):
+    fake_tonal.login_error = requests.ConnectionError("down")
+    response = sign_in(client)
+    assert response.status_code == 502 and "reach Tonal just now" in response.text
+
+
+def test_login_is_rate_limited():
+    app = create_app(secret_key=SECRET, client_id="cid", limiter=AttemptLimiter(max_attempts=2, window_seconds=60))
+    c = TestClient(app, follow_redirects=False)
+    FakeTonalClient.login_error = TonalAuthError("nope")
+    assert [sign_in(c).status_code for _ in range(3)] == [401, 401, 429]
+
+
+def test_login_needs_client_id():
+    c = TestClient(create_app(secret_key=SECRET, client_id=""), follow_redirects=False)
+    assert "set up for sign-in yet" in c.get("/login").text
+    assert sign_in(c).status_code == 503
+    assert FakeTonalClient.instances == []
+
+
+def test_dashboard_requires_sign_in(client):
+    response = client.get("/dashboard")
+    assert response.status_code == 303 and response.headers["location"] == "/login"
+
+
+def test_expired_tonal_session_signs_out(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.stats_error = TonalAuthError("expired")
+    response = client.get("/dashboard")
+    assert response.status_code == 303 and response.headers["location"] == "/login"
+    assert f'{COOKIE_NAME}=""' in response.headers["set-cookie"]
+
+
+def test_dashboard_survives_tonal_outage(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.stats_error = requests.ConnectionError("down")
+    assert "load your numbers from Tonal" in client.get("/dashboard").text
+
+
+def test_signed_in_login_page_redirects_and_logout_clears(client):
+    sign_in(client)
+    assert client.get("/login").headers["location"] == "/dashboard"
+    response = client.post("/logout")
+    assert response.status_code == 303 and f'{COOKIE_NAME}=""' in response.headers["set-cookie"]
+
+
+def test_tampered_or_expired_cookie_is_ignored():
+    codec = SessionCodec(SECRET)
+    assert codec.decode("garbage") is None
+    assert codec.decode(None) is None
+    expired = codec.encode(Session("t", "u", "n", time.time() - 1))
+    assert codec.decode(expired) is None
+    other_key = SessionCodec("other").encode(Session("t", "u", "n", time.time() + 60))
+    assert codec.decode(other_key) is None
+
+
+def test_summarize_handles_missing_fields():
+    assert summarize(None, None)["workouts"] is None
+    assert summarize({"workouts": {"totalDuration": 5400}}, {})["hours"] == 2
+
+
+def test_healthz(client):
+    assert client.get("/healthz").json() == {"ok": True}

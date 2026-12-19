@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}TonalWeb (unofficial): dig deeper into your Tonal training{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="pill">Early preview</span> Free &amp; open source</p>
+      <h1>Your Tonal data,<br><span class="accent">unlocked.</span></h1>
+      <p class="lede">
+        TonalWeb is an unofficial web app for going deeper into your own Tonal training. Pull up the details of any
+        workout, dig through your full workout and movement history, and slice your numbers in ways the Tonal app
+        simply doesn't let you.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/login">Sign in with your Tonal account</a>
+        <a class="btn btn-ghost" href="#privacy">How we handle your data</a>
+      </div>
+      <p class="hero-note">
+        Your password goes straight to Tonal and is never stored. Neither is anything that can sign in to your account.
+      </p>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="stat-card">
+        <div class="stat-card-head">
+          <span>Bench Press &middot; est. 1RM</span>
+          <span class="chip chip-up">+12%</span>
+        </div>
+        <svg class="sparkline" viewBox="0 0 300 110" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity=".35"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M0,92 L30,88 L60,84 L90,86 L120,72 L150,70 L180,58 L210,61 L240,44 L270,38 L300,24 L300,110 L0,110 Z" fill="url(#spark-fill)"/>
+          <path d="M0,92 L30,88 L60,84 L90,86 L120,72 L150,70 L180,58 L210,61 L240,44 L270,38 L300,24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="300" cy="24" r="5" fill="currentColor"/>
+        </svg>
+        <div class="stat-row">
+          <div><b>142</b><span>lbs best</span></div>
+          <div><b>38</b><span>sessions</span></div>
+          <div><b>9</b><span>PRs</span></div>
+        </div>
+      </div>
+      <div class="stat-card stat-card-small">
+        <span class="stat-card-head">Weekly volume</span>
+        <div class="bars">
+          <i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i>
+          <i class="b5"></i><i class="b6"></i><i class="b7"></i><i class="b8"></i>
+        </div>
+      </div>
+      <p class="visual-caption">Illustration only, not real data</p>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="section">
+  <div class="wrap">
+    <p class="section-kicker">What you'll be able to do</p>
+    <h2>Go past the summary screen</h2>
+    <p class="section-lede">
+      The Tonal app is built for training. TonalWeb is built for looking back: every set, every rep, every movement,
+      across your whole history.
+    </p>
+
+    <div class="feature-grid">
+      <article class="feature">
+        <div class="feature-icon">01</div>
+        <h3>Workout details</h3>
+        <p>Open any workout and see every set: reps, weight, volume, time under tension, and the modes you used
+          (spotter, eccentric, chains, burnout).</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon">02</div>
+        <h3>Workout history deep dive</h3>
+        <p>Your entire history in one place. Filter and sort by date, type, length or volume, and see weekly totals,
+          streaks and consistency over months or years.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon">03</div>
+        <h3>Movement history</h3>
+        <p>Pick a movement and follow it over time: working weights, estimated 1RM, best sets, and how your latest
+          session compares to your best.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon">04</div>
+        <h3>Mine your data</h3>
+        <p>Ask questions the app can't answer. Push vs. pull balance, volume by body region, muscles you've been
+          neglecting, which movements are stalling and which are climbing.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon">05</div>
+        <h3>Strength score trends</h3>
+        <p>Chart your strength scores and muscle readiness over time, by region, instead of a single number on
+          today's screen.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon">06</div>
+        <h3>Take your data with you</h3>
+        <p>Export your workouts and movement history to CSV or JSON for your own spreadsheets, scripts or
+          coach.</p>
+      </article>
+    </div>
+    <p class="fine-print">TonalWeb is an early preview, and these features are being built now.</p>
+  </div>
+</section>
+
+<section id="privacy" class="section section-alt">
+  <div class="wrap privacy-grid">
+    <div>
+      <p class="section-kicker">Privacy first</p>
+      <h2>Your data stays yours</h2>
+      <p class="section-lede">
+        We designed TonalWeb so that holding on to your account isn't something we <em>can</em> do, not just
+        something we promise not to.
+      </p>
+      <a class="text-link" href="/privacy">Read exactly what we do and don't keep &rarr;</a>
+    </div>
+    <ul class="promise-list">
+      <li>
+        <strong>We never store your password.</strong>
+        It's passed straight through to Tonal's own sign-in, used once, and discarded.
+      </li>
+      <li>
+        <strong>We never store tokens.</strong>
+        Tonal hands back a temporary pass that lives only in an encrypted cookie in <em>your</em> browser. We never
+        ask Tonal for a long-lived token, and your session ends after about an hour or when you sign out.
+      </li>
+      <li>
+        <strong>We don't keep personal data.</strong>
+        Your workouts are read from Tonal when you view them. We never store personal data unless we explicitly ask
+        you first, or clearly say so on the page where it happens.
+      </li>
+      <li>
+        <strong>No ads, analytics or trackers.</strong>
+        Every file on this site is served by TonalWeb itself, with no third-party scripts, fonts or pixels.
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <p class="section-kicker">How sign-in works</p>
+    <h2>We pass it through. That's it.</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <h3>You enter your Tonal email and password</h3>
+        <p>Tonal doesn't offer a &ldquo;Sign in with Tonal&rdquo; button for other apps, so this is the only way in.
+          A password manager makes it painless.</p>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <h3>We hand them straight to Tonal</h3>
+        <p>Your email and password go to Tonal's sign-in service over an encrypted connection, exactly as the Tonal
+          app sends them. We don't save or log them.</p>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <h3>Tonal gives your browser a temporary pass</h3>
+        <p>It's encrypted into a cookie only your browser holds, and it expires on its own in about an hour. Sign
+          out any time to drop it immediately.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="open-source" class="section section-alt">
+  <div class="wrap">
+    <p class="section-kicker">Open source</p>
+    <h2>Don't want to trust us? Run it yourself.</h2>
+    <p class="section-lede">
+      Everything here is open source under the MIT license. Read the code, use the library in your own projects, or
+      run TonalWeb on your own computer so your sign-in never touches anyone else's server.
+    </p>
+
+    <div class="oss-grid">
+      <article class="oss-card">
+        <p class="oss-label">The library</p>
+        <h3>pytonal-unofficial</h3>
+        <p>The Python package TonalWeb is built on. Sign in, pull your workouts, strength scores and movement catalog,
+          and even build custom workouts from your own scripts.</p>
+        <pre class="code"><code>pip install pytonal-unofficial</code></pre>
+        <div class="oss-links">
+          <a class="btn btn-small" href="{{ links.pytonal_pypi }}" rel="noopener">PyPI</a>
+          <a class="btn btn-small" href="{{ links.pytonal_github }}" rel="noopener">GitHub</a>
+        </div>
+      </article>
+      <article class="oss-card">
+        <p class="oss-label">This website</p>
+        <h3>TonalWeb-unofficial</h3>
+        <p>This whole site, packaged so you can run it on your own machine. Install it, set your
+          <code>TONAL_CLIENT_ID</code>, and open it in your browser.</p>
+        <pre class="code"><code>pip install tonalweb-unofficial
+tonalweb</code></pre>
+        <div class="oss-links">
+          <a class="btn btn-small" href="{{ links.tonalweb_pypi }}" rel="noopener">PyPI</a>
+          <a class="btn btn-small" href="{{ links.tonalweb_github }}" rel="noopener">GitHub</a>
+        </div>
+      </article>
+    </div>
+    <p class="fine-print">
+      Built on the reverse-engineering work of <a href="{{ links.jeff }}" rel="noopener">Jeff Otano</a>
+      (<a href="{{ links.tonal_mcp }}" rel="noopener">tonal-mcp</a>). Thank you.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap faq-wrap">
+    <p class="section-kicker">Questions</p>
+    <h2>Good to know</h2>
+    <div class="faq">
+      <details>
+        <summary>Is this made by Tonal?</summary>
+        <p>No. TonalWeb is an independent, unofficial project. It isn't affiliated with, endorsed by, or supported by
+          Tonal, and Tonal support can't help with it.</p>
+      </details>
+      <details>
+        <summary>Why do you need my Tonal password?</summary>
+        <p>Tonal has no public way for other apps to connect to your account, so TonalWeb signs in the same way the
+          Tonal app does. Your password is passed through to Tonal once and never stored. If you'd rather not enter
+          it here, run TonalWeb on your own computer instead.</p>
+      </details>
+      <details>
+        <summary>Will this change anything on my Tonal account?</summary>
+        <p>No. Right now TonalWeb only reads your data. If we ever add features that change something, such as saving
+          a custom workout to your Tonal, they'll only happen when you click a button that clearly says so.</p>
+      </details>
+      <details>
+        <summary>Why do I have to sign in again after an hour?</summary>
+        <p>That's the price of not keeping anything that can sign in to your account. Tonal's temporary pass expires
+          on its own, and we deliberately don't ask for the long-lived kind.</p>
+      </details>
+      <details>
+        <summary>Can I save my history so pages load faster?</summary>
+        <p>Not yet. When we add it, it'll be off unless you turn it on. Anything saved will be tied only to your Tonal
+          account ID, and you'll be able to export or delete it with one click.</p>
+      </details>
+      <details>
+        <summary>What if Tonal changes something and it breaks?</summary>
+        <p>It might. TonalWeb uses the same private API as the Tonal app, which can change without notice. We'll fix
+          things as fast as we can, and the code is open if you'd like to help.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section cta-band">
+  <div class="wrap cta-inner">
+    <h2>Ready to see your training differently?</h2>
+    <a class="btn btn-primary" href="/login">Sign in with your Tonal account</a>
+  </div>
+</section>
+
+{% endblock %}
