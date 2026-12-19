@@ -226,7 +226,8 @@
   }
 
   function fmtValue(v, average) {
-    if (state.metric === "volume") return shortNumber(v);
+    // Averages keep one decimal (4.0k, not 4k) so the column lines up and reads evenly.
+    if (state.metric === "volume") return average && v >= 1000 ? (v / 1000).toFixed(1) + "k" : shortNumber(v);
     return average ? v.toFixed(2) : H.fmtNumber(v);
   }
 
