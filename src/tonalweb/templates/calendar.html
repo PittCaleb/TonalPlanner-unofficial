@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Calendar · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/calendar.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="calendar-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Calendar</p>
+        <h1 class="dash-title">Every day you trained.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <div id="calendar-body" hidden>
+      <div class="heat-card" id="heat-card" data-metric="workouts">
+        <div class="heat-bar">
+          <div class="heat-years" role="group" aria-label="Which year" id="heat-years"></div>
+          <div class="heat-metrics" role="group" aria-label="What to show">
+            <button type="button" class="heat-metric" data-metric="workouts" aria-pressed="true">Workouts</button>
+            <button type="button" class="heat-metric" data-metric="volume" aria-pressed="false">Volume</button>
+            <button type="button" class="heat-metric" data-metric="prs" aria-pressed="false">PRs set</button>
+          </div>
+        </div>
+        <p class="heat-headline" id="heat-headline"></p>
+        <div class="heat-scroll"><div id="heatmap"></div></div>
+        <div class="heat-foot">
+          <p class="muted heat-hint">Hover a day for its workouts; click it to open one.</p>
+          <div class="heat-legend" id="heat-legend" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-wide" id="heat-kpis"></div>
+    </div>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+  </div>
+</section>
+
+{% endblock %}
