@@ -173,6 +173,7 @@ class FakeTonalClient:
 
 @pytest.fixture(autouse=True)
 def fake_tonal(monkeypatch):
+    monkeypatch.setenv("TONALWEB_CACHE_DIR", "off")
     FakeTonalClient.instances = []
     FakeTonalClient.login_error = None
     FakeTonalClient.stats_error = None

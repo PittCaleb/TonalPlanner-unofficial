@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient
 
 from . import __version__
-from .library import WorkoutLibrary
+from .library import WorkoutLibrary, default_library_path
 from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
@@ -86,7 +86,7 @@ def create_app(
     limiter = limiter or AttemptLimiter()
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
     catalog = catalog or CatalogCache()
-    library = library or WorkoutLibrary()
+    library = library or WorkoutLibrary(path=default_library_path())
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
