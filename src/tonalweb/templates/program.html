@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ program.name if program else "Program" }} · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/program.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="program-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
+       data-program="{{ program_id }}">
+    <p class="crumbs"><a href="/programs" id="back-link">&larr; All programs</a></p>
+
+    {% if not program %}
+      <div class="alert alert-error">Tonal doesn't have a program with that ID.</div>
+    {% else %}
+    <script type="application/json" id="program-data">{{ program | tojson }}</script>
+
+    <div class="coach-head">
+      <div>
+        <p class="section-kicker">Program{% if program.level %} &middot; {{ program.level | capitalize }}{% endif %}{% if program.weeks %} &middot; {{ program.weeks }} week{{ "s" if program.weeks != 1 }}{% endif %}{% if program.workoutsPerWeek %}, {{ program.workoutsPerWeek }} a week{% endif %}</p>
+        <h1 class="dash-title">{{ program.name }}</h1>
+        {% if coaches %}
+        <p class="workout-byline">With
+          {% for coach in coaches %}<a href="/coaches/{{ coach.id | urlencode }}" title="Everything you've done with {{ coach.name }}">{{ coach.name }}</a>{% if not loop.last %} and {% endif %}{% endfor %}
+        </p>
+        {% endif %}
+      </div>
+      {% if program.description %}<p class="coach-about">{{ program.description }}</p>{% endif %}
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+    <p class="muted" id="program-none" hidden>You haven't done a workout from this program yet.</p>
+
+    <div id="program-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="program-kpis"></div>
+      <div class="next-up" id="next-up"></div>
+
+      <h2 class="dash-sub">Sessions</h2>
+      <p class="muted">Every session in the program, in order. Filled squares are ones you've done; click one, or a date, to open that workout.</p>
+      <div class="program-sessions">
+        <div class="session-grid session-grid-large" id="session-grid" role="list"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="sessions-table">
+            <thead><tr>
+              <th scope="col" class="plain col-text">Session</th>
+              <th scope="col" class="plain col-text" id="workout-col">Workout</th>
+              <th scope="col" class="plain col-text">Done</th>
+              <th scope="col" class="plain col-num">Volume (lbs)</th>
+              <th scope="col" class="plain col-num">Time</th>
+              <th scope="col" class="plain col-num">PRs</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <figure class="chart-card chart-card-wide">
+        <figcaption>
+          <h2 class="info-title">Volume per workout through the program</h2>
+          <span class="muted" id="chart-note"></span>
+        </figcaption>
+        <div class="chart" id="volume-chart"></div>
+      </figure>
+
+      <h2 class="dash-sub">What it did for your lifts</h2>
+      <p class="muted" id="gains-note">Estimated 1RM the first and last time you did each movement during this program, for movements you did at least twice in it.</p>
+      <div class="table-wrap">
+        <table class="data-table" id="gains-table">
+          <thead><tr>
+            <th scope="col" class="plain col-text">Movement</th>
+            <th scope="col" class="plain col-num">Times</th>
+            <th scope="col" class="plain col-num">First 1RM</th>
+            <th scope="col" class="plain col-num">Last 1RM</th>
+            <th scope="col" class="plain col-num">Change</th>
+            <th scope="col" class="plain col-num">Best in program</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

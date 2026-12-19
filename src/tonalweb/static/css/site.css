@@ -302,6 +302,10 @@ p { margin: 0 0 1em; }
 }
 .sort-button:hover { color: var(--text); }
 th.col-num .sort-button { text-align: right; }
+.data-table thead th.plain {
+  padding: 12px 10px; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+}
+.data-table thead th.plain.col-num { text-align: right; }
 th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button { color: var(--accent); }
 th[aria-sort="ascending"] .sort-button::after { content: " ▲"; }
 th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
@@ -484,6 +488,28 @@ a.filter-link { text-decoration: none; }
 .program-about { margin-top: 12px; font-size: .88rem; }
 .program-about summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .program-about p { color: #cdd3da; margin: 8px 0 0; }
+
+/* Programs */
+.share-value.is-done { color: var(--accent); font-weight: 700; }
+#programs-table .col-name { white-space: normal; min-width: 160px; max-width: 220px; }
+#programs-table .share { min-width: 0; }
+#programs-table .share-bar { width: 72px; }
+.delta-up { color: var(--ok); font-weight: 700; }
+.delta-down { color: var(--accent-2); font-weight: 700; }
+.row-muted td { color: var(--muted); }
+.date-list a { white-space: nowrap; }
+.next-up {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px;
+}
+.next-up.is-done { border-color: rgba(200, 240, 49, .35); }
+.next-up .section-kicker { margin: 0; }
+.next-up b { font-size: 1.2rem; }
+.next-up:empty, .next-up[hidden] { display: none; }
+.program-sessions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
+.session-grid-large { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; gap: 8px; }
+.session-grid-large .session { width: 40px; height: 30px; font-size: .75rem; }
+@media (max-width: 900px) { .program-sessions { grid-template-columns: 1fr; } }
 
 /* Privacy page */
 .prose { max-width: 760px; }

@@ -109,7 +109,26 @@
     });
   }
 
+  // Which of a program's sessions these workouts did: {session workout id: [workouts, newest first]}.
+  // Matches on the workout itself, falling back to its week and day when Tonal has reissued the program.
+  function sessionsDone(program, workouts) {
+    var sessions = (program && program.sessions) || [];
+    var ids = {};
+    sessions.forEach(function (s) { ids[s.workoutId] = true; });
+    var done = {};
+    workouts.forEach(function (w) {
+      var key = w.workoutId;
+      if (!ids[key]) {
+        var match = sessions.find(function (s) { return s.week === w.week && s.day === w.day; });
+        if (match) key = match.workoutId;
+      }
+      (done[key] = done[key] || []).push(w);
+    });
+    return done;
+  }
+
   window.TonalWebHistory = {
+    sessionsDone: sessionsDone,
     fmtDuration: fmtDuration,
     getJson: getJson,
     load: load,

@@ -293,6 +293,30 @@ def create_app(
         return render(request, "coach.html", status_code=200 if coach else 404, session=session,
                       coach=coach, coach_id=coach_id)
 
+    @app.get("/programs", response_class=HTMLResponse)
+    def programs_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "programs.html", session=session)
+
+    @app.get("/programs/{program_id}", response_class=HTMLResponse)
+    def program_page(request: Request, program_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        client = client_for(session)
+        try:
+            program = library.programs(client, [program_id]).get(program_id)
+            coaches = library.coaches(client) if program else {}
+        except TonalAuthError:
+            return signed_out()
+        finally:
+            client.close()
+        program_coaches = [coaches[c] for c in (program or {}).get("coachIds", []) if c in coaches]
+        return render(request, "program.html", status_code=200 if program else 404, session=session,
+                      program=program, program_id=program_id, coaches=program_coaches)
+
     def catalog_json(request: Request, load):
         """Tonal catalog records as JSON, for pages that join them with the history in the browser."""
         session = current_session(request)

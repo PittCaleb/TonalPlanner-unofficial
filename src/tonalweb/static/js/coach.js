@@ -223,8 +223,8 @@
     var head = make("div", "program-head");
     var title = make("h3", "program-name");
     var link = make("a", "", program.name);
-    link.href = "/workouts?program=" + encodeURIComponent(program.name);
-    link.title = "Every workout you did in " + program.name;
+    link.href = program.id ? "/programs/" + encodeURIComponent(program.id) : "/workouts?program=" + encodeURIComponent(program.name);
+    link.title = "Your progress through " + program.name;
     title.appendChild(link);
     head.appendChild(title);
     var status = make("span", "program-status " + (finished ? "is-done" : "is-open"),
@@ -295,18 +295,7 @@
       var programs = result.programs || {};
       var cards = ids.map(function (id) {
         var program = programs[id] || { name: byProgram[id][0].program || "Program", sessions: [] };
-        var sessionIds = {};
-        (program.sessions || []).forEach(function (s) { sessionIds[s.workoutId] = true; });
-        var done = {};
-        byProgram[id].forEach(function (w) {
-          // Match on the workout itself; fall back to its week and day when the program has been reissued.
-          var key = w.workoutId;
-          if (!sessionIds[key]) {
-            var match = (program.sessions || []).find(function (s) { return s.week === w.week && s.day === w.day; });
-            if (match) key = match.workoutId;
-          }
-          (done[key] = done[key] || []).push(w);
-        });
+        var done = H.sessionsDone(program, byProgram[id]);
         return programCard(program, done);
       });
       cards.sort(function (a, b) { return b.last.localeCompare(a.last); });
