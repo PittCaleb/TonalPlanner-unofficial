@@ -1,9 +1,11 @@
 """TonalWeb web app: splash page, pass-through sign-in, and a signed-in landing page."""
 
 import logging
+import math
 import os
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -181,6 +183,8 @@ def create_app(
         stats: Dict[str, Any] = {}
         try:
             stats = summarize(client.get_statistics(), client.get_current_streak())
+            daily = optional_list(client.get_daily_metrics, "Daily totals", PREDICTION_DAYS)
+            stats["prediction"] = predict_milestone(stats.get("volume"), daily, date.today())
         except TonalAuthError:
             return signed_out()
         except requests.RequestException as error:
@@ -407,6 +411,48 @@ def all_custom_workouts(client: TonalClient, page_size: int = 100) -> list:
         if len(page) < page_size:
             break
     return workouts
+
+
+PREDICTION_DAYS = 90
+MILESTONE_STEP = 1_000_000
+
+
+def predict_milestone(total_volume: Any, daily: list, today: date, days: int = PREDICTION_DAYS,
+                      step: int = MILESTONE_STEP) -> Optional[Dict[str, Any]]:
+    """When lifetime volume reaches the next multiple of `step`, at the pace of the last `days` days.
+
+    Volume per day is the window's volume over the whole window, rest days included, and
+    workouts per day the same, so the prediction assumes the recent mix of training and rest
+    carries on. Returns None without a total or without any volume in the window.
+    """
+    if not isinstance(total_volume, (int, float)) or total_volume < 0:
+        return None
+    start = today - timedelta(days=days - 1)
+    volume = workouts = 0.0
+    for day in daily:
+        try:
+            when = date.fromisoformat(str(day.get("date"))[:10])
+        except ValueError:
+            continue
+        if start <= when <= today:
+            volume += day.get("totalVolume") or 0
+            workouts += day.get("totalWorkouts") or 0
+    target = (int(total_volume) // step + 1) * step
+    if volume <= 0:
+        return {"target": target, "days": days, "date": None}
+    per_day = volume / days
+    days_away = math.ceil((target - total_volume) / per_day)
+    per_workout = volume / workouts if workouts else None
+    return {
+        "target": target,
+        "days": days,
+        "date": today + timedelta(days=days_away),
+        "days_away": days_away,
+        "remaining": round(target - total_volume),
+        "volume_per_day": round(per_day),
+        "workouts_per_week": round(workouts / days * 7, 1),
+        "more_workouts": math.ceil((target - total_volume) / per_workout) if per_workout else None,
+    }
 
 
 def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:

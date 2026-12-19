@@ -27,6 +27,35 @@
         <div class="kpi"><span>Weekly streak</span><b>{{ stats.streak_weeks if stats.streak_weeks is not none else "—" }}</b>
           {% if stats.longest_streak_weeks %}<small>best {{ stats.longest_streak_weeks }} weeks</small>{% endif %}</div>
       </div>
+      {% set p = stats.prediction %}
+      {% if p %}
+        <div class="milestone">
+          <div>
+            <p class="section-kicker">Next milestone &middot; {{ "{:,}".format(p.target) }} lbs</p>
+            {% if p.date %}
+              <p class="milestone-date">{{ p.date.strftime("%B") }} {{ p.date.day }}, {{ p.date.year }}</p>
+              <p class="milestone-detail">
+                {% if p.days_away <= 1 %}Any day now{% else %}In {{ "{:,}".format(p.days_away) }} days{% endif %}
+                &middot; {{ "{:,}".format(p.remaining) }} lbs to go{% if p.more_workouts %}, about {{ "{:,}".format(p.more_workouts) }} more workout{{ "s" if p.more_workouts != 1 }}{% endif %}
+              </p>
+            {% else %}
+              <p class="milestone-date">No prediction yet</p>
+              <p class="milestone-detail">There's no Tonal volume in the past {{ p.days }} days to project from.</p>
+            {% endif %}
+          </div>
+          <div class="milestone-progress">
+            {% set floor = p.target - 1000000 %}
+            {% set done = ((stats.volume - floor) / 1000000 * 100) | round(1) %}
+            <svg class="milestone-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img"
+                 aria-label="{{ done }}% of the way from {{ "{:,}".format(floor) }} to {{ "{:,}".format(p.target) }} lbs">
+              <rect class="split-track" width="100" height="10" rx="5"></rect>
+              <rect class="split-fill" width="{{ [done, 2] | max }}" height="10" rx="5"></rect>
+            </svg>
+            <p class="milestone-scale"><span>{{ "{:,}".format(floor) }}</span><b>{{ done }}%</b><span>{{ "{:,}".format(p.target) }}</span></p>
+          </div>
+          <p class="milestone-note">Based on past {{ p.days }} days of activity{% if p.date %}: {{ p.workouts_per_week }} workouts a week, {{ "{:,}".format(p.volume_per_day) }} lbs a day on average{% endif %}.</p>
+        </div>
+      {% endif %}
       <p class="fine-print">Read live from Tonal just now. Nothing here was saved.</p>
     {% else %}
       <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>

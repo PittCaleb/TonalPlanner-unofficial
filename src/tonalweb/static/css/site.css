@@ -438,6 +438,20 @@ a.filter-link { text-decoration: none; }
 .focus-banner .section-kicker { margin-bottom: .3em; }
 .focus-banner p.muted { margin: 0; }
 
+/* Dashboard milestone */
+.milestone {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 8px 40px; align-items: center;
+  margin-top: 16px; background: var(--surface); border: 1px solid rgba(200, 240, 49, .35); border-radius: var(--radius); padding: 22px 24px;
+}
+.milestone .section-kicker { margin-bottom: .4em; }
+.milestone-date { font-size: 2rem; font-weight: 850; letter-spacing: -.02em; margin: 0; }
+.milestone-detail { color: #cdd3da; margin: 4px 0 0; }
+.milestone-bar { width: 100%; height: 10px; display: block; }
+.milestone-scale { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.milestone-scale b { color: var(--text); }
+.milestone-note { grid-column: 1 / -1; margin: 6px 0 0; color: var(--muted); font-size: .85rem; }
+@media (max-width: 760px) { .milestone { grid-template-columns: 1fr; } }
+
 /* Coaches */
 .share { display: inline-flex; align-items: center; gap: 10px; min-width: 160px; }
 .share-bar { width: 110px; height: 8px; display: block; }

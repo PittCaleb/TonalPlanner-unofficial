@@ -26,6 +26,8 @@ class FakeTonalClient:
     library_error = None
     library_calls = 0
     coaches_error = None
+    daily_error = None
+    daily_days = None
     catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
@@ -60,6 +62,13 @@ class FakeTonalClient:
 
     def get_current_streak(self):
         return {"currentStreak": 5, "maxStreak": 12}
+
+    def get_daily_metrics(self, days=30):
+        FakeTonalClient.daily_days = days
+        if FakeTonalClient.daily_error:
+            raise FakeTonalClient.daily_error
+        from datetime import date as _date
+        return [{"date": _date.today().isoformat(), "totalVolume": 9000, "totalWorkouts": 1}]
 
     def get_movement_catalog(self):
         FakeTonalClient.catalog_calls += 1
@@ -137,6 +146,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.library_error = None
     FakeTonalClient.library_calls = 0
     FakeTonalClient.coaches_error = None
+    FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
@@ -212,6 +222,47 @@ def test_dashboard_reads_live_stats_with_token_only_client(client, fake_tonal):
     assert "Hi, Caleb." in page.text and "1,234" in page.text and "987,654" in page.text
     token_client = fake_tonal.instances[-1]
     assert token_client.password is None and token_client.id_token == "id-token-abc"
+
+
+def test_dashboard_predicts_the_next_million(client, fake_tonal):
+    sign_in(client)
+    text = client.get("/dashboard").text
+    assert fake_tonal.daily_days == 90
+    assert "Next milestone &middot; 1,000,000 lbs" in text
+    assert "Based on past 90 days of activity" in text
+    assert "about 2 more workouts" in text
+
+
+def test_dashboard_skips_the_prediction_without_daily_totals(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.daily_error = requests.ConnectionError("down")
+    text = client.get("/dashboard").text
+    assert "No prediction yet" in text
+    assert "1,234" in text
+
+
+def test_predict_milestone_projects_recent_pace():
+    from datetime import date
+    today = date(2026, 12, 19)
+    daily = [{"date": "2026-12-19", "totalVolume": 45000, "totalWorkouts": 4},
+             {"date": "2026-09-21T00:00:00", "totalVolume": 45000, "totalWorkouts": 5},
+             {"date": "2026-09-20", "totalVolume": 999999, "totalWorkouts": 99},  # day 91: outside
+             {"date": "not a date", "totalVolume": 5}]
+    p = app_module.predict_milestone(6_910_000, daily, today)
+    assert p["target"] == 7_000_000
+    assert p["volume_per_day"] == 1000
+    assert (p["days_away"], p["date"]) == (90, date(2027, 3, 19))
+    assert p["more_workouts"] == 9
+    assert p["workouts_per_week"] == 0.7
+
+
+def test_predict_milestone_edges():
+    from datetime import date
+    today = date(2026, 12, 19)
+    assert app_module.predict_milestone(None, [], today) is None
+    assert app_module.predict_milestone(2_000_000, [], today) == {"target": 3_000_000, "days": 90, "date": None}
+    exact = app_module.predict_milestone(999_999, [{"date": "2026-12-19", "totalVolume": 90}], today)
+    assert (exact["days_away"], exact["more_workouts"]) == (1, None)
 
 
 def test_rejected_login_keeps_email_but_never_echoes_password(client, fake_tonal):
