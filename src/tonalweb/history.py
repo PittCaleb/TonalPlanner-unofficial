@@ -1,43 +1,32 @@
-"""Turns raw Tonal workout activities and the movement catalog into movement history.
+"""Turns raw Tonal workout activities and the movement catalog into movement and workout history.
 
-The shapes match what pytonal-unofficial's examples/tonal_analyzer.py reads: each workout
-activity carries ``beginTime``, ``timezone`` and a ``workoutSetActivity`` list of sets, and
-each set names its ``movementId`` with ``repCount``, ``totalVolume``, ``maxWeight`` and
-``oneRepMax``.
+Each workout activity carries ``beginTime``, ``timezone`` and a ``workoutSetActivity`` list. Each
+row of that list is one set, or one side of a set: single-arm and single-leg movements log a row
+per side, which ``performed_sets`` merges back into one set (the same way tonal-mcp does).
 """
 
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 3
+DATA_VERSION = 4
 
 # Each session is sent to the browser as a compact row, in this column order.
-SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList"]
+SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"]
 
 # Set modes, in the order their badges are shown: (set field, badge code).
 SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
 
 
-def set_summary(set_activity: Dict[str, Any]) -> list:
-    """One set as [reps, weight, mode codes, extra weight]: the weight is the set's heaviest,
-    and the extra weight is what eccentric, chains or Smart Flex added on top, if any."""
-    modes = [code for field, code in SET_MODES if set_activity.get(field)]
-    extra = max(_number(set_activity.get("eccentricWeight")), _number(set_activity.get("chainsWeight")),
-                _number(set_activity.get("romWeight")))
-    return [
-        int(_number(set_activity.get("repCount"))),
-        round(_number(set_activity.get("maxWeight")), 1),
-        modes,
-        round(extra, 1),
-    ]
-
-
 def _number(value: Any) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def _optional_number(value: Any) -> Optional[float]:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
 def _clean(value: Any) -> Optional[str]:
@@ -99,70 +88,250 @@ def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
     return details
 
 
+# --- Sets ---
+
+def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Merges per-side rows into one set each, in the order the sets were done.
+
+    Rows belong to the same set when they share block, set group and repetition. A merged set
+    takes the higher reps and weights of its sides and adds their volume.
+    """
+    merged: Dict[Tuple, Dict[str, Any]] = {}
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        block, repetition = row.get("blockNumber"), row.get("repetition")
+        key = (row.get("movementId"), block, row.get("setGroup") or 0, repetition) \
+            if block is not None and repetition is not None else ("row", index)
+        volume = _number(row.get("totalVolume")) or _number(row.get("volume"))
+        modes = [code for field, code in SET_MODES if row.get(field)]
+        extra = max(_number(row.get("eccentricWeight")), _number(row.get("chainsWeight")),
+                    _number(row.get("romWeight")))
+        current = merged.get(key)
+        if current is None:
+            merged[key] = {
+                "movementId": row.get("movementId"),
+                "block": block,
+                "reps": int(_number(row.get("repCount"))),
+                "targetReps": _optional_number(row.get("prescribedReps")),
+                "targetSeconds": _optional_number(row.get("prescribedDuration")),
+                "maxWeight": _number(row.get("maxWeight")),
+                "avgWeight": _number(row.get("avgWeight")),
+                "oneRepMax": _number(row.get("oneRepMax")),
+                "volume": volume,
+                "modes": modes,
+                "extra": extra,
+                "sides": 1,
+            }
+            continue
+        current["reps"] = max(current["reps"], int(_number(row.get("repCount"))))
+        current["maxWeight"] = max(current["maxWeight"], _number(row.get("maxWeight")))
+        current["avgWeight"] = max(current["avgWeight"], _number(row.get("avgWeight")))
+        current["oneRepMax"] = max(current["oneRepMax"], _number(row.get("oneRepMax")))
+        current["volume"] += volume
+        current["modes"] = [code for _, code in SET_MODES if code in current["modes"] or code in modes]
+        current["extra"] = max(current["extra"], extra)
+        current["sides"] += 1
+    return list(merged.values())
+
+
+def set_summary(performed: Dict[str, Any]) -> list:
+    """One performed set as [reps, weight, mode codes, extra weight]: the weight is the set's
+    heaviest, and the extra weight is what eccentric, chains or Smart Flex added on top."""
+    return [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1)]
+
+
+def _rows_by_movement(activity: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for row in activity.get("workoutSetActivity") or []:
+        if isinstance(row, dict) and row.get("movementId"):
+            grouped.setdefault(row["movementId"], []).append(row)
+    return grouped
+
+
+def _summary_fields(summary: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    summary = summary or {}
+    return {
+        "name": _clean(summary.get("name")),
+        "type": _clean(summary.get("workoutType")),
+        "targetArea": _clean(summary.get("targetArea")),
+        "level": _clean(summary.get("level")),
+        "guided": bool(summary.get("isGuidedWorkout")),
+        "inProgram": bool(summary.get("isInProgram")),
+    }
+
+
+# --- Whole history ---
+
 def build_movement_history(
         activities: Iterable[Dict[str, Any]],
         catalog: Iterable[Dict[str, Any]],
+        summaries: Optional[Iterable[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Groups every set of every workout by movement, one row per movement per workout.
+    """Groups every set of every workout by movement, and lists every workout.
 
-    Movements from the catalog that were never done are included with no sessions, so the
-    page can also browse the whole movement library.
+    Movements from the catalog that were never done are included with no sessions, so the page
+    can also browse the whole movement library. A session is a 1RM PR when it beat every earlier
+    session of that movement; a movement's first session is never a PR.
     """
     catalog_by_id = {m["id"]: m for m in catalog if isinstance(m, dict) and m.get("id")}
-    sessions_by_movement: Dict[str, List[list]] = {}
-    workout_dates: List[str] = []
+    summaries_by_id = {s["id"]: s for s in summaries or [] if isinstance(s, dict) and s.get("id")}
 
+    dated = []
     for activity in activities:
-        if not isinstance(activity, dict):
-            continue
-        when = local_datetime(activity)
-        date = when.strftime("%Y-%m-%d") if when else ""
-        time = when.strftime("%H:%M") if when else ""
-        if date:
-            workout_dates.append(date)
+        if isinstance(activity, dict):
+            when = local_datetime(activity)
+            dated.append((when.strftime("%Y-%m-%d") if when else "", when.strftime("%H:%M") if when else "",
+                          activity))
+    dated.sort(key=lambda item: (item[0], item[1]))
 
-        per_movement: Dict[str, Dict[str, float]] = {}
-        for set_activity in activity.get("workoutSetActivity") or []:
-            movement_id = set_activity.get("movementId") if isinstance(set_activity, dict) else None
-            if not movement_id:
-                continue
-            totals = per_movement.setdefault(
-                movement_id, {"sets": 0, "reps": 0, "volume": 0.0, "maxWeight": 0.0, "best1rm": 0.0, "setList": []})
-            summary = set_summary(set_activity)
-            totals["sets"] += 1
-            totals["reps"] += summary[0]
-            totals["setList"].append(summary)
-            totals["volume"] += _number(set_activity.get("totalVolume"))
-            totals["maxWeight"] = max(totals["maxWeight"], _number(set_activity.get("maxWeight")))
-            totals["best1rm"] = max(totals["best1rm"], _number(set_activity.get("oneRepMax")))
+    sessions_by_movement: Dict[str, List[list]] = {}
+    best_so_far: Dict[str, float] = {}
+    workouts = []
 
-        for movement_id, totals in per_movement.items():
+    for date, time, activity in dated:
+        workout_sets = workout_reps = 0
+        workout_volume = 0.0
+        prs = []
+        movement_ids = []
+        for movement_id, rows in _rows_by_movement(activity).items():
+            sets = performed_sets(rows)
+            reps = sum(s["reps"] for s in sets)
+            volume = sum(s["volume"] for s in sets)
+            best = max((s["oneRepMax"] for s in sets), default=0.0)
+            previous = best_so_far.get(movement_id)
+            is_pr = previous is not None and best > previous
+            if best > 0:
+                best_so_far[movement_id] = max(previous or 0.0, best)
+            if is_pr:
+                prs.append(movement_id)
+            movement_ids.append(movement_id)
+            workout_sets += len(sets)
+            workout_reps += reps
+            workout_volume += volume
             sessions_by_movement.setdefault(movement_id, []).append([
-                date,
-                time,
-                activity.get("id"),
-                totals["sets"],
-                totals["reps"],
-                round(totals["volume"]),
-                round(totals["maxWeight"], 1),
-                round(totals["best1rm"], 1),
-                totals["setList"],
+                date, time, activity.get("id"), len(sets), reps, round(volume),
+                round(max((s["maxWeight"] for s in sets), default=0.0), 1), round(best, 1),
+                [set_summary(s) for s in sets], is_pr,
             ])
+
+        workout = {
+            "id": activity.get("id"),
+            "date": date,
+            "time": time,
+            "duration": _optional_number(activity.get("totalDuration")),
+            "volume": round(_number(activity.get("totalVolume")) or workout_volume),
+            "sets": workout_sets,
+            "reps": workout_reps,
+            "movements": movement_ids,
+            "prs": prs,
+        }
+        workout.update(_summary_fields(summaries_by_id.get(activity.get("id"))))
+        workouts.append(workout)
 
     movements = []
     for movement_id in set(catalog_by_id) | set(sessions_by_movement):
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
-        sessions = sorted(sessions_by_movement.get(movement_id, []), key=lambda row: (row[0], row[1]))
-        info["sessions"] = sessions
+        info["sessions"] = sessions_by_movement.get(movement_id, [])
         movements.append(info)
     movements.sort(key=lambda m: (-len(m["sessions"]), m["name"].lower()))
 
-    workout_dates.sort()
+    dates = [w["date"] for w in workouts if w["date"]]
     return {
         "version": DATA_VERSION,
         "sessionColumns": SESSION_COLUMNS,
-        "workoutCount": len(workout_dates),
-        "firstDate": workout_dates[0] if workout_dates else None,
-        "lastDate": workout_dates[-1] if workout_dates else None,
+        "workoutCount": len(workouts),
+        "firstDate": dates[0] if dates else None,
+        "lastDate": dates[-1] if dates else None,
         "movements": movements,
+        "workouts": list(reversed(workouts)),
     }
+
+
+# --- One workout ---
+
+def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
+                   summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One workout laid out by block, then movement, then set, with totals and a body-area split."""
+    catalog_by_id = {m["id"]: m for m in catalog if isinstance(m, dict) and m.get("id")}
+    when = local_datetime(activity)
+
+    blocks: List[Dict[str, Any]] = []
+    block_index: Dict[Any, Dict[str, Any]] = {}
+    region_volume: Dict[str, float] = {}
+    muscle_sets: Dict[str, int] = {}
+    total_sets = total_reps = 0
+    total_volume = 0.0
+
+    for movement_id, rows in _rows_by_movement(activity).items():
+        info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
+        sets = performed_sets(rows)
+        for number, s in enumerate(sets, 1):
+            s["number"] = number
+        working = [s for s in sets if "W" not in s["modes"]]
+        volume = sum(s["volume"] for s in sets)
+        entry = dict(info)
+        entry.update(
+            sets=sets,
+            volume=round(volume),
+            reps=sum(s["reps"] for s in sets),
+            maxWeight=round(max((s["maxWeight"] for s in sets), default=0.0), 1),
+            best1rm=round(max((s["oneRepMax"] for s in sets), default=0.0), 1),
+            sideBySide=any(s["sides"] > 1 for s in sets),
+        )
+        block_number = sets[0]["block"] if sets else None
+        block = block_index.get(block_number)
+        if block is None:
+            block = {"number": block_number, "movements": [], "volume": 0}
+            block_index[block_number] = block
+            blocks.append(block)
+        block["movements"].append(entry)
+        block["volume"] += entry["volume"]
+
+        total_sets += len(sets)
+        total_reps += entry["reps"]
+        total_volume += volume
+        region = info["bodyRegion"] or "Other"
+        region_volume[region] = region_volume.get(region, 0.0) + volume
+        for muscle in info["muscleGroups"]:
+            muscle_sets[muscle] = muscle_sets.get(muscle, 0) + len(working)
+
+    blocks.sort(key=lambda b: (b["number"] is None, b["number"] or 0))
+    for position, block in enumerate(blocks, 1):
+        block["label"] = f"Block {block['number']}" if block["number"] is not None else f"Block {position}"
+
+    volume_total = round(_number(activity.get("totalVolume")) or total_volume)
+    split_total = sum(region_volume.values()) or 1.0
+    detail = {
+        "id": activity.get("id"),
+        "workoutId": activity.get("workoutId"),
+        "date": when.strftime("%Y-%m-%d") if when else None,
+        "time": when.strftime("%H:%M") if when else None,
+        "weekday": when.strftime("%A") if when else None,
+        "displayDate": f"{when:%A}, {when:%B} {when.day}, {when.year}" if when else None,
+        "displayTime": f"{when.hour % 12 or 12}:{when:%M} {'AM' if when.hour < 12 else 'PM'}" if when else None,
+        "duration": _optional_number(activity.get("totalDuration")),
+        "activeDuration": _optional_number(activity.get("activeDuration")),
+        "percentCompleted": _optional_number(activity.get("percentCompleted")),
+        "volume": volume_total,
+        "sets": total_sets,
+        "reps": total_reps,
+        "movementCount": sum(len(b["movements"]) for b in blocks),
+        "blocks": blocks,
+        "regions": [
+            {"name": name, "volume": round(v), "percent": round(v * 100 / split_total)}
+            for name, v in sorted(region_volume.items(), key=lambda item: -item[1])
+        ],
+        "muscles": sorted(muscle_sets.items(), key=lambda item: (-item[1], item[0])),
+    }
+    detail.update(_summary_fields(summary))
+    return detail
+
+
+def format_duration(seconds: Optional[float]) -> Optional[str]:
+    """Seconds as "1h 05m" or "42m"."""
+    if seconds is None or seconds <= 0:
+        return None
+    minutes = int(round(seconds / 60))
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"

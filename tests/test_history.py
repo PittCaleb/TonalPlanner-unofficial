@@ -1,4 +1,5 @@
-from tonalweb.history import build_movement_history, set_summary, local_datetime, movement_details, movement_info
+from tonalweb.history import (build_movement_history, format_duration, local_datetime, movement_details,
+                              movement_info, performed_sets, set_summary, workout_detail)
 
 
 def test_local_datetime_uses_the_workout_timezone():
@@ -70,11 +71,99 @@ def test_build_movement_history_with_nothing():
     assert history["firstDate"] is None
 
 
+def test_performed_sets_merges_the_two_sides_of_a_set():
+    rows = [
+        {"movementId": "a", "blockNumber": 1, "repetition": 1, "sideNumber": 1, "repCount": 10, "maxWeight": 20,
+         "totalVolume": 200, "oneRepMax": 30, "eccentric": True},
+        {"movementId": "a", "blockNumber": 1, "repetition": 1, "sideNumber": 2, "repCount": 9, "maxWeight": 22,
+         "totalVolume": 198, "oneRepMax": 31, "chains": True, "chainsWeight": 4},
+        {"movementId": "a", "blockNumber": 1, "repetition": 2, "repCount": 8, "maxWeight": 25, "volume": 200},
+    ]
+    sets = performed_sets(rows)
+    assert len(sets) == 2
+    first = sets[0]
+    assert (first["reps"], first["maxWeight"], first["volume"], first["oneRepMax"]) == (10, 22, 398, 31)
+    assert first["modes"] == ["E", "C"]
+    assert first["sides"] == 2
+    assert sets[1]["volume"] == 200
+
+
+def test_performed_sets_keeps_rows_without_set_numbers_apart():
+    sets = performed_sets([{"movementId": "a", "repCount": 5}, {"movementId": "a", "repCount": 5}, "junk"])
+    assert len(sets) == 2
+
+
 def test_set_summary_lists_modes_in_badge_order():
-    summary = set_summary({"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
-                           "chainsWeight": 12.5})
-    assert summary == [10, 62.4, ["W", "SF", "C"], 12.5]
+    performed = performed_sets([{"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
+                                 "chainsWeight": 12.5}])[0]
+    assert set_summary(performed) == [10, 62.4, ["W", "SF", "C"], 12.5]
 
 
 def test_set_summary_handles_missing_fields():
-    assert set_summary({}) == [0, 0.0, [], 0.0]
+    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0]
+
+
+def test_build_movement_history_flags_1rm_prs_and_lists_workouts():
+    def workout(wid, day, orm):
+        return {"id": wid, "beginTime": f"2026-03-{day:02d}T12:00:00Z", "timezone": "UTC", "totalDuration": 600,
+                "workoutSetActivity": [{"movementId": "a", "repCount": 5, "oneRepMax": orm, "totalVolume": 100}]}
+    history = build_movement_history(
+        [workout("w3", 3, 110), workout("w1", 1, 100), workout("w2", 2, 95)],
+        [{"id": "a", "name": "Alpha"}],
+        [{"id": "w3", "name": "Third", "workoutType": "Strength", "isInProgram": True}],
+    )
+    flags = [s[-1] for s in history["movements"][0]["sessions"]]
+    assert flags == [False, False, True]
+    newest = history["workouts"][0]
+    assert newest["id"] == "w3"
+    assert newest["name"] == "Third"
+    assert newest["inProgram"] is True
+    assert newest["prs"] == ["a"]
+    assert newest["volume"] == 100
+    assert history["workouts"][1]["name"] is None
+
+
+def test_workout_detail_groups_by_block_and_splits_volume():
+    activity = {
+        "id": "w", "workoutId": "lib", "beginTime": "2026-03-02T17:00:00Z", "timezone": "UTC",
+        "totalDuration": 3700, "percentCompleted": 100,
+        "workoutSetActivity": [
+            {"movementId": "squat", "blockNumber": 2, "repetition": 1, "repCount": 8, "maxWeight": 100,
+             "totalVolume": 800, "oneRepMax": 120},
+            {"movementId": "press", "blockNumber": 1, "repetition": 1, "repCount": 10, "maxWeight": 40,
+             "totalVolume": 400, "warmUp": True},
+            {"movementId": "press", "blockNumber": 1, "repetition": 2, "repCount": 10, "maxWeight": 50,
+             "totalVolume": 500},
+        ],
+    }
+    catalog = [
+        {"id": "squat", "name": "Squat", "bodyRegionDisplay": "Lower", "muscleGroups": ["Quads"]},
+        {"id": "press", "name": "Press", "bodyRegionDisplay": "Upper", "muscleGroups": ["Shoulders", "Triceps"]},
+    ]
+    detail = workout_detail(activity, catalog, {"id": "w", "name": "Full Body"})
+    assert detail["name"] == "Full Body"
+    assert detail["weekday"] == "Monday"
+    assert detail["displayDate"] == "Monday, March 2, 2026"
+    assert detail["displayTime"] == "5:00 PM"
+    assert [b["label"] for b in detail["blocks"]] == ["Block 1", "Block 2"]
+    press = detail["blocks"][0]["movements"][0]
+    assert [s["number"] for s in press["sets"]] == [1, 2]
+    assert press["volume"] == 900
+    assert detail["volume"] == 1700
+    assert detail["sets"] == 3
+    assert detail["regions"][0] == {"name": "Upper", "volume": 900, "percent": 53}
+    assert ("Shoulders", 1) in detail["muscles"]  # the warm-up set doesn't count
+
+
+def test_workout_detail_with_no_sets_or_numbers():
+    detail = workout_detail({"id": "w", "workoutSetActivity": [{"movementId": "x", "repCount": 3}]}, [])
+    assert detail["blocks"][0]["label"] == "Block 1"
+    assert detail["date"] is None
+    assert detail["regions"][0]["name"] == "Other"
+
+
+def test_format_duration():
+    assert format_duration(None) is None
+    assert format_duration(0) is None
+    assert format_duration(2520) == "42m"
+    assert format_duration(3900) == "1h 05m"

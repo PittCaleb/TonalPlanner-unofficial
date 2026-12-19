@@ -308,7 +308,7 @@
   }
 
   function renderSessions(sessions) {
-    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList"];
+    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"];
     var key = keys[sessionSort.index];
     var rows = sessions.slice().sort(function (a, b) {
       var r = key === "date" ? (a.date + a.time).localeCompare(b.date + b.time) : a[key] - b[key];
@@ -321,7 +321,11 @@
       if (s === prs.best1rm) tr.className = "row-pr";
       var volume = withPr(H.fmtNumber(s.volume), s === prs.volume, "Volume PR: your biggest session");
       var best = withPr(s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", s === prs.best1rm, "1RM PR: your best estimated 1RM");
-      [[H.fmtDate(s.date), ""], [H.fmtNumber(s.sets), "col-num"],
+      var dateLink = document.createElement("a");
+      dateLink.href = "/workouts/" + encodeURIComponent(s.activityId);
+      dateLink.textContent = H.fmtDate(s.date);
+      dateLink.title = "Open this workout";
+      [[dateLink, ""], [H.fmtNumber(s.sets), "col-num"],
         [setListCell(s.setList), "col-perset"],
         [volume, "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
         [best, "col-num"]].forEach(function (c) {

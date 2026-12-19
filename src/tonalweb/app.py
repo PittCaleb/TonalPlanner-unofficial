@@ -12,10 +12,10 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pytonal_unofficial import TonalAuthError, TonalClient
+from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient
 
 from . import __version__
-from .history import DATA_VERSION, build_movement_history, movement_details
+from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
 
@@ -238,6 +238,7 @@ def create_app(
         try:
             movements = catalog.get(client)
             activities = client.get_all_workout_activities()
+            summaries = all_workout_summaries(client)
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
             response.delete_cookie(COOKIE_NAME, path="/")
@@ -248,15 +249,67 @@ def create_app(
         finally:
             client.close()
 
-        history = build_movement_history(activities, movements)
+        history = build_movement_history(activities, movements, summaries)
         history["userId"] = session.user_id
         return history
+
+    @app.get("/workouts", response_class=HTMLResponse)
+    def workouts_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "workouts.html", session=session)
+
+    @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
+    def workout_page(request: Request, activity_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+
+        client = client_for(session)
+        try:
+            activity = client.get_workout_detail(activity_id)
+            workout = workout_detail(activity, catalog.get(client)) if isinstance(activity, dict) else None
+        except TonalAuthError:
+            return signed_out()
+        except TonalApiError as error:
+            if error.status in (400, 404):
+                return render(request, "workout.html", status_code=404, session=session, workout=None,
+                              activity_id=activity_id, load_error=False)
+            logger.warning("Workout page got an error from Tonal: %s", error.status)
+            workout = None
+        except requests.RequestException as error:
+            logger.warning("Workout page could not reach Tonal: %s", type(error).__name__)
+            workout = None
+        finally:
+            client.close()
+
+        return render(request, "workout.html", status_code=200 if workout else 502, session=session,
+                      workout=workout, activity_id=activity_id, load_error=workout is None,
+                      duration=format_duration)
 
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
 
     return app
+
+
+def all_workout_summaries(client: TonalClient, page_size: int = 100) -> list:
+    """Every workout summary (names, types, target areas). Optional: on an error, returns what it has."""
+    summaries: list = []
+    try:
+        for _ in range(200):
+            page = client.get_workout_summaries(offset=len(summaries), limit=page_size)
+            page = [item for item in page if isinstance(item, dict)] if isinstance(page, list) else []
+            summaries.extend(page)
+            if len(page) < page_size:
+                break
+    except TonalAuthError:
+        raise
+    except requests.RequestException as error:
+        logger.warning("Workout names could not be loaded: %s", type(error).__name__)
+    return summaries
 
 
 def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:
