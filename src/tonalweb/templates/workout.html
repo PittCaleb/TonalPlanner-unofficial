@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ (workout.name or "Workout") if workout else "Workout" }} · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/workout.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+{% macro num(value, digits=0) -%}
+  {%- if value is none or value == 0 -%}—{%- elif digits -%}{{ "{:,.{}f}".format(value, digits) }}{%- else -%}{{ "{:,}".format(value | round | int) }}{%- endif -%}
+{%- endmacro %}
+{% set mode_names = {"W": "Warm-up", "D": "Drop set", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains"} %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="workout-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
+       data-activity="{{ activity_id }}">
+    <p class="crumbs"><a href="/workouts" id="back-link">&larr; All workouts</a></p>
+
+    {% if load_error %}
+      <div class="alert alert-warn">We couldn't load this workout from Tonal just now. Try refreshing in a minute.</div>
+    {% elif not workout %}
+      <div class="alert alert-error">Tonal doesn't have a workout with that ID on your account.</div>
+    {% else %}
+
+    <div class="movement-head">
+      <p class="section-kicker">{{ workout.displayDate or "Date unknown" }}{% if workout.displayTime %} &middot; {{ workout.displayTime }}{% endif %}</p>
+      <h1 class="dash-title" id="workout-name">{{ workout.name or "Workout" }}</h1>
+      <ul class="tags" id="workout-tags" aria-label="Workout details">
+        {% if workout.type %}<li class="tag tag-strong">{{ workout.type }}</li>{% endif %}
+        {% if workout.targetArea %}<li class="tag">{{ workout.targetArea }}</li>{% endif %}
+        {% if workout.level %}<li class="tag">{{ workout.level }}</li>{% endif %}
+      </ul>
+      <p class="workout-byline" id="workout-byline"{% if not (workout.program or workout.coach) %} hidden{% endif %}>
+        {%- if workout.program %}<span>Program <a href="/workouts?program={{ workout.program | urlencode }}" title="Every workout in {{ workout.program }}">{{ workout.program }}</a></span>{% endif %}
+        {%- if workout.program and workout.coach %} &middot; {% endif %}
+        {%- if workout.coach %}<span>Coach <a href="/workouts?coach={{ workout.coach | urlencode }}" title="Every workout with {{ workout.coach }}">{{ workout.coach }}</a></span>{% endif -%}
+      </p>
+    </div>
+
+    <div class="kpi-grid kpi-grid-wide">
+      <div class="kpi"><span>Time</span><b>{{ duration(workout.duration) or "—" }}</b>
+        {% if workout.activeDuration %}<small>{{ duration(workout.activeDuration) }} active</small>{% endif %}</div>
+      <div class="kpi"><span>Volume (lbs)</span><b>{{ num(workout.volume) }}</b></div>
+      <div class="kpi"><span>Movements</span><b>{{ workout.movementCount }}</b>
+        <small>{{ workout.blocks | length }} block{{ "s" if workout.blocks | length != 1 }}</small></div>
+      <div class="kpi"><span>Sets</span><b>{{ workout.sets }}</b></div>
+      <div class="kpi"><span>Reps</span><b>{{ num(workout.reps) }}</b></div>
+      <div class="kpi"><span>Completed</span><b>{{ (workout.percentCompleted | round | int ~ "%") if workout.percentCompleted is not none else "—" }}</b>
+        <small id="workout-prs"></small></div>
+    </div>
+
+    <div class="workout-split">
+      <div class="info-card">
+        <h2 class="info-title">Volume by body area</h2>
+        {% for region in workout.regions %}
+          <div class="split-row">
+            <span class="split-name">{{ region.name }}</span>
+            <svg class="split-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="split-track" x="0" y="0" width="100" height="10" rx="3"></rect>
+              <rect class="split-fill" x="0" y="0" width="{{ [region.percent, 1] | max }}" height="10" rx="3"></rect>
+            </svg>
+            <span class="split-value"><b>{{ region.percent }}%</b> {{ num(region.volume) }} lbs</span>
+          </div>
+        {% else %}
+          <p class="muted">No sets recorded.</p>
+        {% endfor %}
+      </div>
+      <div class="info-card">
+        <h2 class="info-title">Working sets per muscle</h2>
+        <ul class="tags">
+          {% for muscle, count in workout.muscles %}
+            <li class="tag">{{ muscle }} <b class="tag-count">{{ count }}</b></li>
+          {% else %}
+            <li class="muted">Tonal didn't list muscles for these movements.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-notes table-notes-spaced">
+      <p class="table-hint table-hint-plain">Every block, movement and set. Weights are each set's heaviest, in lbs.</p>
+      <p class="mode-key" aria-label="Set mode key">
+        <span><span class="mode mode-sf">SF</span>Smart Flex</span>
+        <span><span class="mode mode-e">E</span>Eccentric</span>
+        <span><span class="mode mode-c">C</span>Chains</span>
+        <span><span class="mode mode-d">D</span>Drop set</span>
+        <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
+      </p>
+    </div>
+
+    {% for block in workout.blocks %}
+      <section class="block-card" aria-label="{{ block.label }}">
+        <header class="block-head">
+          <h2>{{ block.label }}</h2>
+          <span class="muted">{{ block.movements | length }} movement{{ "s" if block.movements | length != 1 }} &middot; {{ num(block.volume) }} lbs</span>
+        </header>
+
+        {% for m in block.movements %}
+          <article class="workout-movement" data-movement="{{ m.id }}">
+            <div class="wm-head">
+              <div>
+                <h3><a href="/movements/{{ m.id | urlencode }}">{{ m.name }}</a> <span class="wm-badges"></span></h3>
+                <p class="wm-meta muted">
+                  {{ [m.bodyRegion, m.pushPull, ("Arm angle: " ~ m.armAngle) if m.armAngle else None, m.accessory] | select | join(" · ") }}
+                  {% if m.sideBySide %} &middot; one side at a time{% endif %}
+                </p>
+              </div>
+              <dl class="wm-totals">
+                <div><dt>Volume</dt><dd>{{ num(m.volume) }}</dd></div>
+                <div><dt>Reps</dt><dd>{{ m.reps }}</dd></div>
+                <div><dt>Heaviest</dt><dd>{{ num(m.maxWeight, 1) }}</dd></div>
+                <div><dt>Best 1RM</dt><dd>{{ num(m.best1rm, 1) }}</dd></div>
+              </dl>
+            </div>
+            <p class="wm-compare muted" hidden></p>
+            <table class="set-table">
+              <thead>
+                <tr><th scope="col">Set</th><th scope="col" class="col-num">Reps</th><th scope="col" class="col-num">Weight</th>
+                  <th scope="col">Mode</th><th scope="col" class="col-num">Volume</th><th scope="col" class="col-num">Est. 1RM</th></tr>
+              </thead>
+              <tbody>
+                {% for s in m.sets %}
+                  <tr class="{{ 'set-warmup' if 'W' in s.modes }}">
+                    <td>{{ s.number }}</td>
+                    <td class="col-num">{{ s.reps }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% elif s.targetSeconds and not s.reps %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% endif %}</td>
+                    <td class="col-num">{{ num(s.maxWeight, 1) }}{% if s.extra %}<span class="muted"> +{{ "%.1f" | format(s.extra) }}</span>{% endif %}</td>
+                    <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
+                    <td class="col-num">{{ num(s.volume) }}</td>
+                    <td class="col-num">{{ num(s.oneRepMax, 1) }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </article>
+        {% endfor %}
+      </section>
+    {% endfor %}
+
+    <p class="fine-print">Read live from Tonal just now. Nothing here was saved. 1RM is Tonal's own estimate.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

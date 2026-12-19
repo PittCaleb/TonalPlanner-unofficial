@@ -3,7 +3,7 @@ import time
 import pytest
 import requests
 from fastapi.testclient import TestClient
-from pytonal_unofficial import TonalAuthError
+from pytonal_unofficial import TonalApiError, TonalAuthError
 
 import tonalweb.app as app_module
 from tonalweb.app import create_app, summarize
@@ -21,6 +21,10 @@ class FakeTonalClient:
     login_error = None
     stats_error = None
     history_error = None
+    summaries_error = None
+    feed_error = None
+    library_error = None
+    library_calls = 0
     catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
@@ -65,15 +69,50 @@ class FakeTonalClient:
             {"id": "m-row", "name": "Bent Over Row", "bodyRegion": "Upper", "pushPull": "Pull", "muscleGroups": ["Lats"]},
         ]
 
+    def get_workout_summaries(self, offset=0, limit=20):
+        if FakeTonalClient.summaries_error:
+            raise FakeTonalClient.summaries_error
+        return [{"id": "w-1", "name": "Upper Body Burn", "workoutType": "Strength", "targetArea": "Upper"}][offset:]
+
+    def get_all_activities(self):
+        if FakeTonalClient.feed_error:
+            raise FakeTonalClient.feed_error
+        return [{"activityId": "w-1", "workoutPreview": {
+            "workoutTitle": "W01 (W1D1)", "programName": "The Blueprint", "coachName": "Coach Kim",
+            "isGuidedWorkout": True}}, "junk"]
+
+    def get_library_workout(self, workout_id):
+        FakeTonalClient.library_calls += 1
+        if FakeTonalClient.library_error:
+            raise FakeTonalClient.library_error
+        return {"id": workout_id, "title": "WO1 (W1D1)", "programId": "p-1", "coachId": "c-1"}
+
+    def get_program(self, program_id):
+        return {"id": program_id, "name": "The Blueprint"}
+
+    def get_coaches(self):
+        return [{"id": "c-1", "name": "Kim Lee"}, {"id": "c-2", "firstName": "Sam", "lastName": "Ray"}, "junk"]
+
+    def get_custom_workouts(self, offset=0, limit=100):
+        return [{"id": "my-own"}] if offset == 0 else []
+
+    def get_workout_detail(self, activity_id):
+        if activity_id == "missing":
+            raise TonalApiError(404, "GET", "/x", "not found")
+        if activity_id == "broken":
+            raise requests.ConnectionError("down")
+        return self.get_all_workout_activities()[0] | {"totalDuration": 1800, "totalVolume": 1520}
+
     def get_all_workout_activities(self):
         if FakeTonalClient.history_error:
             raise FakeTonalClient.history_error
         return [{
-            "id": "w-1", "beginTime": "2026-12-01T15:00:00Z", "timezone": "America/New_York",
+            "id": "w-1", "workoutId": "lib-1", "beginTime": "2026-12-01T15:00:00Z", "timezone": "America/New_York",
             "workoutSetActivity": [
-                {"movementId": "m-bench", "repCount": 10, "totalVolume": 800, "maxWeight": 80, "oneRepMax": 105.5},
-                {"movementId": "m-bench", "repCount": 8, "totalVolume": 720, "maxWeight": 90, "oneRepMax": 112.0,
-                 "eccentric": True, "eccentricWeight": 15},
+                {"movementId": "m-bench", "blockNumber": 1, "repetition": 1, "repCount": 10, "totalVolume": 800,
+                 "maxWeight": 80, "oneRepMax": 105.5, "prescribedReps": 10},
+                {"movementId": "m-bench", "blockNumber": 1, "repetition": 2, "repCount": 8, "totalVolume": 720,
+                 "maxWeight": 90, "oneRepMax": 112.0, "eccentric": True, "eccentricWeight": 15},
             ],
         }]
 
@@ -87,6 +126,10 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.login_error = None
     FakeTonalClient.stats_error = None
     FakeTonalClient.history_error = None
+    FakeTonalClient.summaries_error = None
+    FakeTonalClient.feed_error = None
+    FakeTonalClient.library_error = None
+    FakeTonalClient.library_calls = 0
     FakeTonalClient.catalog_calls = 0
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
@@ -260,7 +303,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="3"' in page.text
+    assert 'data-version="7"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -269,14 +312,19 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 3
+    assert data["version"] == 7
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
     assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0,
-                                  [[10, 80.0, [], 0.0], [8, 90.0, ["E"], 15.0]]]]
+                                  [[10, 80.0, [], 0.0], [8, 90.0, ["E"], 15.0]], False]]
     row = next(m for m in data["movements"] if m["id"] == "m-row")
     assert row["sessions"] == []
+    assert data["workouts"][0]["name"] == "Upper Body Burn"
+    assert data["workouts"][0]["movements"] == ["m-bench"]
+    assert data["workouts"][0]["program"] == "The Blueprint"
+    assert data["workouts"][0]["coach"] == "Kim Lee"
+    assert data["workouts"][0]["source"] == "Program"
 
 
 def test_movement_catalog_is_cached_between_requests(client):
@@ -315,3 +363,102 @@ def test_unknown_movement_is_a_404(client):
     response = client.get("/movements/nope")
     assert response.status_code == 404
     assert "doesn" in response.text
+
+
+def test_movement_history_still_loads_without_workout_names(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.summaries_error = requests.ConnectionError("down")
+    fake_tonal.feed_error = requests.ConnectionError("down")
+    fake_tonal.library_error = requests.ConnectionError("down")
+    data = client.get("/api/movement-history").json()
+    assert data["workouts"][0]["name"] is None
+    assert data["workouts"][0]["program"] is None
+    assert data["workouts"][0]["source"] == "Other"
+
+
+def test_feed_gives_the_name_when_summaries_fail(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.summaries_error = requests.ConnectionError("down")
+    data = client.get("/api/movement-history").json()
+    assert data["workouts"][0]["name"] == "Week 1 - Day 1"
+    assert data["workouts"][0]["coach"] == "Kim Lee"
+
+
+def test_feed_names_the_coach_when_the_library_cannot(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.library_error = requests.ConnectionError("down")
+    data = client.get("/api/movement-history").json()
+    assert data["workouts"][0]["coach"] == "Coach Kim"
+
+
+def test_workout_records_are_fetched_once_across_loads(client, fake_tonal):
+    sign_in(client)
+    client.get("/api/movement-history")
+    client.get("/api/movement-history")
+    client.get("/workouts/w-1")
+    assert fake_tonal.library_calls == 1
+
+
+def test_guided_workout_ids_leave_out_custom_workouts():
+    activities = [{"id": "a1", "workoutId": "mine"}, {"id": "a2", "workoutId": "built"},
+                  {"id": "a3", "workoutId": "coached"}, {"id": "a4"}, "junk"]
+    summaries = [{"id": "a2", "workoutType": "Custom"}, "junk"]
+    assert app_module.guided_workout_ids(activities, summaries, ["mine", None]) == {"coached"}
+
+
+def test_feed_auth_failure_signs_out(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.feed_error = TonalAuthError("expired")
+    assert client.get("/api/movement-history").status_code == 401
+
+
+def test_all_custom_workouts_pages_until_a_short_page():
+    class Paged:
+        def get_custom_workouts(self, offset=0, limit=100):
+            return [{"id": f"c{offset + i}"} for i in range(min(limit, 5 - offset))]
+    assert [w["id"] for w in app_module.all_custom_workouts(Paged(), page_size=2)] == ["c0", "c1", "c2", "c3", "c4"]
+
+
+# --- Workouts ---
+
+@pytest.mark.parametrize("path", ["/workouts", "/workouts/w-1"])
+def test_workout_pages_need_sign_in(client, path):
+    response = client.get(path)
+    assert response.status_code == 303
+
+
+def test_workouts_page_renders_the_table_shell(client):
+    sign_in(client)
+    page = client.get("/workouts").text
+    assert 'id="workouts-table"' in page
+    assert 'data-version="7"' in page
+
+
+def test_workout_page_lays_out_blocks_movements_and_sets(client):
+    sign_in(client)
+    page = client.get("/workouts/w-1")
+    assert page.status_code == 200
+    text = page.text
+    assert "Block 1" in text
+    assert "Bench Press" in text
+    assert 'href="/movements/m-bench"' in text
+    assert "30m" in text
+    assert 'href="/workouts?program=The%20Blueprint"' in text
+    assert 'href="/workouts?coach=Kim%20Lee"' in text
+    assert "Arm angle: Low" in text
+    assert 'class="mode mode-e"' in text
+    assert "+15.0" in text
+
+
+def test_unknown_workout_is_a_404(client):
+    sign_in(client)
+    response = client.get("/workouts/missing")
+    assert response.status_code == 404
+    assert "doesn" in response.text
+
+
+def test_workout_page_reports_tonal_errors(client):
+    sign_in(client)
+    response = client.get("/workouts/broken")
+    assert response.status_code == 502
+    assert "couldn" in response.text

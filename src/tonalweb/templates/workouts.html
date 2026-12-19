@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Workouts · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/workouts.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="workouts-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Workouts</p>
+        <h1 class="dash-title">Every workout you've done.</h1>
+        <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="filters filters-compact" role="search" aria-label="Filter workouts">
+      <label class="filter filter-search">
+        <span>Search</span>
+        <input type="search" id="f-search" placeholder="Workout or movement" autocomplete="off">
+      </label>
+      <label class="filter">
+        <span>When</span>
+        <select id="f-window">
+          <option value="all">All time</option>
+          <option value="365">Last 12 months</option>
+          <option value="90">Last 90 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+      <label class="filter"><span>Source</span><select id="f-source"><option value="">Any</option></select></label>
+      <label class="filter"><span>Program</span><select id="f-program"><option value="">Any</option></select></label>
+      <label class="filter"><span>Coach</span><select id="f-coach"><option value="">Any</option></select></label>
+      <label class="filter"><span>Target</span><select id="f-target"><option value="">Any</option></select></label>
+      <label class="filter"><span>Body</span><select id="f-body"><option value="">Any</option></select></label>
+      <label class="filter">
+        <span>PRs</span>
+        <select id="f-prs">
+          <option value="">Any</option>
+          <option value="yes">Workouts with a PR</option>
+        </select>
+      </label>
+      <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+
+    <div class="loading" id="history-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. Long histories can take 20&ndash;30 seconds.</span>
+    </div>
+    <div class="alert alert-error" id="history-error" hidden></div>
+
+    <div id="workouts-body" hidden>
+      <div class="focus-banner" id="focus-banner" hidden></div>
+      <div class="kpi-grid kpi-grid-wide" id="workout-kpis"></div>
+
+      <div class="table-notes table-notes-spaced">
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a workout for every block, movement and set; click a program or coach to see only theirs.</p>
+        <p class="mode-key"><span><span class="delta delta-pr">PR</span>a new best estimated 1RM on a movement</span></p>
+      </div>
+      <div class="table-wrap" id="table-wrap">
+        <table class="data-table" id="workouts-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="when" class="col-text">Date</th>
+              <th scope="col" data-sort="program" class="col-text">Program</th>
+              <th scope="col" data-sort="coach" class="col-text">Coach</th>
+              <th scope="col" data-sort="name" class="col-text">Workout</th>
+              <th scope="col" data-sort="source" class="col-text">Source</th>
+              <th scope="col" data-sort="duration" class="col-num">Time</th>
+              <th scope="col" data-sort="movementCount" class="col-num">Movements</th>
+              <th scope="col" data-sort="sets" class="col-num">Sets</th>
+              <th scope="col" data-sort="volume" class="col-num">Volume (lbs)</th>
+              <th scope="col" data-sort="prCount" class="col-num">PRs</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="empty" id="table-empty" hidden>No workouts match those filters.</p>
+      </div>
+    </div>
+    <p class="fine-print">
+      Read live from Tonal. Your history is kept only in this browser tab while it's open; it's never saved on our server.
+    </p>
+  </div>
+</section>
+
+{% endblock %}

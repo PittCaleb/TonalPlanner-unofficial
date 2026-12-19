@@ -1,4 +1,5 @@
-from tonalweb.history import build_movement_history, set_summary, local_datetime, movement_details, movement_info
+from tonalweb.history import (build_movement_history, format_duration, local_datetime, movement_details,
+                              movement_info, performed_sets, set_summary, workout_detail)
 
 
 def test_local_datetime_uses_the_workout_timezone():
@@ -70,11 +71,145 @@ def test_build_movement_history_with_nothing():
     assert history["firstDate"] is None
 
 
+def test_performed_sets_merges_the_two_sides_of_a_set():
+    rows = [
+        {"movementId": "a", "blockNumber": 1, "repetition": 1, "sideNumber": 1, "repCount": 10, "maxWeight": 20,
+         "totalVolume": 200, "oneRepMax": 30, "eccentric": True},
+        {"movementId": "a", "blockNumber": 1, "repetition": 1, "sideNumber": 2, "repCount": 9, "maxWeight": 22,
+         "totalVolume": 198, "oneRepMax": 31, "chains": True, "chainsWeight": 4},
+        {"movementId": "a", "blockNumber": 1, "repetition": 2, "repCount": 8, "maxWeight": 25, "volume": 200},
+    ]
+    sets = performed_sets(rows)
+    assert len(sets) == 2
+    first = sets[0]
+    assert (first["reps"], first["maxWeight"], first["volume"], first["oneRepMax"]) == (10, 22, 398, 31)
+    assert first["modes"] == ["E", "C"]
+    assert first["sides"] == 2
+    assert sets[1]["volume"] == 200
+
+
+def test_performed_sets_keeps_rows_without_set_numbers_apart():
+    sets = performed_sets([{"movementId": "a", "repCount": 5}, {"movementId": "a", "repCount": 5}, "junk"])
+    assert len(sets) == 2
+
+
 def test_set_summary_lists_modes_in_badge_order():
-    summary = set_summary({"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
-                           "chainsWeight": 12.5})
-    assert summary == [10, 62.4, ["W", "SF", "C"], 12.5]
+    performed = performed_sets([{"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
+                                 "chainsWeight": 12.5}])[0]
+    assert set_summary(performed) == [10, 62.4, ["W", "SF", "C"], 12.5]
 
 
 def test_set_summary_handles_missing_fields():
-    assert set_summary({}) == [0, 0.0, [], 0.0]
+    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0]
+
+
+def test_build_movement_history_flags_1rm_prs_and_lists_workouts():
+    def workout(wid, day, orm):
+        return {"id": wid, "beginTime": f"2026-03-{day:02d}T12:00:00Z", "timezone": "UTC", "totalDuration": 600,
+                "workoutSetActivity": [{"movementId": "a", "repCount": 5, "oneRepMax": orm, "totalVolume": 100}]}
+    history = build_movement_history(
+        [workout("w3", 3, 110), workout("w1", 1, 100), workout("w2", 2, 95)],
+        [{"id": "a", "name": "Alpha"}],
+        [{"id": "w3", "name": "Third", "workoutType": "Strength", "isInProgram": True}],
+    )
+    flags = [s[-1] for s in history["movements"][0]["sessions"]]
+    assert flags == [False, False, True]
+    newest = history["workouts"][0]
+    assert newest["id"] == "w3"
+    assert newest["name"] == "Third"
+    assert newest["inProgram"] is True
+    assert newest["prs"] == ["a"]
+    assert newest["volume"] == 100
+    assert history["workouts"][1]["name"] is None
+
+
+def test_workout_detail_groups_by_block_and_splits_volume():
+    activity = {
+        "id": "w", "workoutId": "lib", "beginTime": "2026-03-02T17:00:00Z", "timezone": "UTC",
+        "totalDuration": 3700, "percentCompleted": 100,
+        "workoutSetActivity": [
+            {"movementId": "squat", "blockNumber": 2, "repetition": 1, "repCount": 8, "maxWeight": 100,
+             "totalVolume": 800, "oneRepMax": 120},
+            {"movementId": "press", "blockNumber": 1, "repetition": 1, "repCount": 10, "maxWeight": 40,
+             "totalVolume": 400, "warmUp": True},
+            {"movementId": "press", "blockNumber": 1, "repetition": 2, "repCount": 10, "maxWeight": 50,
+             "totalVolume": 500},
+        ],
+    }
+    catalog = [
+        {"id": "squat", "name": "Squat", "bodyRegionDisplay": "Lower", "muscleGroups": ["Quads"]},
+        {"id": "press", "name": "Press", "bodyRegionDisplay": "Upper", "muscleGroups": ["Shoulders", "Triceps"]},
+    ]
+    detail = workout_detail(activity, catalog, {"id": "w", "name": "Full Body"})
+    assert detail["name"] == "Full Body"
+    assert detail["weekday"] == "Monday"
+    assert detail["displayDate"] == "Monday, March 2, 2026"
+    assert detail["displayTime"] == "5:00 PM"
+    assert [b["label"] for b in detail["blocks"]] == ["Block 1", "Block 2"]
+    press = detail["blocks"][0]["movements"][0]
+    assert [s["number"] for s in press["sets"]] == [1, 2]
+    assert press["volume"] == 900
+    assert detail["volume"] == 1700
+    assert detail["sets"] == 3
+    assert detail["regions"][0] == {"name": "Upper", "volume": 900, "percent": 53}
+    assert ("Shoulders", 1) in detail["muscles"]  # the warm-up set doesn't count
+
+
+def test_workout_detail_with_no_sets_or_numbers():
+    detail = workout_detail({"id": "w", "workoutSetActivity": [{"movementId": "x", "repCount": 3}]}, [])
+    assert detail["blocks"][0]["label"] == "Block 1"
+    assert detail["date"] is None
+    assert detail["regions"][0]["name"] == "Other"
+
+
+def test_format_duration():
+    assert format_duration(None) is None
+    assert format_duration(0) is None
+    assert format_duration(2520) == "42m"
+    assert format_duration(3900) == "1h 05m"
+
+
+def test_workout_labels_name_the_source():
+    from tonalweb.history import workout_labels
+    program = workout_labels("w", {"name": "Week 1 - Day 1", "level": "Intermediate"},
+                             {"programName": "The Blueprint", "coachName": "Coach Kim", "level": "Advanced"})
+    assert (program["name"], program["program"], program["coach"], program["source"], program["level"]) == (
+        "Week 1 - Day 1", "The Blueprint", "Coach Kim", "Program", "Intermediate")
+    assert program["inProgram"] is True
+    assert workout_labels("mine", {"name": "My Split"}, {}, {"mine"})["source"] == "Custom"
+    assert workout_labels("x", {"workoutType": "Custom"})["source"] == "Custom"
+    assert workout_labels("x", {"workoutType": "Free Lift"})["source"] == "Free lift"
+    assert workout_labels("x", {"workoutType": "DailyLift", "isGuidedWorkout": True})["source"] == "Daily Lift"
+    assert workout_labels("x", {"isGuidedWorkout": True})["source"] == "Guided"
+    assert workout_labels("x", {}, {"coachName": "Coach Kim"})["source"] == "Guided"
+    assert workout_labels("x", {}, {"workoutTitle": "Quick Bicep Drop"})["name"] == "Quick Bicep Drop"
+    assert workout_labels(None)["source"] == "Other"
+
+
+def test_history_workouts_carry_program_and_custom_labels():
+    activities = [
+        {"id": "a1", "workoutId": "mine", "beginTime": "2026-03-01T17:00:00Z", "workoutSetActivity": []},
+        {"id": "a2", "workoutId": "prog", "beginTime": "2026-03-02T17:00:00Z", "workoutSetActivity": []},
+    ]
+    feed = [{"activityId": "a2", "workoutPreview": {"programName": "The Blueprint", "coachName": "Coach Kim"}},
+            {"activityId": "a9"}, "junk"]
+    history = build_movement_history(activities, [], feed=feed, custom_workout_ids=["mine", None])
+    by_id = {w["id"]: w for w in history["workouts"]}
+    assert by_id["a1"]["source"] == "Custom"
+    assert by_id["a2"]["program"] == "The Blueprint"
+    assert by_id["a2"]["workoutId"] == "prog"
+
+
+def test_readable_title_turns_program_codes_into_weeks_and_days():
+    from tonalweb.history import readable_title
+    assert readable_title("WO6 (W2D3)") == "Week 2 - Day 3"
+    assert readable_title("W01 (W1D1)") == "Week 1 - Day 1"
+    assert readable_title("Action Arms") == "Action Arms"
+    assert readable_title(None) is None
+
+
+def test_library_names_win_over_the_feed():
+    from tonalweb.history import workout_labels
+    labels = workout_labels("w", {}, {"coachName": "Kim", "programName": "Blueprint"},
+                            library={"coach": "Kim Lee", "program": "The Blueprint", "title": "WO1 (W1D2)"})
+    assert (labels["coach"], labels["program"], labels["name"]) == ("Kim Lee", "The Blueprint", "Week 1 - Day 2")
