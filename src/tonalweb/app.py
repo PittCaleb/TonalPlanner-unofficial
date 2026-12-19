@@ -5,6 +5,7 @@ import math
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -290,15 +291,22 @@ def create_app(
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
 
-        client = client_for(session)
+        # Each independent read gets its own client (its own connection pool) and they run at once;
+        # only the program and coach names wait, since they need the workouts first.
+        clients = [client_for(session) for _ in range(5)]
         try:
-            movements = catalog.get(client)
-            activities = client.get_all_workout_activities()
-            summaries = all_workout_summaries(client)
-            # get_all_activities is newer than some pytonal installs; without it, names just stay off.
-            feed = optional_list(getattr(client, "get_all_activities", list), "Program and coach names")
-            custom_ids = [w.get("id") for w in optional_list(all_custom_workouts, "Custom workouts", client)]
-            names = library.labels(client, guided_workout_ids(activities, summaries, custom_ids))
+            with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+                movements_job = pool.submit(catalog.get, clients[0])
+                activities_job = pool.submit(all_workout_activities, clients[1])
+                summaries_job = pool.submit(all_workout_summaries, clients[2])
+                # get_all_activities is newer than some pytonal installs; without it, names just stay off.
+                feed_job = pool.submit(optional_list, getattr(clients[3], "get_all_activities", list),
+                                       "Program and coach names")
+                custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[4])
+                movements, activities = movements_job.result(), activities_job.result()
+                summaries, feed = summaries_job.result(), feed_job.result()
+                custom_ids = [w.get("id") for w in custom_job.result()]
+            names = library.labels(clients[0], guided_workout_ids(activities, summaries, custom_ids))
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
             response.delete_cookie(COOKIE_NAME, path="/")
@@ -307,7 +315,8 @@ def create_app(
             logger.warning("Movement history could not reach Tonal: %s", type(error).__name__)
             return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
         finally:
-            client.close()
+            for each in clients:
+                each.close()
 
         history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
         history["userId"] = session.user_id
@@ -442,16 +451,44 @@ def create_app(
     return app
 
 
+def _entries(payload: Any) -> list:
+    if isinstance(payload, dict):
+        payload = payload.get("data") or payload.get("entries") or []
+    return [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+
+
+def fetch_pages(fetch_page, page_size: int, workers: int = 6, max_pages: int = 400) -> list:
+    """Every item of a paged list, asking for `workers` pages at a time until one comes back short.
+
+    Items are kept in page order and de-duplicated by id, in case a new workout shifts a page mid-load.
+    """
+    items: list = []
+    seen: set = set()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for first in range(0, max_pages, workers):
+            pages = list(pool.map(lambda n: _entries(fetch_page(n * page_size)), range(first, first + workers)))
+            for page in pages:
+                for item in page:
+                    key = item.get("id")
+                    if key is None or key not in seen:
+                        seen.add(key)
+                        items.append(item)
+                if len(page) < page_size:
+                    return items
+    return items
+
+
+def all_workout_activities(client: TonalClient, page_size: int = 50, workers: int = 4) -> list:
+    """Every workout activity with its sets, several pages at a time (one by one took ~5s for 700 workouts)."""
+    return fetch_pages(lambda offset: client.get_workout_activities(offset=offset, limit=page_size), page_size, workers)
+
+
 def all_workout_summaries(client: TonalClient, page_size: int = 100) -> list:
     """Every workout summary (names, types, target areas). Optional: on an error, returns what it has."""
     summaries: list = []
     try:
-        for _ in range(200):
-            page = client.get_workout_summaries(offset=len(summaries), limit=page_size)
-            page = [item for item in page if isinstance(item, dict)] if isinstance(page, list) else []
-            summaries.extend(page)
-            if len(page) < page_size:
-                break
+        summaries = fetch_pages(lambda offset: client.get_workout_summaries(offset=offset, limit=page_size),
+                                page_size, workers=4)
     except TonalAuthError:
         raise
     except requests.RequestException as error:

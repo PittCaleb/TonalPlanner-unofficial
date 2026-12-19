@@ -24,6 +24,7 @@ MISSING = {400, 403, 404}
 class WorkoutLibrary:
     """Program and coach names for workouts, cached across users and requests."""
 
+    # Six at a time is Tonal's sweet spot: ten took 20s for 400 workouts where six took 7s.
     def __init__(self, ttl_seconds: int = 24 * 3600, workers: int = 6):
         self.ttl_seconds = ttl_seconds
         self.workers = workers

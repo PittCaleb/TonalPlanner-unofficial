@@ -25,8 +25,10 @@
     <p>When you open a page, TonalWeb fetches what that page needs from Tonal, shows it to you, and forgets it.
       Nothing is saved on our server.</p>
     <p>Movement history reads your whole workout history at once, which can take a while. So you don't have to wait
-      again for every page, your browser keeps that copy in this tab's own temporary storage (sessionStorage). It
-      never leaves your browser, and it's erased when you close the tab or sign out.</p>
+      again for every page, your browser keeps that copy in each tab's own temporary storage (sessionStorage). When you
+      open TonalWeb in another tab, that tab borrows the copy from one you already have open, browser to browser,
+      instead of reading Tonal again. It never leaves your browser, each tab's copy is erased when you close that tab,
+      and signing out erases it from every open tab.</p>
     <p>TonalWeb does keep some of Tonal's own catalog in memory: its movement library (names, muscles,
       descriptions) and the workout, program and coach records it uses to name each workout's program and coach.
       They're the same for everyone and aren't stored with anything about you or which workouts you did.</p>

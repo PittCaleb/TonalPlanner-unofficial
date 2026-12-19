@@ -1,5 +1,6 @@
 // Loads movement history from TonalWeb's server and keeps it in this browser tab only
 // (sessionStorage), so moving between the table and a movement page doesn't re-read Tonal.
+// A new tab borrows the copy an open TonalWeb tab already has (see site.js) instead of reloading.
 (function () {
   "use strict";
 
@@ -28,12 +29,79 @@
     } catch (e) { /* storage unavailable */ }
   }
 
+  // ---- Sharing with other open tabs ----
+  // A new tab asks the others for their copy before reading Tonal again. If another tab is still
+  // loading, this one waits for it rather than starting a second load. Same origin only, nothing kept.
+
+  var channel = window.BroadcastChannel ? new window.BroadcastChannel("tonalweb") : null;
+  var ASK_MS = 300;          // how long to wait for an answer from another tab
+  var WAIT_FOR_LOAD_MS = 60000;
+  var loading = {};          // userId -> version this tab is fetching right now
+  var asked = {};            // userId -> another tab is waiting for this tab's load
+
+  if (channel) {
+    channel.addEventListener("message", function (event) {
+      var msg = event.data || {};
+      if (msg.type === "want" && loading[msg.userId] !== undefined && String(loading[msg.userId]) === String(msg.version)) {
+        asked[msg.userId] = true;
+        channel.postMessage({ type: "loading", id: msg.id, userId: msg.userId, version: msg.version });
+      }
+    });
+  }
+
+  function askOtherTabs(userId, version) {
+    if (!channel) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var id = Math.random().toString(36).slice(2);
+      var done = false;
+      var timer = window.setTimeout(finish, ASK_MS);
+      function finish(raw) {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        channel.removeEventListener("message", onMessage);
+        resolve(raw || null);
+      }
+      function onMessage(event) {
+        var msg = event.data || {};
+        if (msg.userId !== userId || String(msg.version) !== String(version)) return;
+        if (msg.type === "have" && (msg.id === id || msg.id === "*")) finish(msg.raw);
+        else if (msg.type === "loading" && msg.id === id) {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(finish, WAIT_FOR_LOAD_MS);
+        }
+      }
+      channel.addEventListener("message", onMessage);
+      channel.postMessage({ type: "want", id: id, userId: userId, version: version });
+    });
+  }
+
+  function fromOtherTab(userId, version) {
+    return askOtherTabs(userId, version).then(function (raw) {
+      if (!raw) return null;
+      try {
+        var data = JSON.parse(raw);
+        if (data.userId !== userId || String(data.version) !== String(version)) return null;
+        try { window.sessionStorage.setItem(storageKey(userId), raw); } catch (e) { /* too big: kept in memory only */ }
+        return data;
+      } catch (e) { return null; }
+    });
+  }
+
   // A copy saved by an older version of TonalWeb is missing newer fields, so it's refetched.
   function load(userId, force, version) {
     if (!force) {
       var cached = readCache(userId);
       if (cached && cached.userId === userId && String(cached.version) === String(version)) return Promise.resolve(cached);
+      return fromOtherTab(userId, version).then(function (shared) {
+        return shared || fetchHistory(userId, version);
+      });
     }
+    return fetchHistory(userId, version);
+  }
+
+  function fetchHistory(userId, version) {
+    loading[userId] = version;
     return fetch("/api/movement-history", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (response) {
         if (response.status === 401) {
@@ -47,7 +115,16 @@
       .then(function (data) {
         data.loadedAt = new Date().toISOString();
         writeCache(userId, data);
+        delete loading[userId];
+        if (asked[userId] && channel) {
+          delete asked[userId];
+          channel.postMessage({ type: "have", id: "*", userId: userId, version: version, raw: JSON.stringify(data) });
+        }
         return data;
+      }, function (error) {
+        delete loading[userId];
+        delete asked[userId];
+        throw error;
       });
   }
 
