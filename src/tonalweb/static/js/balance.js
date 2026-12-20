@@ -58,8 +58,9 @@
     if (!iso) return null;
     return Math.round((Date.parse(today() + "T00:00:00Z") - Date.parse(iso + "T00:00:00Z")) / DAY);
   }
-  function movementsLink(muscle) {
-    return "/movements?" + new URLSearchParams([["muscle", muscle], ["scope", "all"]]).toString();
+  // The Movements page, filtered: by muscle, push/pull ("pp") or body region ("body").
+  function movementsLink(muscle, filter) {
+    return "/movements?" + new URLSearchParams([[filter || "muscle", muscle], ["scope", "all"]]).toString();
   }
 
   // ---- Data: one record per movement per workout, with its working sets and volume ----
@@ -167,9 +168,23 @@
       right.style.width = (sum ? b / sum * 100 : 50).toFixed(1) + "%";
       bar.appendChild(left); bar.appendChild(right);
       row.appendChild(bar);
+      // Each side's name opens Movements filtered to it.
+      var filter = p.kind === "muscle" ? "muscle" : p.kind === "region" ? "body" : "pp";
+      function side(key, name) {
+        var link = el("a", "pair-link", name);
+        link.href = movementsLink(key, filter);
+        link.title = "Movements: " + name + (p.kind === "muscle" ? "" : p.kind === "region" ? " body" : "");
+        return link;
+      }
       var foot = el("div", "pair-foot");
-      foot.appendChild(el("span", null, (p.aName || p.a) + " " + pct(a, sum) + " \u00b7 " + fmt(a)));
-      foot.appendChild(el("span", null, fmt(b) + " \u00b7 " + pct(b, sum) + " " + (p.bName || p.b)));
+      var footA = el("span");
+      footA.appendChild(side(p.a, p.aName || p.a));
+      footA.appendChild(document.createTextNode(" " + pct(a, sum) + " \u00b7 " + fmt(a)));
+      var footB = el("span");
+      footB.appendChild(document.createTextNode(fmt(b) + " \u00b7 " + pct(b, sum) + " "));
+      footB.appendChild(side(p.b, p.bName || p.b));
+      foot.appendChild(footA);
+      foot.appendChild(footB);
       row.appendChild(foot);
       els.pairs.appendChild(row);
     });

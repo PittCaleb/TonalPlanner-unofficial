@@ -707,6 +707,8 @@ a.filter-link { text-decoration: none; }
 .pair-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface-2); }
 .pair-a { background: var(--accent); }
 .pair-b { background: #338ced; }
+.pair-link { color: var(--text); font-weight: 700; }
+.pair-link:hover { color: var(--accent); text-decoration: underline; }
 .pair-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .neglect-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; color: var(--text); font-size: .9rem; }
 .neglect-row:hover { background: var(--surface-2); }
