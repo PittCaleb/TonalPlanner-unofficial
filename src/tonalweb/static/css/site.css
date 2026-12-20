@@ -955,6 +955,9 @@ a.filter-link { text-decoration: none; }
 .tw-dialog-body { padding: 10px 20px 4px; }
 .tw-dialog-body p { margin: 0 0 12px; }
 .tw-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 20px 18px; }
+.dialog-name { color: var(--accent); font-weight: 800; }
+#send-result, #catalog-error { max-width: 980px; }
+.alert-note { display: block; margin-top: 4px; font-weight: 500; opacity: .85; }
 .tw-dialog-danger #confirm-ok { background: #ff6b6b; color: #170404; }
 .modes-guide { padding-bottom: 18px; }
 .modes-guide h3 { margin: 18px 0 6px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }

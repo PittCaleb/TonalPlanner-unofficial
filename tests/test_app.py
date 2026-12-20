@@ -1117,6 +1117,13 @@ def test_builder_never_uses_the_browsers_confirm():
     assert "window.confirm" not in script
 
 
+def test_custom_page_has_each_dialog_once_inside_the_page(client):
+    sign_in(client)
+    page = client.get("/custom").text
+    assert page.count('id="modes-dialog"') == 1 and page.count('id="confirm-dialog"') == 1
+    assert page.index('id="modes-dialog"') > page.index("<body")
+
+
 def test_custom_page_title_is_plain(client):
     sign_in(client)
     page = client.get("/custom").text

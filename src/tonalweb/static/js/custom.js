@@ -59,16 +59,21 @@
 
   function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
 
-  // Resolves true for OK, false for Cancel, Escape or a click outside.
+  // Resolves true for OK, false for Cancel, Escape or a click outside. opts.text is a string, or a list of strings
+  // and { name: "…" } parts, which show a custom's name in bold accent instead of in quotes.
   function askConfirm(opts) {
     document.getElementById("confirm-title").textContent = opts.title;
-    document.getElementById("confirm-text").textContent = opts.text;
+    var text = document.getElementById("confirm-text");
+    text.replaceChildren();
+    [].concat(opts.text).forEach(function (part) {
+      text.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
+    });
     document.getElementById("confirm-ok").textContent = opts.ok || "OK";
     document.getElementById("confirm-cancel").textContent = opts.cancel || "Cancel";
     confirmDialog.classList.toggle("tw-dialog-danger", !!opts.danger);
     confirmDialog.returnValue = "";
     confirmDialog.showModal();
-    document.getElementById(opts.danger ? "confirm-cancel" : "confirm-ok").focus();
+    document.getElementById(opts.danger || opts.focusCancel ? "confirm-cancel" : "confirm-ok").focus();
     return new Promise(function (resolve) { confirmResolve = resolve; });
   }
 
@@ -455,9 +460,13 @@
     if (currentTitle()) els.title.removeAttribute("aria-invalid");
   }
 
-  function showResult(kind, text) {
+  function showResult(kind, text, note) {
     els.sendResult.className = "alert " + (kind === "ok" ? "alert-ok" : "alert-error");
-    els.sendResult.textContent = text;
+    els.sendResult.replaceChildren();
+    [].concat(text).forEach(function (part) {
+      els.sendResult.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
+    });
+    if (note) els.sendResult.appendChild(make("span", "alert-note", note));
     els.sendResult.hidden = false;
   }
 
@@ -492,8 +501,8 @@
     askConfirm({
       title: again ? "Send it again?" : "Send to Tonal?",
       text: again
-        ? "You already sent this exact custom. Sending \u201c" + title + "\u201d again makes a second copy on Tonal."
-        : "\u201c" + title + "\u201d will be saved to your Custom Workouts on Tonal. This draft stays here.",
+        ? ["You already sent this exact custom. Sending ", { name: title }, " again makes a second copy on Tonal."]
+        : [{ name: title }, " will be saved to your Custom Workouts on Tonal."],
       ok: again ? "Send a copy" : "Send to Tonal"
     }).then(function (yes) { if (yes) send(body); });
   });
@@ -518,8 +527,16 @@
       })
       .then(function (data) {
         lastSent = body;
-        showResult("ok", "Sent to Tonal as \u201c" + data.title + "\u201d (" + data.sets + " sets). " +
-          "Find it in your Custom Workouts on Tonal.");
+        showResult("ok", ["Sent ", { name: data.title }, " to Tonal (" + data.sets + " sets). " +
+          "Find it in your Custom Workouts on Tonal."],
+          "You may need to refresh the Tonal app for it to appear.");
+        // It's safe on Tonal now: offer a clean slate, but keeping it (to tweak and send again) is the default.
+        return askConfirm({
+          title: "Sent to Tonal",
+          text: [{ name: data.title }, " is in your Custom Workouts on Tonal. Start a new custom, or keep this one " +
+                 "to change it and send it again?"],
+          ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+        }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
       })
       .catch(function (error) { showResult("error", error.message); })
       .finally(function () { sending = false; renderSend(); });
@@ -614,16 +631,20 @@
     draft.blocks.push(C.newBlock(draft.blocks[draft.blocks.length - 1].sets));
     commit("Block " + draft.blocks.length + " added.");
   });
+  function startOver(announce) {
+    clearTimeout(titleTimer);
+    draft = { title: "", blocks: [C.newBlock()] };
+    open = {};
+    eachSet = {};
+    lastSent = null;
+    els.title.value = "";
+    commit(announce);
+  }
+
   els.clear.addEventListener("click", function () {
-    var clear = function () {
-      draft = { title: "", blocks: [C.newBlock()] };
-      open = {};
-      eachSet = {};
-      commit("Started over.");
-    };
-    if (!C.count(draft)) return clear();
+    if (!C.count(draft)) return startOver("Started over.");
     askConfirm({ title: "Start over?", text: "This clears every block and movement in this custom. It can't be undone.",
-                 ok: "Start over", danger: true }).then(function (yes) { if (yes) clear(); });
+                 ok: "Start over", danger: true }).then(function (yes) { if (yes) startOver("Started over."); });
   });
   var titleTimer = null;
   els.title.addEventListener("input", function () {
