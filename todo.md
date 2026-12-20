@@ -2,11 +2,6 @@
 
 Ideas and planned work, roughly in the order they came up. Nothing here is started unless it says so.
 
-## Before going public
-
-- **Make the TonalWeb repo public.** The audit is done. Afterwards, check that the rulesets (PR required, CI checks
-  required) are enforced; GitHub doesn't apply them to a free private repo.
-
 ## TonalWeb
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
