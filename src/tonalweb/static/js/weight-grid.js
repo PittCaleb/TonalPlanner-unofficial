@@ -15,6 +15,8 @@
     { code: "E", name: "Eccentric", factor: { 6: 1.052, 8: 1.056, 10: 1.057, 12: 1.058, 15: 1.060 } }
   ];
   var MODE_CODES = ["SF", "C", "E"];
+  // Sets of more than this many reps (often taken to failure) overstate the 1RM, so they don't start the grid.
+  var MAX_SOURCE_REPS = 15;
 
   // The weight (whole pounds, as Tonal shows it) that gives this 1RM at this rep count and mode.
   function weightFor(oneRepMax, reps, mode) {
@@ -25,11 +27,14 @@
     return weight * REP_FACTOR[10];
   }
 
-  // Sets as objects; warm-ups and sets without a 1RM are left out.
-  function workingSets(session) {
+  // Sets as objects; warm-ups, sets without a 1RM and sets of more than 15 reps are left out.
+  // repsOf turns a set's logged reps into the reps the grid's rows count (per arm for alternating movements).
+  function workingSets(session, repsOf) {
     return (session.setList || []).map(function (s) {
       return { reps: s[0], modes: s[2] || [], oneRepMax: s[4] || 0, base: s[5] || 0, session: session };
-    }).filter(function (s) { return s.oneRepMax > 0 && s.modes.indexOf("W") < 0; });
+    }).filter(function (s) {
+      return s.oneRepMax > 0 && s.modes.indexOf("W") < 0 && repsOf(s) <= MAX_SOURCE_REPS;
+    });
   }
 
   function bestOf(sets) {
@@ -37,13 +42,14 @@
   }
 
   // The best set ever, and the best set of the most recent workout that wasn't in recovery mode.
-  function sources(sessions) {
+  function sources(sessions, repsOf) {
+    repsOf = repsOf || function (set) { return set.reps; };
     var all = [];
-    sessions.forEach(function (s) { all = all.concat(workingSets(s)); });
+    sessions.forEach(function (s) { all = all.concat(workingSets(s, repsOf)); });
     var ordered = sessions.slice().sort(function (a, b) { return (b.date + b.time).localeCompare(a.date + a.time); });
     var last = null;
     for (var i = 0; i < ordered.length && !last; i++) {
-      if (!ordered[i].recovery) last = bestOf(workingSets(ordered[i]));
+      if (!ordered[i].recovery) last = bestOf(workingSets(ordered[i], repsOf));
     }
     return { best: bestOf(all), last: last };
   }
@@ -55,7 +61,7 @@
   }
 
   window.TonalWebWeightGrid = {
-    REPS: REPS, MODES: MODES, weightFor: weightFor, oneRepMaxFromStandard10: oneRepMaxFromStandard10,
+    REPS: REPS, MODES: MODES, MAX_SOURCE_REPS: MAX_SOURCE_REPS, weightFor: weightFor, oneRepMaxFromStandard10: oneRepMaxFromStandard10,
     sources: sources, modeOf: modeOf
   };
 
@@ -159,7 +165,7 @@
   // Called by the movement page once the history has loaded.
   window.TonalWebWeightGrid.show = function (sessions) {
     if (alternating) els.repsLabel.textContent = "Reps per arm";
-    state.sets = sources(sessions);
+    state.sets = sources(sessions, repsOf);
     if (!state.sets.best) return;
     card.hidden = false;
     render();
