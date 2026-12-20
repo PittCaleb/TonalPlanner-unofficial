@@ -5,12 +5,19 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 ## TonalWeb
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
-- **Custom program builder.** Build your own program, with per-movement notes, number of sets, reps, strength modes,
-  warm-ups, blocks and so on.
+- **Custom program builder (first draft in progress).** Still to come after the first draft: per-movement notes,
+  saving more than one custom (needs server storage), sending it to Tonal.
+- **Custom builder: suggested weights (pinned by Caleb).** Use the Weight to match math to show a suggested weight
+  for each movement in the custom builder, for its reps and weight modes.
+- **Custom builder: send to Tonal.** Push the current custom to Tonal as a custom workout. pytonal's
+  build_workout_sets always sends `flex: False` today and takes one rep count per movement, so it needs Smart Flex and
+  per-set reps first (a pytonal PR).
 - **Program library and search.**
   - a. Download a shared cache of all of Tonal's programs.
   - b. Find programs that include a chosen set of movements (at least 2).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
+- **Tip jar.** A low-key way for people who like the site to chip in, such as a link to a tip page (Ko-fi, Buy Me a
+  Coffee or similar) in the footer or on the about page.
 
 ## Outside TonalWeb
 

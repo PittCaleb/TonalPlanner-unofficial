@@ -75,6 +75,17 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def builder_movement(movement: Dict[str, Any]) -> Dict[str, Any]:
+    """movement_info plus what the custom workout builder needs to know: how the movement is counted."""
+    info = movement_info(movement)
+    info.update(
+        isTwoSided=bool(movement.get("isTwoSided")),
+        isAlternating=bool(movement.get("isAlternating")),
+        countReps=movement.get("countReps") is not False,
+    )
+    return info
+
+
 def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
     """Everything in movement_info plus the longer text, for the movement page."""
     details = movement_info(movement)

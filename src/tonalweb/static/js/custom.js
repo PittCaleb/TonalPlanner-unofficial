@@ -1,0 +1,616 @@
+// Custom workout builder: blocks of movements with sets per block, reps (or seconds) per set, warm-up and the
+// weight and assistance modes. The draft itself lives in custom-draft.js (this browser's localStorage).
+(function () {
+  "use strict";
+
+  var C = window.TonalWebCustom;
+  var app = document.getElementById("custom-app");
+  if (!app || !C) return;
+
+  var REPS = { min: 1, max: 50, step: 1, fallback: 10 };
+  var SECONDS = { min: 5, max: 300, step: 5, fallback: 30 };
+  var PICKER_PAGE = 60;
+  var WEIGHT_MODES = [["flex", "Smart Flex"], ["eccentric", "Eccentric"], ["chains", "Chains"]];
+  var ASSIST_MODES = [["spotter", "Spotter"], ["burnout", "Burnout"]];
+
+  var els = {
+    title: document.getElementById("custom-title"),
+    summary: document.getElementById("custom-summary"),
+    blocks: document.getElementById("blocks"),
+    addBlock: document.getElementById("add-block"),
+    clear: document.getElementById("clear-custom"),
+    error: document.getElementById("catalog-error"),
+    status: document.getElementById("drag-status"),
+    pickerList: document.getElementById("picker-list"),
+    pickerCount: document.getElementById("picker-count"),
+    pickerMore: document.getElementById("picker-more"),
+    pickerClear: document.getElementById("p-clear"),
+    target: document.getElementById("p-target")
+  };
+  var filters = {
+    q: document.getElementById("p-search"),
+    body: document.getElementById("p-body"),
+    pp: document.getElementById("p-pushpull"),
+    arm: document.getElementById("p-arm"),
+    muscle: document.getElementById("p-muscle"),
+    acc: document.getElementById("p-accessory")
+  };
+
+  var draft = C.load();
+  var catalog = null;          // movement id -> catalog record; null until loaded
+  var catalogList = [];
+  var ready = false;
+  var open = {};               // item id -> editor open
+  var eachSet = {};            // item id -> per-set list shown
+  var fresh = null;            // item id just added, to flash it
+  var pickerLimit = PICKER_PAGE;
+  var targetBlockId = "";      // "" means the last block
+
+  // ---- Helpers ----
+
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = text;
+    return el;
+  }
+
+  function button(className, text, action, data, label) {
+    var b = make("button", className, text);
+    b.type = "button";
+    if (action) b.setAttribute("data-action", action);
+    Object.keys(data || {}).forEach(function (k) { b.setAttribute("data-" + k, data[k]); });
+    if (label) b.setAttribute("aria-label", label);
+    return b;
+  }
+
+  function movementOf(item) { return (catalog && catalog[item.movementId]) || null; }
+  function isTimed(item) { var m = movementOf(item); return !!m && m.countReps === false; }
+  function scale(item) { return isTimed(item) ? SECONDS : REPS; }
+  function clamp(n, s) { return Math.max(s.min, Math.min(s.max, n)); }
+
+  // Every item carries one target per set of its block. Fills in defaults and follows the block's set count.
+  function fitTargets(item, sets) {
+    var s = scale(item);
+    var t = Array.isArray(item.targets) && item.targets.length ? item.targets.slice(0, sets) : [s.fallback];
+    while (t.length < sets) t.push(t[t.length - 1]);
+    t = t.map(function (n) { return clamp(Math.round(n), s); });
+    var changed = !item.targets || t.length !== item.targets.length || t.some(function (n, i) { return n !== item.targets[i]; });
+    item.targets = t;
+    return changed;
+  }
+
+  function findItem(id) {
+    for (var b = 0; b < draft.blocks.length; b++) {
+      var items = draft.blocks[b].items;
+      for (var i = 0; i < items.length; i++) if (items[i].id === id) return { block: b, index: i, item: items[i] };
+    }
+    return null;
+  }
+
+  function unit(item) {
+    if (isTimed(item)) return "sec";
+    var m = movementOf(item);
+    return m && m.isAlternating ? "reps/side" : "reps";
+  }
+
+  function targetsText(item) {
+    var t = item.targets || [];
+    var same = t.every(function (n) { return n === t[0]; });
+    return (same ? t.length + " × " + t[0] : t.join(" / ")) + " " + unit(item);
+  }
+
+  function modesText(item) {
+    var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) { return m[1]; });
+    if (item.warmUp) on.unshift("Warm-up");
+    return on.join(" · ");
+  }
+
+  function commit(announce) {
+    draft = C.save(draft);   // C notifies, which re-renders
+    if (announce) els.status.textContent = announce;
+  }
+
+  // ---- Rendering ----
+
+  function stepper(label, value, decAction, incAction, data, s, valueText) {
+    var wrap = make("div", "stepper");
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    var dec = button("stepper-btn", "−", decAction, data, "Less");
+    var inc = button("stepper-btn", "+", incAction, data, "More");
+    if (s && typeof value === "number") { dec.disabled = value <= s.min; inc.disabled = value >= s.max; }
+    dec.setAttribute("data-key", decAction + ":" + JSON.stringify(data));
+    inc.setAttribute("data-key", incAction + ":" + JSON.stringify(data));
+    wrap.appendChild(dec);
+    wrap.appendChild(make("output", "stepper-value", valueText || String(value)));
+    wrap.appendChild(inc);
+    return wrap;
+  }
+
+  function modeButtons(item, modes, disabled) {
+    var row = make("div", "mode-row");
+    modes.forEach(function (m) {
+      var b = button("mode-btn", m[1], "mode", { item: item.id, mode: m[0] });
+      b.setAttribute("aria-pressed", item[m[0]] ? "true" : "false");
+      b.setAttribute("data-key", "mode:" + item.id + ":" + m[0]);
+      if (disabled) b.disabled = true;
+      row.appendChild(b);
+    });
+    return row;
+  }
+
+  function editor(item) {
+    var s = scale(item), m = movementOf(item), timed = isTimed(item);
+    var box = make("div", "c-edit");
+    box.id = "edit-" + item.id;
+
+    var type = make("div", "c-edit-row");
+    type.appendChild(make("span", "c-edit-label", "Set type"));
+    type.appendChild(make("span", "c-edit-text", timed ? "Duration (timed movement)" :
+      m && m.isAlternating ? "Reps, counted per side" : "Reps"));
+    box.appendChild(type);
+
+    var all = make("div", "c-edit-row");
+    all.appendChild(make("span", "c-edit-label", "All sets"));
+    var t = item.targets;
+    var same = t.every(function (n) { return n === t[0]; });
+    all.appendChild(stepper("All sets", same ? t[0] : null, "all-dec", "all-inc", { item: item.id }, same ? s : null,
+      same ? t[0] + " " + unit(item) : "Mixed"));
+    var toggle = button("link-btn", eachSet[item.id] ? "Hide each set ▴" : "Each set ▾", "each", { item: item.id });
+    toggle.setAttribute("aria-expanded", eachSet[item.id] ? "true" : "false");
+    toggle.setAttribute("data-key", "each:" + item.id);
+    all.appendChild(toggle);
+    box.appendChild(all);
+
+    if (eachSet[item.id]) {
+      var list = make("ol", "c-sets");
+      t.forEach(function (n, i) {
+        var li = make("li", "c-edit-row");
+        li.appendChild(make("span", "c-edit-label", "Set " + (i + 1)));
+        li.appendChild(stepper("Set " + (i + 1), n, "set-dec", "set-inc", { item: item.id, set: i }, s, n + " " + unit(item)));
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+
+    var warm = make("label", "c-edit-row c-check");
+    var check = make("input");
+    check.type = "checkbox";
+    check.checked = item.warmUp;
+    check.setAttribute("data-action", "warmup");
+    check.setAttribute("data-item", item.id);
+    check.setAttribute("data-key", "warmup:" + item.id);
+    warm.appendChild(check);
+    warm.appendChild(make("span", "", "Add a warm-up set"));
+    box.appendChild(warm);
+
+    box.appendChild(make("h4", "c-edit-head", "Weight modes"));
+    box.appendChild(modeButtons(item, WEIGHT_MODES, timed));
+    box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
+    box.appendChild(modeButtons(item, ASSIST_MODES, timed));
+    if (timed) box.appendChild(make("p", "muted small", "Timed movements run at a set resistance, without weight or assistance modes."));
+    return box;
+  }
+
+  function itemRow(item) {
+    var li = make("li", "c-item" + (open[item.id] ? " is-open" : "") + (fresh === item.id ? " is-new" : ""));
+    li.setAttribute("data-item-id", item.id);
+    var row = make("div", "c-item-row");
+
+    var handle = button("drag-handle", "⠿", null, null, "Move " + item.name + ". Drag, or use the arrow keys.");
+    handle.setAttribute("data-key", "handle:" + item.id);
+    row.appendChild(handle);
+
+    var toggle = button("c-item-toggle", null, "toggle", { item: item.id });
+    toggle.setAttribute("aria-expanded", open[item.id] ? "true" : "false");
+    toggle.setAttribute("aria-controls", "edit-" + item.id);
+    toggle.setAttribute("data-key", "toggle:" + item.id);
+    toggle.appendChild(make("span", "c-item-name", item.name));
+    var sum = make("span", "c-item-sum", targetsText(item));
+    var modes = modesText(item);
+    if (modes) sum.appendChild(make("span", "c-item-modes", " · " + modes));
+    toggle.appendChild(sum);
+    row.appendChild(toggle);
+
+    var link = make("a", "c-item-link", "↗");
+    link.href = "/movements/" + encodeURIComponent(item.movementId);
+    link.setAttribute("aria-label", "Open " + item.name + "'s page");
+    link.title = "Open the movement page";
+    row.appendChild(link);
+    row.appendChild(button("c-item-remove", "×", "remove", { item: item.id }, "Remove " + item.name));
+    li.appendChild(row);
+    if (open[item.id]) li.appendChild(editor(item));
+    return li;
+  }
+
+  function blockCard(block, index) {
+    var card = make("section", "c-block");
+    card.setAttribute("data-block-id", block.id);
+    card.setAttribute("aria-label", "Block " + (index + 1));
+
+    var head = make("header", "c-block-head");
+    head.appendChild(make("h2", "c-block-title", "Block " + (index + 1)));
+    var tools = make("div", "c-block-tools");
+    var up = button("icon-btn", "↑", "block-up", { block: index }, "Move block " + (index + 1) + " up");
+    up.disabled = index === 0;
+    var down = button("icon-btn", "↓", "block-down", { block: index }, "Move block " + (index + 1) + " down");
+    down.disabled = index === draft.blocks.length - 1;
+    tools.appendChild(up);
+    tools.appendChild(down);
+    tools.appendChild(button("icon-btn", "×", "block-delete", { block: index }, "Delete block " + (index + 1)));
+    head.appendChild(tools);
+    card.appendChild(head);
+
+    var sets = make("div", "c-block-sets");
+    sets.appendChild(make("span", "c-edit-label", "Sets in this block"));
+    sets.appendChild(stepper("Sets in block " + (index + 1), block.sets, "sets-dec", "sets-inc", { block: index },
+      { min: 1, max: C.MAX_SETS }));
+    card.appendChild(sets);
+
+    var list = make("ul", "c-items");
+    block.items.forEach(function (item) { list.appendChild(itemRow(item)); });
+    card.appendChild(list);
+    if (!block.items.length) card.appendChild(make("p", "c-empty muted", "Empty block. Drag a movement here or add one below."));
+    return card;
+  }
+
+  function render() {
+    if (!ready) return;
+    var fixed = false;
+    draft.blocks.forEach(function (b) { b.items.forEach(function (it) { if (fitTargets(it, b.sets)) fixed = true; }); });
+    if (fixed && catalog) { draft = C.save(draft); return; }  // saving re-renders
+
+    var focusKey = document.activeElement && document.activeElement.getAttribute("data-key");
+    var fragment = document.createDocumentFragment();
+    draft.blocks.forEach(function (b, i) { fragment.appendChild(blockCard(b, i)); });
+    els.blocks.replaceChildren(fragment);
+    if (focusKey) {
+      var again = els.blocks.querySelector('[data-key="' + focusKey.replace(/"/g, '\\"') + '"]');
+      if (again) again.focus();
+    }
+    fresh = null;
+
+    if (document.activeElement !== els.title) els.title.value = draft.title;
+    var moves = C.count(draft);
+    var totalSets = draft.blocks.reduce(function (n, b) {
+      return n + b.items.reduce(function (m, it) { return m + b.sets + (it.warmUp ? 1 : 0); }, 0);
+    }, 0);
+    els.summary.textContent = moves
+      ? moves + " movement" + (moves === 1 ? "" : "s") + " · " + draft.blocks.length + " block" +
+        (draft.blocks.length === 1 ? "" : "s") + " · " + totalSets + " sets in all"
+      : "No movements yet. Add some below, or with the + next to any movement on TonalWeb.";
+    renderTargets();
+  }
+
+  // ---- Block and item actions ----
+
+  function act(action, el) {
+    var data = { block: Number(el.getAttribute("data-block")), item: el.getAttribute("data-item") };
+    var found = data.item ? findItem(data.item) : null;
+    var block = draft.blocks[data.block];
+    var item = found && found.item;
+    switch (action) {
+      case "sets-dec":
+      case "sets-inc":
+        block.sets = C.clampSets(block.sets + (action === "sets-inc" ? 1 : -1));
+        block.items.forEach(function (it) { fitTargets(it, block.sets); });
+        return commit();
+      case "block-up":
+      case "block-down": {
+        var to = data.block + (action === "block-up" ? -1 : 1);
+        if (to < 0 || to >= draft.blocks.length) return;
+        draft.blocks.splice(to, 0, draft.blocks.splice(data.block, 1)[0]);
+        return commit("Block moved to position " + (to + 1) + ".");
+      }
+      case "block-delete":
+        if (block.items.length && !window.confirm("Delete Block " + (data.block + 1) + " and its " + block.items.length +
+            " movement" + (block.items.length === 1 ? "" : "s") + "?")) return;
+        draft.blocks.splice(data.block, 1);
+        if (!draft.blocks.length) draft.blocks.push(C.newBlock());
+        return commit("Block deleted.");
+      case "toggle":
+        open[item.id] = !open[item.id];
+        return render();
+      case "each":
+        eachSet[item.id] = !eachSet[item.id];
+        return render();
+      case "remove":
+        draft.blocks[found.block].items.splice(found.index, 1);
+        return commit(item.name + " removed.");
+      case "all-dec":
+      case "all-inc": {
+        var s = scale(item), step = action === "all-inc" ? s.step : -s.step;
+        item.targets = item.targets.map(function (n) { return clamp(n + step, s); });
+        return commit();
+      }
+      case "set-dec":
+      case "set-inc": {
+        var sc = scale(item), i = Number(el.getAttribute("data-set"));
+        item.targets[i] = clamp(item.targets[i] + (action === "set-inc" ? sc.step : -sc.step), sc);
+        return commit();
+      }
+      case "mode": {
+        var mode = el.getAttribute("data-mode");
+        item[mode] = !item[mode];
+        return commit();
+      }
+    }
+  }
+
+  els.blocks.addEventListener("click", function (event) {
+    var el = event.target.closest("[data-action]");
+    if (el && el.tagName === "BUTTON") act(el.getAttribute("data-action"), el);
+  });
+  els.blocks.addEventListener("change", function (event) {
+    var el = event.target;
+    if (el.getAttribute("data-action") !== "warmup") return;
+    var found = findItem(el.getAttribute("data-item"));
+    if (found) { found.item.warmUp = el.checked; commit(); }
+  });
+
+  els.addBlock.addEventListener("click", function () {
+    draft.blocks.push(C.newBlock(draft.blocks[draft.blocks.length - 1].sets));
+    commit("Block " + draft.blocks.length + " added.");
+  });
+  els.clear.addEventListener("click", function () {
+    if (C.count(draft) && !window.confirm("Clear this custom and start over? This can't be undone.")) return;
+    draft = { title: "", blocks: [C.newBlock()] };
+    open = {};
+    eachSet = {};
+    commit("Started over.");
+  });
+  var titleTimer = null;
+  els.title.addEventListener("input", function () {
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(function () { draft.title = els.title.value; commit(); }, 250);
+  });
+
+  // ---- Moving items: drag with mouse or touch, or arrow keys on the handle ----
+
+  function placeFromDom() {
+    var byId = {};
+    draft.blocks.forEach(function (b) { b.items.forEach(function (it) { byId[it.id] = it; }); });
+    var order = {};
+    els.blocks.querySelectorAll(".c-block").forEach(function (card) {
+      order[card.getAttribute("data-block-id")] = Array.prototype.map.call(card.querySelectorAll(".c-item"), function (li) {
+        return byId[li.getAttribute("data-item-id")];
+      }).filter(Boolean);
+    });
+    draft.blocks.forEach(function (b) {
+      b.items = order[b.id] || [];
+      b.items.forEach(function (it) { fitTargets(it, b.sets); });
+    });
+  }
+
+  function describePlace(id) {
+    var f = findItem(id);
+    return f ? f.item.name + ": Block " + (f.block + 1) + ", position " + (f.index + 1) + "." : "";
+  }
+
+  var drag = null;
+
+  els.blocks.addEventListener("pointerdown", function (event) {
+    var handle = event.target.closest(".drag-handle");
+    if (!handle || event.button !== 0) return;
+    var li = handle.closest(".c-item");
+    drag = { li: li, handle: handle, id: li.getAttribute("data-item-id"), startX: event.clientX, startY: event.clientY,
+             started: false, y: event.clientY, timer: null };
+    handle.setPointerCapture(event.pointerId);
+  });
+
+  els.blocks.addEventListener("pointermove", function (event) {
+    if (!drag) return;
+    drag.y = event.clientY;
+    if (!drag.started) {
+      if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) < 5) return;
+      startDrag(event);
+    }
+    drag.ghost.style.transform = "translate(" + (event.clientX - drag.dx) + "px," + (event.clientY - drag.dy) + "px)";
+    placeAt(event.clientX, event.clientY);
+  });
+
+  function startDrag(event) {
+    var rect = drag.li.getBoundingClientRect();
+    drag.started = true;
+    drag.dx = event.clientX - rect.left;
+    drag.dy = event.clientY - rect.top;
+    drag.ghost = drag.li.cloneNode(true);
+    drag.ghost.classList.add("c-ghost");
+    drag.ghost.style.width = rect.width + "px";
+    document.body.appendChild(drag.ghost);
+    drag.li.classList.add("is-placeholder");
+    app.classList.add("is-dragging");
+    drag.timer = window.setInterval(function () {  // scroll while held near the top or bottom edge
+      var edge = 70;
+      if (drag.y < edge) window.scrollBy(0, -Math.ceil((edge - drag.y) / 4));
+      else if (drag.y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((drag.y - window.innerHeight + edge) / 4));
+    }, 16);
+  }
+
+  function placeAt(x, y) {
+    var under = document.elementFromPoint(x, y);
+    var card = under && under.closest(".c-block");
+    if (!card) return;
+    var list = card.querySelector(".c-items");
+    var others = Array.prototype.filter.call(list.children, function (el) { return el !== drag.li; });
+    var before = null;
+    for (var i = 0; i < others.length; i++) {
+      var r = others[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { before = others[i]; break; }
+    }
+    if (drag.li.parentNode !== list || drag.li.nextSibling !== before) list.insertBefore(drag.li, before);
+  }
+
+  function endDrag(cancelled) {
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    if (!d.started) return;
+    window.clearInterval(d.timer);
+    d.ghost.remove();
+    app.classList.remove("is-dragging");
+    if (cancelled) { render(); return; }
+    placeFromDom();
+    commit(describePlace(d.id));
+    var handle = els.blocks.querySelector('[data-key="handle:' + d.id + '"]');
+    if (handle) handle.focus();
+  }
+
+  els.blocks.addEventListener("pointerup", function () { endDrag(false); });
+  els.blocks.addEventListener("pointercancel", function () { endDrag(true); });
+
+  els.blocks.addEventListener("keydown", function (event) {
+    var handle = event.target.closest(".drag-handle");
+    if (!handle || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    event.preventDefault();
+    var f = findItem(handle.closest(".c-item").getAttribute("data-item-id"));
+    var items = draft.blocks[f.block].items;
+    items.splice(f.index, 1);
+    if (event.key === "ArrowUp") {
+      if (f.index > 0) items.splice(f.index - 1, 0, f.item);
+      else if (f.block > 0) draft.blocks[f.block - 1].items.push(f.item);
+      else items.unshift(f.item);
+    } else {
+      if (f.index < items.length) items.splice(f.index + 1, 0, f.item);
+      else if (f.block < draft.blocks.length - 1) draft.blocks[f.block + 1].items.unshift(f.item);
+      else items.push(f.item);
+    }
+    draft.blocks.forEach(function (b) { b.items.forEach(function (it) { fitTargets(it, b.sets); }); });
+    commit(describePlace(f.item.id));
+  });
+
+  // ---- Movement picker ----
+
+  function fillSelect(select, values) {
+    values.forEach(function (value) {
+      var option = make("option", "", value);
+      option.value = value;
+      select.appendChild(option);
+    });
+  }
+
+  function uniqueSorted(list) {
+    var seen = {};
+    list.forEach(function (v) { if (v) seen[v] = true; });
+    return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function renderTargets() {
+    var current = els.target.value;
+    els.target.replaceChildren();
+    draft.blocks.forEach(function (b, i) {
+      var option = make("option", "", "Block " + (i + 1) + (i === draft.blocks.length - 1 ? " (last)" : ""));
+      option.value = b.id;
+      els.target.appendChild(option);
+    });
+    var keep = targetBlockId && draft.blocks.some(function (b) { return b.id === targetBlockId; });
+    els.target.value = keep ? targetBlockId : draft.blocks[draft.blocks.length - 1].id;
+    if (!keep && current) targetBlockId = "";
+  }
+
+  els.target.addEventListener("change", function () {
+    var last = draft.blocks[draft.blocks.length - 1].id;
+    targetBlockId = els.target.value === last ? "" : els.target.value;
+  });
+
+  function matches(m) {
+    if (filters.body.value && m.bodyRegion !== filters.body.value) return false;
+    if (filters.pp.value && m.pushPull !== filters.pp.value) return false;
+    if (filters.arm.value && m.armAngle !== filters.arm.value) return false;
+    if (filters.acc.value && m.accessory !== filters.acc.value) return false;
+    if (filters.muscle.value && m.muscleGroups.indexOf(filters.muscle.value) < 0) return false;
+    var q = filters.q.value.trim().toLowerCase();
+    if (q) {
+      var haystack = [m.name, m.bodyRegion, m.pushPull, m.family, m.accessory, m.muscleGroups.join(" ")].join(" ").toLowerCase();
+      if (q.split(/\s+/).some(function (w) { return haystack.indexOf(w) < 0; })) return false;
+    }
+    return true;
+  }
+
+  function renderPicker() {
+    var rows = catalogList.filter(matches);
+    var fragment = document.createDocumentFragment();
+    rows.slice(0, pickerLimit).forEach(function (m) {
+      var li = make("li", "picker-row");
+      var add = button("picker-add", "+", null, { id: m.id, name: m.name }, "Add " + m.name);
+      li.appendChild(add);
+      var text = make("div", "picker-text");
+      var a = make("a", "", m.name);
+      a.href = "/movements/" + encodeURIComponent(m.id);
+      text.appendChild(a);
+      var tags = [m.bodyRegion, m.pushPull, m.accessory, m.countReps ? "" : "Timed", m.isAlternating ? "Alternating" : ""];
+      text.appendChild(make("span", "muted small", tags.filter(Boolean).join(" · ")));
+      li.appendChild(text);
+      fragment.appendChild(li);
+    });
+    els.pickerList.replaceChildren(fragment);
+    els.pickerCount.textContent = rows.length + " of " + catalogList.length + " movements";
+    els.pickerMore.hidden = rows.length <= pickerLimit;
+    els.pickerMore.textContent = "Show more (" + (rows.length - pickerLimit) + " left)";
+  }
+
+  els.pickerList.addEventListener("click", function (event) {
+    var add = event.target.closest(".picker-add");
+    if (!add) return;
+    var index = draft.blocks.length - 1;
+    draft.blocks.forEach(function (b, i) { if (b.id === els.target.value) index = i; });
+    var before = C.count(draft);
+    C.add(add.getAttribute("data-id"), add.getAttribute("data-name"), index);
+    var items = draft.blocks[index].items;
+    if (C.count(draft) > before && items.length) fresh = items[items.length - 1].id;
+    render();
+    els.status.textContent = add.getAttribute("data-name") + " added to Block " + (index + 1) + ".";
+    add.classList.remove("just-added");
+    void add.offsetWidth;
+    add.classList.add("just-added");
+  });
+
+  var searchTimer = null;
+  filters.q.addEventListener("input", function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { pickerLimit = PICKER_PAGE; renderPicker(); }, 120);
+  });
+  Object.keys(filters).forEach(function (name) {
+    if (name !== "q") filters[name].addEventListener("change", function () { pickerLimit = PICKER_PAGE; renderPicker(); });
+  });
+  els.pickerClear.addEventListener("click", function () {
+    Object.keys(filters).forEach(function (name) { filters[name].value = ""; });
+    pickerLimit = PICKER_PAGE;
+    renderPicker();
+  });
+  els.pickerMore.addEventListener("click", function () { pickerLimit += PICKER_PAGE * 2; renderPicker(); });
+
+  // ---- Start ----
+
+  C.onChange(function (d) {
+    draft = d;
+    if (!drag) render();
+  });
+
+  fetch("/api/movement-catalog", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then(function (response) {
+      if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+      if (!response.ok) throw new Error("We couldn't load Tonal's movement library just now. Your custom is safe; try again in a minute.");
+      return response.json();
+    })
+    .then(function (data) {
+      catalogList = data.movements || [];
+      catalog = {};
+      catalogList.forEach(function (m) { catalog[m.id] = m; });
+      fillSelect(filters.body, uniqueSorted(catalogList.map(function (m) { return m.bodyRegion; })));
+      fillSelect(filters.pp, uniqueSorted(catalogList.map(function (m) { return m.pushPull; })));
+      fillSelect(filters.arm, uniqueSorted(catalogList.map(function (m) { return m.armAngle; })));
+      fillSelect(filters.acc, uniqueSorted(catalogList.map(function (m) { return m.accessory; })));
+      fillSelect(filters.muscle, uniqueSorted([].concat.apply([], catalogList.map(function (m) { return m.muscleGroups; }))));
+      renderPicker();
+    })
+    .catch(function (error) {
+      els.error.textContent = error.message;
+      els.error.hidden = false;
+    })
+    .finally(function () {
+      ready = true;
+      render();
+    });
+})();

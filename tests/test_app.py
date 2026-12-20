@@ -894,3 +894,69 @@ def test_movement_page_has_no_weight_grid_off_the_machine(client):
     sign_in(client)
     page = client.get("/movements/m-row").text
     assert 'id="weight-grid"' not in page
+
+
+# --- Custom workout builder ---
+
+@pytest.mark.parametrize("path", ["/custom"])
+def test_custom_page_needs_sign_in(client, path):
+    response = client.get(path)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
+def test_movement_catalog_api_needs_sign_in(client):
+    response = client.get("/api/movement-catalog")
+    assert response.status_code == 401
+    assert response.json() == {"error": "signed_out"}
+
+
+def test_custom_page_renders_the_builder_shell(client):
+    sign_in(client)
+    page = client.get("/custom")
+    assert page.status_code == 200
+    assert 'id="custom-app"' in page.text
+    assert 'id="picker-list"' in page.text
+    assert "/static/js/custom.js" in page.text
+    assert page.headers["cache-control"] == "no-store"
+
+
+def test_signed_in_pages_load_the_custom_draft_and_nav_link(client):
+    sign_in(client)
+    page = client.get("/movements")
+    assert "/static/js/custom-draft.js" in page.text
+    assert '<body data-user="user-1">' in page.text
+    assert 'href="/custom"' in page.text
+
+
+def test_signed_out_pages_skip_the_custom_draft(client):
+    page = client.get("/")
+    assert "custom-draft.js" not in page.text
+    assert "<body>" in page.text
+
+
+def test_movement_page_has_an_add_button(client):
+    sign_in(client)
+    page = client.get("/movements/m-bench")
+    assert 'class="add-move add-move-lg" data-movement-id="m-bench"' in page.text
+
+
+def test_movement_catalog_api_lists_movements_by_name(client):
+    sign_in(client)
+    movements = client.get("/api/movement-catalog").json()["movements"]
+    assert [m["name"] for m in movements] == ["Bench Press", "Bent Over Row"]
+    bench = movements[0]
+    assert bench["countReps"] is True
+    assert bench["isAlternating"] is False
+    assert bench["accessory"] == "Smart Bar"
+    assert "descriptionHow" not in bench
+
+
+def test_movement_catalog_api_reports_tonal_errors(client, monkeypatch):
+    sign_in(client)
+
+    def broken(self, client):
+        raise requests.ConnectionError("down")
+    monkeypatch.setattr(app_module.CatalogCache, "get", broken)
+    response = client.get("/api/movement-catalog")
+    assert response.status_code == 502
