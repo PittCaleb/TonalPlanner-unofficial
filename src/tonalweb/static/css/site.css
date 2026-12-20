@@ -939,7 +939,13 @@ a.filter-link { text-decoration: none; }
 .alert-ok { background: rgba(79, 209, 139, .1); border: 1px solid rgba(79, 209, 139, .45); color: #bff0d4; }
 @media (max-width: 640px) { .custom-side { justify-items: start; } .send-hint { text-align: left; } }
 .custom-note { margin: -16px 0 20px; }
-.custom-blocks { display: grid; gap: 18px; margin-bottom: 40px; max-width: 980px; }
+.custom-blocks { display: grid; gap: 18px; max-width: 980px; }
+.add-block {
+  display: block; width: 100%; max-width: 980px; margin: 18px 0 40px; padding: 14px; border-radius: var(--radius);
+  background: transparent; color: var(--muted, inherit); border: 2px dashed var(--line); font: 700 .95rem var(--font);
+  cursor: pointer; transition: border-color .15s ease, color .15s ease;
+}
+.add-block:hover, .add-block:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
 
 .c-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .c-block-head {
