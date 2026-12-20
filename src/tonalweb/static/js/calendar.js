@@ -122,7 +122,7 @@
     var metric = METRICS[state.metric];
     var gridStart = addDays(range.start, -range.start.getDay()); // the Sunday on or before the start
     var weeks = Math.ceil((Math.round((range.end - gridStart) / DAY) + 1) / 7);
-    var labelW = 32, top = 20, gap = 3, panelW = 236;
+    var labelW = 32, top = 20, gap = 3, panelW = 270;
     var available = Math.max(els.map.parentNode.clientWidth, 760) - labelW - panelW - 4;
     var size = Math.max(10, Math.min(22, Math.floor(available / weeks) - gap));
     var step = size + gap;
@@ -205,7 +205,9 @@
     renderStats(range);
   }
 
-  // ---- Each day of the week: total for the range and the average per that weekday ----
+  // ---- Each day of the week: total for the range and an average ----
+  // Workouts are averaged over every such weekday in the range (how often you train on Sundays).
+  // Volume and PRs are averaged over the Sundays you trained (what a Sunday workout day looks like).
 
   function weekdayStats(range) {
     var todayIso = iso(today());
@@ -221,7 +223,11 @@
         row.total += metric.value(days[key]);
       }
     }
-    rows.forEach(function (r) { r.avg = r.days ? r.total / r.days : 0; });
+    var perTrained = state.metric !== "workouts";
+    rows.forEach(function (r) {
+      var over = perTrained ? r.trained : r.days;
+      r.avg = over ? r.total / over : 0;
+    });
     return rows;
   }
 
@@ -236,16 +242,18 @@
     var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
     var min = Math.min.apply(null, rows.map(function (r) { return r.total; }));
     var g = svgEl("g", { class: "heat-week" }, svg);
-    var barX = x0 + 34, barW = 66, totalX = barX + barW + 52, avgX = totalX + 64;
+    var barX = x0 + 34, barW = 66, totalX = barX + barW + 52, avgX = totalX + 98;
     svgEl("text", { x: totalX, y: 12, "text-anchor": "end", class: "heat-axis" }, g).textContent = "Total";
-    svgEl("text", { x: avgX, y: 12, "text-anchor": "end", class: "heat-axis" }, g).textContent = "Avg / day";
+    var perTrained = state.metric !== "workouts";
+    svgEl("text", { x: avgX, y: 12, "text-anchor": "end", class: "heat-axis" }, g).textContent = perTrained ? "Avg / day trained" : "Avg / day";
     var nouns = { workouts: ["workout", "workouts"], volume: ["lb", "lbs"], prs: ["PR", "PRs"] }[state.metric];
     rows.forEach(function (r, i) {
       var y = top + i * step;
       var mid = y + size / 2;
       var row = svgEl("g", { class: max && r.total === max ? "heat-week-row is-top" : max && r.total === min ? "heat-week-row is-low" : "heat-week-row" }, g);
       svgEl("title", {}, row).textContent = WEEKDAYS[i].long + "s: " + H.fmtNumber(r.total) + " " + nouns[r.total === 1 ? 0 : 1] +
-        " over " + r.days + " " + WEEKDAYS[i].long + "s, trained on " + r.trained + ". Average " + fmtValue(r.avg, true) + " per " + WEEKDAYS[i].long + ".";
+        " over " + r.days + " " + WEEKDAYS[i].long + "s, trained on " + r.trained + ". Average " + fmtValue(r.avg, true) + " per " +
+        (perTrained ? WEEKDAYS[i].long + " you trained." : WEEKDAYS[i].long + ".");
       svgEl("text", { x: x0, y: mid + 4, class: "heat-axis heat-week-day" }, row).textContent = WEEKDAYS[i].short;
       svgEl("rect", { x: barX, y: mid - 4, width: barW, height: 8, rx: 4, class: "heat-week-track" }, row);
       if (r.total > 0) {
