@@ -10,7 +10,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Program library and search.**
   - a. Download a shared cache of all of Tonal's programs.
   - b. Find programs that include a chosen set of movements (at least 2).
-
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Outside TonalWeb
