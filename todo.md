@@ -5,13 +5,12 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 ## TonalWeb
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
-- **Custom program builder (first draft in progress).** Still to come after the first draft: per-movement notes,
-  saving more than one custom (needs server storage).
+- **Custom builder: per-movement notes.** A note on a movement in the builder. Each set row Tonal stores has a
+  `description` field (empty in every custom so far), which may be where a note would go; untested.
+- **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
+  server storage, which is a new decision.
 - **Custom builder: suggested weights (pinned by Caleb).** Use the Weight to match math to show a suggested weight
   for each movement in the custom builder, for its reps and weight modes.
-- **Custom builder: send to Tonal (built, not yet confirmed on the machine).** The Send to Tonal button is in; it
-  needs pytonal 0.2.0 (Smart Flex, reps per set, warm-ups as Tonal's own builder saves them). Still to do: send a
-  custom that uses every variant and check on the Tonal that it came across correctly.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
   attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Program library and search.**
