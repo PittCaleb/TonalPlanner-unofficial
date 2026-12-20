@@ -16,6 +16,9 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Program library and search.**
   - a. Download a shared cache of all of Tonal's programs.
   - b. Find programs that include a chosen set of movements (at least 2).
+- **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
+  your lifts against published worldwide statistical averages rather than against Tonal members.
+- **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 - **Tip jar (Ko-fi).** A low-key Ko-fi link in the footer or on the about page, worded as helping cover hosting
   fees (not as paying for the app, to keep it low-profile with Tonal). Ko-fi takes no cut of one-off tips, needs no
