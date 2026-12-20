@@ -29,6 +29,7 @@ class FakeTonalClient:
     daily_error = None
     daily_days = None
     score_error = None
+    activity_pages = []
     catalog_calls = 0
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
@@ -149,6 +150,10 @@ class FakeTonalClient:
         return {"overallScore": 1377, "percentile": 98 if query_params else 99,
                 "distributionPoints": [{"score": 50, "yValue": 1.69}, {"score": 0, "yValue": 0.24}]}
 
+    def get_workout_activities(self, offset=0, limit=20):
+        FakeTonalClient.activity_pages.append(offset)
+        return self.get_all_workout_activities()[offset:offset + limit]
+
     def get_all_workout_activities(self):
         if FakeTonalClient.history_error:
             raise FakeTonalClient.history_error
@@ -168,6 +173,7 @@ class FakeTonalClient:
 
 @pytest.fixture(autouse=True)
 def fake_tonal(monkeypatch):
+    monkeypatch.setenv("TONALWEB_CACHE_DIR", "off")
     FakeTonalClient.instances = []
     FakeTonalClient.login_error = None
     FakeTonalClient.stats_error = None
@@ -180,6 +186,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
     FakeTonalClient.score_error = None
+    FakeTonalClient.activity_pages = []
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
 
@@ -769,3 +776,31 @@ def test_strength_page_has_the_score_section_and_dashboard_tile(client):
                    'id="family-grid"', 'id="bench-chart"', "strength-score.js"]:
         assert marker in page
     assert 'id="score-tile"' in client.get("/dashboard").text
+
+
+def test_fetch_pages_asks_for_pages_in_waves_and_stops_at_a_short_page():
+    from tonalweb.app import fetch_pages
+    rows = [{"id": i} for i in range(23)]
+    asked = []
+
+    def page(offset):
+        asked.append(offset)
+        return rows[offset:offset + 5]
+
+    assert fetch_pages(page, page_size=5, workers=3) == rows
+    assert sorted(asked) == [0, 5, 10, 15, 20, 25]
+
+
+def test_fetch_pages_drops_duplicates_and_reads_wrapped_pages():
+    from tonalweb.app import fetch_pages
+    pages = {0: {"data": [{"id": "a"}, {"id": "b"}]}, 2: [{"id": "b"}, {"id": "c"}], 4: []}
+    assert fetch_pages(lambda o: pages.get(o, []), page_size=2, workers=3) == [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+
+
+def test_movement_history_closes_every_client_it_opens(client, fake_tonal):
+    sign_in(client)
+    before = len(fake_tonal.instances)
+    client.get("/api/movement-history")
+    opened = fake_tonal.instances[before:]
+    assert len(opened) >= 2 and all(c.closed for c in opened)
+    assert 0 in fake_tonal.activity_pages
