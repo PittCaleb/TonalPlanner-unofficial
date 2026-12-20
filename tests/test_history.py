@@ -1,4 +1,4 @@
-from tonalweb.history import (build_movement_history, format_duration, local_datetime, movement_details,
+from tonalweb.history import (build_movement_history, calories_burned, format_duration, local_datetime, movement_details,
                               movement_info, performed_sets, set_summary, workout_detail)
 
 
@@ -161,6 +161,16 @@ def test_workout_detail_with_no_sets_or_numbers():
     assert detail["blocks"][0]["label"] == "Block 1"
     assert detail["date"] is None
     assert detail["regions"][0]["name"] == "Other"
+
+
+def test_calories_prefer_tonals_own_estimate():
+    assert calories_burned({"calories": [{"algorithm": "Tonal", "caloriesBurned": 223.76}]}) == 224
+    assert calories_burned({"calories": [{"algorithm": "AppleWatch", "caloriesBurned": 300},
+                                         {"algorithm": "Tonal", "caloriesBurned": 210.2}]}) == 210
+    assert calories_burned({"calories": [{"algorithm": "Other", "caloriesBurned": 99.6}]}) == 100
+    assert calories_burned({"calories": [{"algorithm": "Tonal", "caloriesBurned": 0}]}) is None
+    assert calories_burned({"calories": None}) is None and calories_burned({}) is None
+    assert workout_detail({"id": "w", "calories": [{"algorithm": "Tonal", "caloriesBurned": 46.8}]}, [])["calories"] == 47
 
 
 def test_format_duration():

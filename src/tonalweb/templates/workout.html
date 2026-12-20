@@ -41,6 +41,7 @@
       <div class="kpi"><span>Time</span><b>{{ duration(workout.duration) or "—" }}</b>
         {% if workout.activeDuration %}<small>{{ duration(workout.activeDuration) }} active</small>{% endif %}</div>
       <div class="kpi"><span>Volume (lbs)</span><b>{{ num(workout.volume) }}</b></div>
+      <div class="kpi"><span>Calories</span><b>{{ num(workout.calories) if workout.calories else "—" }}</b></div>
       <div class="kpi"><span>Movements</span><b>{{ workout.movementCount }}</b>
         <small>{{ workout.blocks | length }} block{{ "s" if workout.blocks | length != 1 }}</small></div>
       <div class="kpi"><span>Sets</span><b>{{ workout.sets }}</b></div>

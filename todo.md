@@ -32,7 +32,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Weight equivalency grid.** Tonal can tell you whether a weight would set a PR, and it adjusts the equivalent weight
   when you switch strength modes. Show a grid of equivalent weights for one lift across rep counts and strength modes
   (for example Standard, Eccentric, Chains). First, work out whether Tonal's conversion can be found or estimated.
-- **Calories on workouts.** Show calories on the workout pages and let the workouts table sort by them.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Outside TonalWeb
