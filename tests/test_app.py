@@ -78,7 +78,7 @@ class FakeTonalClient:
         return [
             {"id": "m-bench", "name": "Bench Press", "bodyRegionDisplay": "Upper", "pushPull": "Push",
              "muscleGroups": ["Chest", "Triceps"], "onMachineInfo": {"armAngle": "Low", "accessory": "Smart Bar"},
-             "descriptionHow": "Press the bar up.", "countReps": True},
+             "descriptionHow": "Press the bar up.", "countReps": True, "onMachine": True},
             {"id": "m-row", "name": "Bent Over Row", "bodyRegion": "Upper", "pushPull": "Pull", "muscleGroups": ["Lats"]},
         ]
 
@@ -412,7 +412,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="10"' in page.text
+    assert 'data-version="12"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -421,12 +421,12 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 10
+    assert data["version"] == 12
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
     assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0,
-                                  [[10, 80.0, [], 0.0], [8, 90.0, ["E"], 15.0]], False, False]]
+                                  [[10, 80.0, [], 0.0, 105.5, 0.0], [8, 90.0, ["E"], 15.0, 112.0, 0.0]], False, False]]
     row = next(m for m in data["movements"] if m["id"] == "m-row")
     assert row["sessions"] == []
     assert data["workouts"][0]["name"] == "Upper Body Burn"
@@ -540,7 +540,7 @@ def test_workouts_page_renders_the_table_shell(client):
     sign_in(client)
     page = client.get("/workouts").text
     assert 'id="workouts-table"' in page
-    assert 'data-version="10"' in page
+    assert 'data-version="12"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):
@@ -880,3 +880,17 @@ def test_movement_history_closes_every_client_it_opens(client, fake_tonal):
     opened = fake_tonal.instances[before:]
     assert len(opened) >= 2 and all(c.closed for c in opened)
     assert 0 in fake_tonal.activity_pages
+
+
+def test_movement_page_has_the_weight_grid_for_on_machine_movements(client):
+    sign_in(client)
+    page = client.get("/movements/m-bench").text
+    assert 'id="weight-grid"' in page
+    assert 'data-alternating="false"' in page
+    assert "/static/js/weight-grid.js" in page
+
+
+def test_movement_page_has_no_weight_grid_off_the_machine(client):
+    sign_in(client)
+    page = client.get("/movements/m-row").text
+    assert 'id="weight-grid"' not in page
