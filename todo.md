@@ -12,6 +12,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Custom builder: send to Tonal.** Push the current custom to Tonal as a custom workout. pytonal's
   build_workout_sets always sends `flex: False` today and takes one rep count per movement, so it needs Smart Flex and
   per-set reps first (a pytonal PR).
+- **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
+  attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Program library and search.**
   - a. Download a shared cache of all of Tonal's programs.
   - b. Find programs that include a chosen set of movements (at least 2).
