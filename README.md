@@ -13,8 +13,7 @@ live stats. The workout, history and movement views are next.
 
 ## How sign-in works
 
-TonalWeb never stores passwords or tokens (the only thing it keeps about a user is the sign-in log described under
-[Running it](#running-it)):
+TonalWeb never stores passwords or tokens:
 
 - The email and password are passed straight to Tonal's sign-in, used once, and dropped. It asks for no refresh
   token (`offline_access=False` in pytonal-unofficial).
@@ -44,9 +43,11 @@ export TONALWEB_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_ur
 ```
 
 `TONALWEB_DATA_DIR` is where the sign-in log goes (default `~/.local/share/tonalweb`). The log is
-`usage.sqlite3`, with one row per sign-in: the UTC time, the email used to sign in and the account's workout count.
-It holds no password, name or IP address. Open it with any SQLite tool, for example
-`sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT email), COUNT(*) FROM sign_ins"`.
+`usage.sqlite3`, with one row per sign-in: the UTC time, a salted HMAC of the sign-in email (lowercased) and the
+account's workout count. It holds no email, password, name or IP address, and is kept at mode 600. `tonalweb-usage`
+prints how many people have signed in; `tonalweb-usage --check someone@example.com` says whether, and when, that
+address has. Or open it with any SQLite tool:
+`sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT email_hash), COUNT(*) FROM sign_ins"`.
 Set `TONALWEB_DATA_DIR=off` to keep no log.
 
 `TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out

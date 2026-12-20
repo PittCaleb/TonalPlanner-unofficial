@@ -33,6 +33,7 @@ test = ["pytest", "httpx", "coverage"]
 
 [project.scripts]
 tonalweb = "tonalweb.cli:main"
+tonalweb-usage = "tonalweb.usage:main"
 
 [project.urls]
 Homepage = "https://github.com/PittCaleb/TonalWeb-unofficial"
