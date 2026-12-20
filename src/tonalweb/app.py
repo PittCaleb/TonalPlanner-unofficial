@@ -351,6 +351,43 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "strength.html", session=session)
 
+    @app.get("/volume", response_class=HTMLResponse)
+    def volume_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "volume.html", session=session)
+
+    @app.get("/api/volume-total")
+    def volume_total(request: Request):
+        """Tonal's lifetime volume and the projection to the next milestone (two quick requests)."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+
+        client = client_for(session)
+        try:
+            statistics = client.get_statistics()
+            daily = optional_list(client.get_daily_metrics, "Daily totals", PREDICTION_DAYS)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except (requests.RequestException, TonalApiError) as error:
+            logger.warning("Volume total could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+        finally:
+            client.close()
+
+        total = summarize(statistics, {}).get("volume")
+        if not isinstance(total, (int, float)) or total < 0:
+            return {"total": None, "step": None, "prediction": None}
+        step = milestone_step(total)
+        prediction = predict_milestone(total, daily, date.today(), step=step)
+        if prediction and prediction.get("date"):
+            prediction["date"] = prediction["date"].isoformat()
+        return {"total": round(total), "step": step, "prediction": prediction}
+
     @app.get("/calendar", response_class=HTMLResponse)
     def calendar_page(request: Request):
         session = current_session(request)
@@ -554,6 +591,13 @@ def all_custom_workouts(client: TonalClient, page_size: int = 100) -> list:
 
 PREDICTION_DAYS = 90
 MILESTONE_STEP = 1_000_000
+SMALL_MILESTONE_STEP = 500_000
+SMALL_MILESTONES_UNTIL = 3_000_000
+
+
+def milestone_step(total_volume: float) -> int:
+    """Milestones come every 500k lbs up to 3 million, then every million."""
+    return SMALL_MILESTONE_STEP if total_volume < SMALL_MILESTONES_UNTIL else MILESTONE_STEP
 
 
 def predict_milestone(total_volume: Any, daily: list, today: date, days: int = PREDICTION_DAYS,

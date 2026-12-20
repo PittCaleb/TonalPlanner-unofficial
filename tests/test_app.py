@@ -782,6 +782,52 @@ def test_strength_page_has_the_score_section_and_dashboard_tile(client):
     assert 'id="score-tile"' in client.get("/dashboard").text
 
 
+def test_volume_page_needs_sign_in_and_links_from_nav_and_dashboard(client, fake_tonal):
+    assert client.get("/volume").status_code == 303
+    assert client.get("/api/volume-total").status_code == 401
+    sign_in(client)
+    page = client.get("/volume").text
+    for marker in ['id="volume-app"', 'id="volume-chart"', 'id="volume-brush"', 'data-range="all"',
+                   'id="milestone-table"', "volume.js", "history-data.js", 'href="/volume"']:
+        assert marker in page
+    assert '<a href="/volume">See every milestone</a>' in client.get("/dashboard").text
+
+
+def test_volume_total_api_gives_tonals_total_and_the_projection(client, fake_tonal):
+    from datetime import date, timedelta
+    sign_in(client)
+    data = client.get("/api/volume-total").json()
+    assert fake_tonal.daily_days == 90
+    assert (data["total"], data["step"]) == (987654, 500_000)   # under 3 million: 500k milestones
+    p = data["prediction"]
+    assert p["target"] == 1_000_000 and p["volume_per_day"] == 100
+    assert p["date"] == (date.today() + timedelta(days=p["days_away"])).isoformat()
+
+
+def test_volume_total_api_without_daily_totals_still_gives_the_total(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.daily_error = requests.ConnectionError("down")
+    data = client.get("/api/volume-total").json()
+    assert data["total"] == 987654
+    assert data["prediction"] == {"target": 1_000_000, "days": 90, "date": None}
+
+
+def test_volume_total_api_reports_tonal_outage(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.stats_error = requests.ConnectionError("down")
+    response = client.get("/api/volume-total")
+    assert response.status_code == 502
+    assert response.json() == {"error": "tonal_unavailable"}
+
+
+def test_milestone_step_is_500k_until_3_million():
+    assert app_module.milestone_step(0) == 500_000
+    assert app_module.milestone_step(2_999_999) == 500_000
+    assert app_module.milestone_step(3_000_000) == 1_000_000
+    p = app_module.predict_milestone(2_600_000, [], __import__("datetime").date(2026, 12, 19), step=500_000)
+    assert p["target"] == 3_000_000
+
+
 def test_fetch_pages_asks_for_pages_in_waves_and_stops_at_a_short_page():
     from tonalweb.app import fetch_pages
     rows = [{"id": i} for i in range(23)]

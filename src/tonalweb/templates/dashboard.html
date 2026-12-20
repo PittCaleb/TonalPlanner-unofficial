@@ -58,7 +58,7 @@
             </svg>
             <p class="milestone-scale"><span>{{ "{:,}".format(floor) }}</span><b>{{ done }}%</b><span>{{ "{:,}".format(p.target) }}</span></p>
           </div>
-          <p class="milestone-note">Based on past {{ p.days }} days of activity{% if p.date %}: {{ p.workouts_per_week }} workouts a week{% if p.volume_per_workout %}, {{ "{:,}".format(p.volume_per_workout) }} lbs per workout on average{% endif %}{% endif %}.</p>
+          <p class="milestone-note">Based on past {{ p.days }} days of activity{% if p.date %}: {{ p.workouts_per_week }} workouts a week{% if p.volume_per_workout %}, {{ "{:,}".format(p.volume_per_workout) }} lbs per workout on average{% endif %}{% endif %}. <a href="/volume">See every milestone</a></p>
         </div>
       {% endif %}
       <p class="fine-print">Read live from Tonal just now. Nothing here was saved.</p>
