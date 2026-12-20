@@ -129,7 +129,8 @@
       var e = entries[i];
       var fromDay = prev ? dayNumber(prev.entry.t) : start;
       var days = dayNumber(e.t) - fromDay;
-      out.push({ target: target, entry: e, days: days, workouts: prev ? e.index - prev.entry.index : e.index + 1 });
+      out.push({ target: target, entry: e, days: days, workouts: prev ? e.index - prev.entry.index : e.index + 1,
+        lifted: e.cum - (prev ? prev.entry.cum : 0) });
       prev = out[out.length - 1];
       target = nextMilestone(target);
     }
@@ -148,6 +149,7 @@
       from: prev ? prev.target : 0,
       soFar: todayNumber() - (since ? dayNumber(since.t) : dayNumber(entries[0].t)),
       workouts: since ? last.index - since.index : last.index + 1,
+      lifted: last.cum - (since ? since.cum : 0),
       remaining: Math.max(0, target - last.cum)
     };
     if (prediction && prediction.date) {
@@ -481,7 +483,7 @@
       cell(tr, next.daysAway != null ? fmt(next.soFar) + " so far + " + fmt(next.daysAway) + " = " + fmt(next.soFar + next.daysAway)
         : fmt(next.soFar) + " so far", "col-num");
       cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + about " + fmt(next.moreWorkouts) : fmt(next.workouts) + " so far", "col-num");
-      cell(tr, next.perDay ? fmt(next.perDay) + " recently" : "\u2014", "col-num");
+      cell(tr, next.workouts ? fmt(next.lifted / next.workouts) + " so far" : "\u2014", "col-num");
       els.table.appendChild(tr);
     }
     state.milestones.slice().reverse().forEach(function (ms) {
@@ -490,7 +492,7 @@
       cell(row, link(ms.entry, fmtDate(ms.entry.t)));
       cell(row, fmt(ms.days), "col-num");
       cell(row, fmt(ms.workouts), "col-num");
-      cell(row, ms.days ? fmt(state.step / ms.days) : "\u2014", "col-num");
+      cell(row, ms.workouts ? fmt(ms.lifted / ms.workouts) : "\u2014", "col-num");
       els.table.appendChild(row);
     });
     els.intro.textContent = (state.step === SMALL_STEP ? "Every 500,000 lbs, until you pass 3 million; then every million. "
