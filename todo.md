@@ -12,6 +12,7 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ## TonalWeb
 
+- **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
 - **Muscle balance page.** A page showing how training is spread across muscle groups.
 - **Publish pytonal-unofficial to PyPI**, then remove TonalWeb's Strength Score workarounds:
   - the `limit=36500` history call
