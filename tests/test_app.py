@@ -1100,3 +1100,25 @@ def test_drop_last_needs_a_drop_set_and_two_sets(client, fake_tonal):
     assert draft_blocks(one, catalog)[0]["exercises"][0]["drop_set"] is True
     off = custom_draft(dropSet=False, dropLast=True)
     assert "drop_set" not in draft_blocks(off, catalog)[0]["exercises"][0]
+
+
+def test_custom_page_explains_the_modes_and_has_its_own_confirm(client):
+    sign_in(client)
+    page = client.get("/custom").text
+    assert 'id="modes-dialog"' in page and "data-open-modes" in page
+    for mode in ("Smart Flex", "Eccentric", "Chains", "Spotter", "Burnout", "Drop set", "60%"):
+        assert mode in page
+    assert 'id="confirm-dialog"' in page
+
+
+def test_builder_never_uses_the_browsers_confirm():
+    from pathlib import Path
+    script = (Path(app_module.__file__).parent / "static/js/custom.js").read_text()
+    assert "window.confirm" not in script
+
+
+def test_custom_page_title_is_plain(client):
+    sign_in(client)
+    page = client.get("/custom").text
+    title = page[page.index("<title>"):page.index("</title>")]
+    assert "<dialog" not in title and "Custom workout" in title

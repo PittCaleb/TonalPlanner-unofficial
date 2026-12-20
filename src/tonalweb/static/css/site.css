@@ -938,6 +938,32 @@ a.filter-link { text-decoration: none; }
 .custom-title-field input[aria-invalid="true"] { border-bottom-color: #ff6b6b; }
 .alert-ok { background: rgba(79, 209, 139, .1); border: 1px solid rgba(79, 209, 139, .45); color: #bff0d4; }
 .custom-note { margin: -16px 0 20px; max-width: 980px; }
+.custom-note .link-btn { font-size: inherit; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Dialogs (native <dialog>, styled like the rest of the site) */
+.tw-dialog {
+  width: min(440px, calc(100vw - 32px)); max-height: min(86vh, 900px); padding: 0; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+}
+.tw-dialog-wide { width: min(680px, calc(100vw - 32px)); }
+.tw-dialog::backdrop { background: rgba(5, 7, 10, .72); backdrop-filter: blur(2px); }
+.tw-dialog-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 0;
+}
+.tw-dialog-head h2 { margin: 0; font-size: 1.2rem; }
+.tw-dialog-body { padding: 10px 20px 4px; }
+.tw-dialog-body p { margin: 0 0 12px; }
+.tw-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 20px 18px; }
+.tw-dialog-danger #confirm-ok { background: #ff6b6b; color: #170404; }
+.modes-guide { padding-bottom: 18px; }
+.modes-guide h3 { margin: 18px 0 6px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.modes-guide h3 .muted { text-transform: none; letter-spacing: 0; }
+.modes-guide dl { margin: 0; display: grid; gap: 10px; }
+.modes-guide dt { font-weight: 800; }
+.modes-guide dd { margin: 2px 0 0; color: var(--muted); line-height: 1.5; }
+.modes-guide dd strong { color: var(--text); }
+.c-edit-head .link-btn { margin-left: 8px; font-size: .75rem; text-transform: none; letter-spacing: 0; }
 .custom-blocks { display: grid; gap: 18px; max-width: 980px; }
 .add-block {
   display: block; width: 100%; max-width: 980px; margin: 18px 0 40px; padding: 14px; border-radius: var(--radius);

@@ -51,6 +51,45 @@
   var sending = false;
   var lastSent = null;         // what was last sent from this page, to warn before sending the same thing twice
 
+  // ---- Dialogs: the modes guide and our own confirm (instead of the browser's) ----
+
+  var modesDialog = document.getElementById("modes-dialog");
+  var confirmDialog = document.getElementById("confirm-dialog");
+  var confirmResolve = null;
+
+  function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
+
+  // Resolves true for OK, false for Cancel, Escape or a click outside.
+  function askConfirm(opts) {
+    document.getElementById("confirm-title").textContent = opts.title;
+    document.getElementById("confirm-text").textContent = opts.text;
+    document.getElementById("confirm-ok").textContent = opts.ok || "OK";
+    document.getElementById("confirm-cancel").textContent = opts.cancel || "Cancel";
+    confirmDialog.classList.toggle("tw-dialog-danger", !!opts.danger);
+    confirmDialog.returnValue = "";
+    confirmDialog.showModal();
+    document.getElementById(opts.danger ? "confirm-cancel" : "confirm-ok").focus();
+    return new Promise(function (resolve) { confirmResolve = resolve; });
+  }
+
+  confirmDialog.addEventListener("close", function () {
+    if (confirmResolve) confirmResolve(confirmDialog.returnValue === "ok");
+    confirmResolve = null;
+  });
+
+  [modesDialog, confirmDialog].forEach(function (dialog) {
+    dialog.addEventListener("click", function (event) {
+      if (event.target.closest("[data-close]")) return dialog.close();
+      var r = dialog.getBoundingClientRect();   // a click on the backdrop lands on the dialog itself, outside its box
+      if (event.target === dialog && (event.clientX < r.left || event.clientX > r.right ||
+          event.clientY < r.top || event.clientY > r.bottom)) dialog.close("cancel");
+    });
+  });
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-open-modes]")) openModes();
+  });
+
   // ---- Helpers ----
 
   function make(tag, className, text) {
@@ -260,7 +299,11 @@
     warm.appendChild(make("span", "", "Add a warm-up set"));
     box.appendChild(warm);
 
-    box.appendChild(make("h4", "c-edit-head", "Weight modes (pick one)"));
+    var modesHead = make("h4", "c-edit-head", "Weight modes (pick one)");
+    var explain = button("link-btn", "What do these do?", null, null);
+    explain.setAttribute("data-open-modes", "");
+    modesHead.appendChild(explain);
+    box.appendChild(modesHead);
     box.appendChild(modeButtons(item, WEIGHT_MODES));
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
     box.appendChild(modeButtons(item, ASSIST_MODES));
@@ -445,11 +488,18 @@
     if (sendBlocker()) return renderSend();
     draft.title = els.title.value;   // don't lose a name typed in the last 250 ms
     var body = JSON.stringify(payload());
-    var question = lastSent === body
-      ? "You already sent this exact custom. Send \u201c" + title + "\u201d to Tonal again as a second copy?"
-      : "Send \u201c" + title + "\u201d to Tonal? It will appear in your Custom Workouts there.";
-    if (!window.confirm(question)) return;
+    var again = lastSent === body;
+    askConfirm({
+      title: again ? "Send it again?" : "Send to Tonal?",
+      text: again
+        ? "You already sent this exact custom. Sending \u201c" + title + "\u201d again makes a second copy on Tonal."
+        : "\u201c" + title + "\u201d will be saved to your Custom Workouts on Tonal. This draft stays here.",
+      ok: again ? "Send a copy" : "Send to Tonal"
+    }).then(function (yes) { if (yes) send(body); });
+  });
 
+  function send(body) {
+    if (sending) return;
     sending = true;
     els.sendResult.hidden = true;
     renderSend();
@@ -473,7 +523,7 @@
       })
       .catch(function (error) { showResult("error", error.message); })
       .finally(function () { sending = false; renderSend(); });
-  });
+  }
 
   // ---- Block and item actions ----
 
@@ -495,12 +545,21 @@
         draft.blocks.splice(to, 0, draft.blocks.splice(data.block, 1)[0]);
         return commit("Block moved to position " + (to + 1) + ".");
       }
-      case "block-delete":
-        if (block.items.length && !window.confirm("Delete Block " + (data.block + 1) + " and its " + block.items.length +
-            " movement" + (block.items.length === 1 ? "" : "s") + "?")) return;
-        draft.blocks.splice(data.block, 1);
-        if (!draft.blocks.length) draft.blocks.push(C.newBlock());
-        return commit("Block deleted.");
+      case "block-delete": {
+        var removeBlock = function () {
+          var at = draft.blocks.indexOf(block);
+          if (at < 0) return;
+          draft.blocks.splice(at, 1);
+          if (!draft.blocks.length) draft.blocks.push(C.newBlock());
+          commit("Block deleted.");
+        };
+        if (!block.items.length) return removeBlock();
+        return askConfirm({
+          title: "Delete Block " + (data.block + 1) + "?",
+          text: "Its " + block.items.length + " movement" + (block.items.length === 1 ? "" : "s") + " will be removed too.",
+          ok: "Delete block", danger: true
+        }).then(function (yes) { if (yes) removeBlock(); });
+      }
       case "toggle":
         open[item.id] = !open[item.id];
         return render();
@@ -556,11 +615,15 @@
     commit("Block " + draft.blocks.length + " added.");
   });
   els.clear.addEventListener("click", function () {
-    if (C.count(draft) && !window.confirm("Clear this custom and start over? This can't be undone.")) return;
-    draft = { title: "", blocks: [C.newBlock()] };
-    open = {};
-    eachSet = {};
-    commit("Started over.");
+    var clear = function () {
+      draft = { title: "", blocks: [C.newBlock()] };
+      open = {};
+      eachSet = {};
+      commit("Started over.");
+    };
+    if (!C.count(draft)) return clear();
+    askConfirm({ title: "Start over?", text: "This clears every block and movement in this custom. It can't be undone.",
+                 ok: "Start over", danger: true }).then(function (yes) { if (yes) clear(); });
   });
   var titleTimer = null;
   els.title.addEventListener("input", function () {
