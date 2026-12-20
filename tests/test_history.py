@@ -258,3 +258,8 @@ def test_warm_up_sets_do_not_count_toward_the_session_1rm():
     session = history["movements"][0]["sessions"][0]
     assert session[history["sessionColumns"].index("best1rm")] == 0
     assert workout_detail(activity, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 0
+
+
+def test_set_summary_marks_drop_sets_and_burnouts():
+    performed = performed_sets([{"repCount": 20, "dropSet": True, "burnout": True}])[0]
+    assert set_summary(performed)[2] == ["D", "B"]

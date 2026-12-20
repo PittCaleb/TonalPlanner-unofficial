@@ -13,14 +13,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 11
+DATA_VERSION = 12
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
                    "recovery"]
 
 # Set modes, in the order their badges are shown: (set field, badge code).
-SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
+SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("burnout", "B"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
 
 
 def _number(value: Any) -> float:

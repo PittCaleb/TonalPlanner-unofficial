@@ -256,7 +256,7 @@
 
   // ---- Sessions table ----
 
-  var MODE_NAMES = { W: "Warm-up", D: "Drop set", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
+  var MODE_NAMES = { W: "Warm-up", D: "Drop set", B: "Burnout", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
 
   // Each set as "10 @ 80" plus small mode badges, e.g. "8 @ 90 E", separated by commas.
   function setListCell(sets) {
