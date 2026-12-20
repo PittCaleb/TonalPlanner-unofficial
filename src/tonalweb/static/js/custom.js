@@ -114,7 +114,8 @@
   // ---- Icons: arm angle, attachment, bench (inline SVG, drawn with the text colour) ----
 
   var SVG = "http://www.w3.org/2000/svg";
-  var ARM_Y = { High: 5, Middle: 12, Low: 19 };
+  // Where the arm leaves the column and where its end points: High angles up, Middle straight out, Low down.
+  var ARM = { High: [7, 18, 3], Middle: [12, 20, 12], Low: [17, 18, 21] };
   var ACCESSORY_NAMES = { Handles: "Handles", StraightBar: "Smart bar", Rope: "Rope", PilatesLoops: "Pilates loops",
                           AnkleStraps: "Ankle straps" };
   var SHAPES = {
@@ -147,10 +148,10 @@
   }
 
   function armIcon(angle) {
-    var y = ARM_Y[angle];
-    if (!y) return null;
-    return svgIcon([["rect", { x: 3, y: 2, width: 4, height: 20, rx: 1.2 }], ["path", { d: "M7 " + y + "h12" }],
-                    ["circle", { cx: 20, cy: y, r: 2, fill: "currentColor" }]], "Arm angle: " + angle);
+    var a = ARM[angle];
+    if (!a) return null;
+    return svgIcon([["rect", { x: 3, y: 2, width: 4, height: 20, rx: 1.2 }], ["path", { d: "M7 " + a[0] + "L" + a[1] + " " + a[2] }],
+                    ["circle", { cx: a[1], cy: a[2], r: 2, fill: "currentColor" }]], "Arm angle: " + angle);
   }
 
   function accessoryIcon(accessory) {
