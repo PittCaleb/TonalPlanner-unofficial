@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Total lifted · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/volume.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="volume-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Volume</p>
+        <h1 class="dash-title">Total weight lifted</h1>
+        <p class="muted" id="volume-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="loading" id="volume-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. This usually takes a few seconds; long histories can take 10&ndash;15.</span>
+    </div>
+    <div class="alert alert-error" id="volume-error" hidden></div>
+
+    <div id="volume-body" hidden>
+      <div class="kpi-grid kpi-grid-wide" id="volume-kpis"></div>
+
+      <div class="score-bar volume-bar">
+        <div class="heat-years" role="group" aria-label="Date range" id="volume-ranges">
+          <button type="button" class="heat-year" data-range="30" aria-pressed="false">30 days</button>
+          <button type="button" class="heat-year" data-range="90" aria-pressed="false">90 days</button>
+          <button type="button" class="heat-year" data-range="365" aria-pressed="false">12 months</button>
+          <button type="button" class="heat-year" data-range="all" aria-pressed="true">All time</button>
+        </div>
+        <p class="muted score-span" id="volume-span"></p>
+      </div>
+      <div class="score-chart-wrap">
+        <svg class="score-chart" id="volume-chart" tabindex="0" role="img" aria-label="Total weight lifted over time"></svg>
+        <svg class="score-brush" id="volume-brush" aria-label="Drag to pick a date range"></svg>
+        <div class="chart-tooltip" id="volume-tooltip" role="tooltip" hidden></div>
+      </div>
+      <p class="table-hint strength-hint">The line is your running total, workout by workout; dashed lines mark each milestone.
+        Hover the chart, or focus it and use the arrow keys, to step through every workout; click to open it.
+        Drag the strip under the chart, or either end of it, to pick any dates.</p>
+
+      <h2 class="dash-sub">Milestones</h2>
+      <p class="muted score-note" id="milestone-intro"></p>
+      <div class="table-wrap">
+        <table class="data-table" id="milestone-table">
+          <thead>
+            <tr>
+              <th scope="col" class="plain">Milestone (lbs)</th>
+              <th scope="col" class="plain">Reached</th>
+              <th scope="col" class="plain col-num">Days to get there</th>
+              <th scope="col" class="plain col-num">Workouts</th>
+              <th scope="col" class="plain col-num">Lbs per workout</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="fine-print" id="volume-note"></p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

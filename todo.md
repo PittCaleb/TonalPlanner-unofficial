@@ -6,12 +6,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
 - **Muscle balance page.** A page showing how training is spread across muscle groups.
-- **Total weight lifted over time.** A chart of cumulative pounds lifted from the first workout to today. It uses the
-  same range buttons (above) and draggable window strip (below) as the Strength Score chart. Milestones:
-  - Under 3 million lb: the number of days between each 500k milestone (500k, 1M, 1.5M, …).
-  - Over 3 million lb: the number of days between each million.
-  - The million in progress: days so far, plus the projected days to the next million. Use the same projection as
-    the dashboard's milestone prediction.
 - **Custom program builder.** Build your own program, with per-movement notes, number of sets, reps, strength modes,
   warm-ups, blocks and so on.
 - **Program library and search.**
