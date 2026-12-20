@@ -32,7 +32,7 @@
   };
   var wrap = els.chart.parentNode;
 
-  var state = { entries: [], total: null, milestones: [], next: null, preset: "all", from: 0, to: 0, hover: -1 };
+  var state = { entries: [], total: null, step: SMALL_STEP, milestones: [], next: null, preset: "all", from: 0, to: 0, hover: -1 };
 
   // ---- Formatting ----
 
@@ -97,8 +97,10 @@
       }, function () { return null; });
   }
 
-  function step(value) { return value < SMALL_UNTIL ? SMALL_STEP : BIG_STEP; }
-  function nextMilestone(value) { var s = step(value); return (Math.floor(value / s) + 1) * s; }
+  // One step for the whole history, set by where you are now: every 500k until your total passes 3 million,
+  // then every million all the way back (no 500k milestones at all).
+  function stepFor(total) { return total < SMALL_UNTIL ? SMALL_STEP : BIG_STEP; }
+  function nextMilestone(value) { return (Math.floor(value / state.step) + 1) * state.step; }
 
   // Every workout with volume, oldest first, carrying the running total.
   function build(workouts, total) {
@@ -488,16 +490,15 @@
       cell(row, link(ms.entry, fmtDate(ms.entry.t)));
       cell(row, fmt(ms.days), "col-num");
       cell(row, fmt(ms.workouts), "col-num");
-      cell(row, ms.days ? fmt(stepBefore(ms.target) / ms.days) : "\u2014", "col-num");
+      cell(row, ms.days ? fmt(state.step / ms.days) : "\u2014", "col-num");
       els.table.appendChild(row);
     });
-    els.intro.textContent = "Every 500,000 lbs up to 3 million, then every million. Days and workouts count from the milestone " +
+    els.intro.textContent = (state.step === SMALL_STEP ? "Every 500,000 lbs, until you pass 3 million; then every million. "
+      : "Every million lbs. ") + "Days and workouts count from the milestone " +
       "before (the first from your first workout)" + (next && next.window ? "; the projection uses your pace over the past " +
       next.window + " days, as on the dashboard." : ".");
   }
 
-  // The size of the step that ends at this milestone: 500k up to 3 million, a million after.
-  function stepBefore(target) { return target <= SMALL_UNTIL ? SMALL_STEP : BIG_STEP; }
 
   // ---- Start ----
 
@@ -511,6 +512,7 @@
       return;
     }
     state.total = total;
+    state.step = stepFor(total != null ? total : state.entries[state.entries.length - 1].cum);
     state.milestones = milestonesOf(state.entries);
     state.next = inProgress(state.entries, state.milestones, totalData && totalData.prediction);
     var e = state.entries;
