@@ -45,11 +45,10 @@
 
     <h2>Counting sign-ins</h2>
     <p>So we can see how much TonalWeb is used, each sign-in adds one row to a small log on our server: the time,
-      a scrambled form of the email you signed in with, and how many workouts your account had. The scrambled form is
-      the same each time you sign in, so we can count how many different people use TonalWeb, and someone who already
-      knows your email could check whether it has been used here. But the log doesn't contain your email and can't
-      be read back into a list of who signed in. Your password, name and IP address are never in it, and neither is
-      anything about your workouts beyond that one number. It's never shared or sold.</p>
+      a scrambled form of the email you signed in with (a SHA-256 hash), and how many workouts your account had. The
+      log doesn't contain your email, and the hash can't be turned back into your email address. Your password, name
+      and IP address are never in it, and neither is anything about your workouts beyond that one number. It's never
+      shared or sold.</p>
 
     <h2>Server logs</h2>
     <p>Like most web servers, ours may record basic request information (the page requested, the time, and the
