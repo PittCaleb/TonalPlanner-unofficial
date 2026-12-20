@@ -8,8 +8,15 @@ It is built on [pytonal-unofficial](https://github.com/PittCaleb/pytonal-unoffic
 
 ## Status
 
-Early preview. There's a splash page, a privacy page, a pass-through sign-in, and a signed-in page showing a few
-live stats. The workout, history and movement views are next.
+Early preview. After a pass-through sign-in, you get:
+
+- a dashboard of headline stats and milestones
+- your workout history, a page for each workout, and a calendar view
+- every movement you've done, with its history and trends
+- your Strength Score over time, with Tonal's benchmarks
+- Tonal's coaches and programs, with the workouts in each program
+
+There's also a plain-language privacy page.
 
 ## How sign-in works
 

@@ -53,9 +53,10 @@ jobs:
           } > coverage-comment.md
           cat coverage-comment.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Shows as a "coverage" check with the % in the PR's checks list (and on the commit)
+      # Shows as a "coverage" check with the % in the PR's checks list (and on the commit).
+      # Skipped for forks, whose token can't write statuses.
       - name: Post coverage status
-        if: matrix.python-version == '3.14'
+        if: matrix.python-version == '3.14' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
