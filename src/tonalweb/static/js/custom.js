@@ -101,7 +101,6 @@
   }
 
   function modesText(item) {
-    if (isTimed(item)) return item.warmUp ? "Warm-up" : "";  // timed movements don't use the modes
     var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) { return m[1]; });
     if (item.warmUp) on.unshift("Warm-up");
     return on.join(" · ");
@@ -111,6 +110,70 @@
     draft = C.save(draft);   // C notifies, which re-renders
     if (announce) els.status.textContent = announce;
   }
+
+  // ---- Icons: arm angle, attachment, bench (inline SVG, drawn with the text colour) ----
+
+  var SVG = "http://www.w3.org/2000/svg";
+  var ARM_Y = { High: 5, Middle: 12, Low: 19 };
+  var ACCESSORY_NAMES = { Handles: "Handles", StraightBar: "Smart bar", Rope: "Rope", PilatesLoops: "Pilates loops",
+                          AnkleStraps: "Ankle straps" };
+  var SHAPES = {
+    Handles: [["path", { d: "M12 3 5 13M12 3l7 10" }], ["rect", { x: 3, y: 13, width: 18, height: 6, rx: 3 }]],
+    StraightBar: [["path", { d: "M2 14h20M7 14V6M17 14V6" }], ["rect", { x: 2, y: 11.5, width: 3, height: 5, rx: 1, fill: "currentColor" }],
+                  ["rect", { x: 19, y: 11.5, width: 3, height: 5, rx: 1, fill: "currentColor" }]],
+    Rope: [["path", { d: "M12 2v4M12 6c-1 5-4 8-6 12M12 6c1 5 4 8 6 12" }],
+           ["circle", { cx: 6, cy: 19.5, r: 2, fill: "currentColor" }], ["circle", { cx: 18, cy: 19.5, r: 2, fill: "currentColor" }]],
+    PilatesLoops: [["path", { d: "M12 2v4" }], ["ellipse", { cx: 12, cy: 13.5, rx: 8, ry: 6.5 }], ["ellipse", { cx: 12, cy: 13.5, rx: 4.5, ry: 3 }]],
+    AnkleStraps: [["path", { d: "M12 2v5" }], ["rect", { x: 5, y: 7, width: 14, height: 10, rx: 4 }], ["path", { d: "M5 12h14" }],
+                  ["rect", { x: 10, y: 9.5, width: 4, height: 5, rx: 1 }]],
+    Bench: [["rect", { x: 2, y: 8, width: 20, height: 4, rx: 1.5, fill: "currentColor" }], ["path", { d: "M6 12v8M18 12v8M3.5 20h5M15.5 20h5" }]]
+  };
+
+  function svgIcon(parts, label) {
+    var svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "mv-icon");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", label);
+    var title = document.createElementNS(SVG, "title");
+    title.textContent = label;
+    svg.appendChild(title);
+    parts.forEach(function (part) {
+      var el = document.createElementNS(SVG, part[0]);
+      Object.keys(part[1]).forEach(function (k) { el.setAttribute(k, part[1][k]); });
+      svg.appendChild(el);
+    });
+    return svg;
+  }
+
+  function armIcon(angle) {
+    var y = ARM_Y[angle];
+    if (!y) return null;
+    return svgIcon([["rect", { x: 3, y: 2, width: 4, height: 20, rx: 1.2 }], ["path", { d: "M7 " + y + "h12" }],
+                    ["circle", { cx: 20, cy: y, r: 2, fill: "currentColor" }]], "Arm angle: " + angle);
+  }
+
+  function accessoryIcon(accessory) {
+    var shape = SHAPES[accessory];
+    return shape ? svgIcon(shape, ACCESSORY_NAMES[accessory] || accessory) : null;
+  }
+
+  function benchIcon(m) { return m && m.bench ? svgIcon(SHAPES.Bench, "Uses the bench") : null; }
+
+  // Three fixed-width cells, so the icons line up down a block and in the picker.
+  function iconCells(m) {
+    var cells = [armIcon(m && m.armAngle), accessoryIcon(m && m.accessory), benchIcon(m)];
+    var fragment = document.createDocumentFragment();
+    cells.forEach(function (icon, i) {
+      var cell = make("span", "mv-cell mv-cell-" + ["arm", "acc", "bench"][i]);
+      if (icon) cell.appendChild(icon);
+      else if (i < 2 && m && m.onMachine === false) cell.title = "Off the machine";
+      fragment.appendChild(cell);
+    });
+    return fragment;
+  }
+
+  function disabledModes(item) { var m = movementOf(item); return (m && m.disabledModes) || []; }
 
   // ---- Rendering ----
 
@@ -129,13 +192,14 @@
     return wrap;
   }
 
-  function modeButtons(item, modes, disabled) {
+  function modeButtons(item, modes) {
+    var off = disabledModes(item);
     var row = make("div", "mode-row");
     modes.forEach(function (m) {
       var b = button("mode-btn", m[1], "mode", { item: item.id, mode: m[0] });
       b.setAttribute("aria-pressed", item[m[0]] ? "true" : "false");
       b.setAttribute("data-key", "mode:" + item.id + ":" + m[0]);
-      if (disabled) b.disabled = true;
+      if (off.indexOf(m[0]) >= 0) { b.disabled = true; b.title = "Tonal doesn't offer " + m[1] + " for this movement"; }
       row.appendChild(b);
     });
     return row;
@@ -187,10 +251,12 @@
     box.appendChild(warm);
 
     box.appendChild(make("h4", "c-edit-head", "Weight modes (pick one)"));
-    box.appendChild(modeButtons(item, WEIGHT_MODES, timed));
+    box.appendChild(modeButtons(item, WEIGHT_MODES));
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
-    box.appendChild(modeButtons(item, ASSIST_MODES, timed));
-    if (timed) box.appendChild(make("p", "muted small", "Timed movements run at a set resistance, without weight or assistance modes."));
+    box.appendChild(modeButtons(item, ASSIST_MODES));
+    var off = disabledModes(item);
+    if (off.length === 5) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
+    else if (off.length) box.appendChild(make("p", "muted small", "Greyed-out modes aren't offered for this movement on Tonal."));
     return box;
   }
 
@@ -214,6 +280,7 @@
     toggle.appendChild(sum);
     toggle.appendChild(make("span", "c-item-edit-hint", open[item.id] ? "Done ▴" : "Edit ▾"));
     row.appendChild(toggle);
+    row.appendChild(iconCells(movementOf(item)));
 
     var link = make("a", "c-item-link", "↗");
     link.href = "/movements/" + encodeURIComponent(item.movementId);
@@ -250,6 +317,14 @@
       { min: 1, max: C.MAX_SETS }));
     card.appendChild(sets);
 
+    if (block.items.length) {
+      var cols = make("div", "c-item-row c-cols");
+      cols.setAttribute("aria-hidden", "true");
+      cols.appendChild(make("span"));
+      cols.appendChild(make("span"));
+      ["Arm", "Attach", "Bench"].forEach(function (t) { cols.appendChild(make("span", "mv-cell", t)); });
+      card.appendChild(cols);
+    }
     var list = make("ul", "c-items");
     block.items.forEach(function (item) { list.appendChild(itemRow(item)); });
     card.appendChild(list);
@@ -260,7 +335,12 @@
   function render() {
     if (!ready) return;
     var fixed = false;
-    draft.blocks.forEach(function (b) { b.items.forEach(function (it) { if (fitTargets(it, b.sets)) fixed = true; }); });
+    draft.blocks.forEach(function (b) {
+      b.items.forEach(function (it) {
+        if (fitTargets(it, b.sets)) fixed = true;
+        disabledModes(it).forEach(function (mode) { if (it[mode]) { it[mode] = false; fixed = true; } });
+      });
+    });
     if (fixed && catalog) { draft = C.save(draft); return; }  // saving re-renders
 
     var focusKey = document.activeElement && document.activeElement.getAttribute("data-key");
@@ -546,9 +626,12 @@
       var a = make("a", "", m.name);
       a.href = "/movements/" + encodeURIComponent(m.id);
       text.appendChild(a);
-      var tags = [m.bodyRegion, m.pushPull, m.accessory, m.countReps ? "" : "Timed", m.isAlternating ? "Alternating" : ""];
+      var tags = [m.bodyRegion, m.pushPull, m.countReps ? "" : "Timed", m.isAlternating ? "Alternating" : ""];
       text.appendChild(make("span", "muted small", tags.filter(Boolean).join(" · ")));
       li.appendChild(text);
+      var icons = make("span", "picker-icons");
+      icons.appendChild(iconCells(m));
+      li.appendChild(icons);
       fragment.appendChild(li);
     });
     els.pickerList.replaceChildren(fragment);

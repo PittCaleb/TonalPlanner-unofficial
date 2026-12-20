@@ -78,7 +78,8 @@ class FakeTonalClient:
         return [
             {"id": "m-bench", "name": "Bench Press", "bodyRegionDisplay": "Upper", "pushPull": "Push",
              "muscleGroups": ["Chest", "Triceps"], "onMachineInfo": {"armAngle": "Low", "accessory": "Smart Bar"},
-             "descriptionHow": "Press the bar up.", "countReps": True, "onMachine": True},
+             "descriptionHow": "Press the bar up.", "countReps": True, "onMachine": True,
+             "offMachineAccessories": ["Bench"]},
             {"id": "m-row", "name": "Bent Over Row", "bodyRegion": "Upper", "pushPull": "Pull", "muscleGroups": ["Lats"]},
         ]
 
@@ -949,7 +950,18 @@ def test_movement_catalog_api_lists_movements_by_name(client):
     assert bench["countReps"] is True
     assert bench["isAlternating"] is False
     assert bench["accessory"] == "Smart Bar"
+    assert bench["bench"] is True
     assert "descriptionHow" not in bench
+
+
+def test_builder_movement_reports_modes_tonal_turns_off():
+    from tonalweb.history import builder_movement
+    on = builder_movement({"id": "a", "name": "Curl", "onMachineInfo": {"spotterDisabled": True, "chainsDisabled": False}})
+    assert on["disabledModes"] == ["spotter"]
+    assert on["bench"] is False
+    off = builder_movement({"id": "b", "name": "Plank", "offMachineAccessories": ["Mat"]})
+    assert off["disabledModes"] == ["flex", "eccentric", "chains", "spotter", "burnout"]
+    assert off["offMachine"] == ["Mat"]
 
 
 def test_movement_catalog_api_reports_tonal_errors(client, monkeypatch):
