@@ -2,6 +2,7 @@
 {% block title %}Custom workout · TonalWeb (unofficial){% endblock %}
 {% block head %}
   <script src="{{ url_for('static', path='/js/custom.js') }}" defer></script>
+
 {% endblock %}
 {% block content %}
 
@@ -12,25 +13,35 @@
         <p class="section-kicker">Custom workout builder</p>
         <label class="custom-title-field">
           <span class="visually-hidden">Workout name</span>
-          <input type="text" id="custom-title" maxlength="80" placeholder="Untitled custom" autocomplete="off">
+          <input type="text" id="custom-title" maxlength="80" placeholder="Name your custom" autocomplete="off"
+               aria-describedby="send-hint">
         </label>
         <p class="muted" id="custom-summary">Loading Tonal's movement library&hellip;</p>
-      </div>
-      <div class="custom-actions">
-        <button class="btn btn-ghost btn-small" type="button" id="add-block">+ Add block</button>
-        <button class="btn btn-ghost btn-small" type="button" id="clear-custom">Start over</button>
+        <div class="custom-side">
+          <div class="custom-actions">
+            <button class="btn btn-ghost btn-small" type="button" id="clear-custom">Start over</button>
+            <button class="btn btn-primary btn-small" type="button" id="send-custom" disabled>Send to Tonal</button>
+          </div>
+          <p class="muted small send-hint" id="send-hint"></p>
+        </div>
       </div>
     </div>
 
     <p class="fine-print custom-note">
-      This custom lives only in this browser until it's sent to Tonal, which isn't built yet. Add movements with the
+      This custom lives only in this browser until you send it to Tonal, which saves a copy to your Custom Workouts
+      there. Each send makes a new workout on Tonal. Add movements with the
       <span class="add-move add-move-static" aria-hidden="true">+</span> button next to any movement on TonalWeb, or
-      from the list below. <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
-      <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.
+      from the list below.<br>
+      <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
+      <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.<br>
+      <button class="link-btn" type="button" data-open-modes>What do the modes do?</button> TonalWeb can also put a
+      drop set on just the last set of a movement, which Tonal's app can't.
     </p>
     <div class="alert alert-error" id="catalog-error" hidden></div>
+    <div class="alert" id="send-result" role="status" aria-live="polite" hidden></div>
 
     <div id="blocks" class="custom-blocks" data-no-add></div>
+    <button class="add-block" type="button" id="add-block">+ Add block</button>
     <p class="visually-hidden" id="drag-status" role="status" aria-live="polite"></p>
 
     <section class="custom-picker" aria-labelledby="picker-title">
@@ -54,5 +65,71 @@
     </section>
   </div>
 </section>
+
+<dialog class="tw-dialog tw-dialog-wide" id="modes-dialog" aria-labelledby="modes-title">
+  <div class="tw-dialog-head">
+    <h2 id="modes-title">Weight and assistance modes</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  <div class="tw-dialog-body modes-guide">
+    <p class="muted">
+      Modes change what the weight does during a set. Pick them per movement in the builder; Tonal greys out any it
+      doesn't offer for a movement. These are summaries of how Tonal describes them; the percentages come from Tonal
+      and from the numbers Tonal records for your own sets.
+    </p>
+
+    <h3>Weight Modes <span class="muted small">(Only one active at a time)</span></h3>
+    <dl>
+      <dt>Standard weight</dt>
+      <dd>No mode: the same weight the whole way up and the whole way down, like a dumbbell.</dd>
+      <dt>Smart Flex</dt>
+      <dd>Tonal learns your strength curve for the movement in the first rep or two, then adds weight (up to about
+        25%) in the part of each rep where your muscles are strongest and takes it away where they're weakest.</dd>
+      <dt>Eccentric</dt>
+      <dd>The eccentric is the lowering half of a rep, when the muscle lengthens under load: letting the bar back
+        down, or the handles back to the arms. Muscles are stronger there, so Tonal makes that half about 25% heavier
+        than the lifting half. Often called heavy negatives.</dd>
+      <dt>Chains</dt>
+      <dd>Like hanging chains on a barbell: the weight builds as you pull the cable out, up to about 25% more at the
+        end of the movement, and eases off as the cable goes back in.</dd>
+    </dl>
+
+    <h3>Assistance Modes</h3>
+    <dl>
+      <dt>Spotter</dt>
+      <dd>A safety net, on by default. When Tonal senses you're stuck partway through a rep, it lowers the weight so
+        you can finish, then puts it back once you're moving at your normal speed.</dd>
+      <dt>Burnout</dt>
+      <dd>For high-rep or timed sets. When you stall, Tonal lowers the weight so you can keep going and finish all the
+        reps or the time, rather than stopping at failure. Like Spotter, it doesn't count against your Strength
+        Score.</dd>
+      <dt>Drop set</dt>
+      <dd>Tonal watches how fast you move, and as you near failure it drops the weight on its own and you keep
+        going, without a break, up to four drops in a set. In TonalWeb you choose which sets are drop sets:
+        <strong>every set</strong> of the movement (as in Tonal's app), or <strong>only the last set</strong> (tick
+        "Only the last set is a drop set"), so the earlier sets are regular and the last one drops, the way Tonal's
+        coach drop-set workouts do it. Spotter is off for the drop set itself.</dd>
+    </dl>
+
+    <h3>Warm-up set</h3>
+    <dl>
+      <dt>Add a warm-up set</dt>
+      <dd>One extra, lighter set before the movement's first working set, at 60% of your working weight, with the
+        same reps as the first set. It doesn't count toward the block's sets. Warm-ups go first in a block, so the
+        other movements wait for them.</dd>
+    </dl>
+  </div>
+</dialog>
+
+<dialog class="tw-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog">
+    <div class="tw-dialog-head"><h2 id="confirm-title"></h2></div>
+    <div class="tw-dialog-body"><p id="confirm-text"></p></div>
+    <div class="tw-dialog-actions">
+      <button class="btn btn-ghost btn-small" value="cancel" id="confirm-cancel">Cancel</button>
+      <button class="btn btn-primary btn-small" value="ok" id="confirm-ok">OK</button>
+    </div>
+  </form>
+</dialog>
 
 {% endblock %}

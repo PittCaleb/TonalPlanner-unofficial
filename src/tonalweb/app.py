@@ -15,9 +15,10 @@ from fastapi import BackgroundTasks, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient
+from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build_workout_sets
 
 from . import __version__
+from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
                       workout_detail)
@@ -81,12 +82,15 @@ def create_app(
         catalog: Optional[CatalogCache] = None,
         library: Optional[WorkoutLibrary] = None,
         usage: Optional[UsageLog] = None,
+        send_limiter: Optional[AttemptLimiter] = None,
 ) -> FastAPI:
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     codec = SessionCodec(secret_key)
     limiter = limiter or AttemptLimiter()
+    # Each send makes a new workout on the user's Tonal account; this stops a stuck button or script from piling up.
+    send_limiter = send_limiter or AttemptLimiter(max_attempts=20, window_seconds=600)
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
     catalog = catalog or CatalogCache()
     library = library or WorkoutLibrary(path=default_library_path())
@@ -490,6 +494,54 @@ def create_app(
         except requests.RequestException as error:
             logger.warning("Movement catalog could not reach Tonal: %s", type(error).__name__)
             return JSONResponse({"error": "tonal_unreachable"}, status_code=502)
+
+    @app.post("/api/custom/send")
+    async def send_custom(request: Request):
+        """Saves the builder's draft to the user's Tonal account as a new custom workout."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        # Only this site's own page may send: a JSON body plus a same-origin check (the cookie is SameSite=Lax too).
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"error": "bad_origin"}, status_code=403)
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "json_only"}, status_code=415)
+        try:
+            draft = await request.json()
+        except ValueError:
+            return JSONResponse({"error": "bad_draft", "message": "That custom couldn't be read."}, status_code=400)
+
+        client = client_for(session)
+        try:
+            title = clean_title(draft.get("title") if isinstance(draft, dict) else None)
+            blocks = draft_blocks(draft, catalog.get(client))
+            sets = build_workout_sets(blocks, catalog.get(client))
+            if not send_limiter.allow(session.user_id):
+                return JSONResponse({"error": "too_many", "message": "That's a lot of sends in a few minutes. "
+                                     "Wait a bit and try again."}, status_code=429)
+            created = client.create_custom_workout(title, sets)
+        except (DraftError, ValueError) as error:
+            return JSONResponse({"error": "bad_draft", "message": str(error)}, status_code=400)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except TonalApiError as error:
+            logger.warning("Tonal refused a custom workout: %s %s", error.status, (error.body or "")[:300])
+            return JSONResponse({"error": "tonal_refused", "status": error.status, "detail": (error.body or "")[:300],
+                                 "message": "Tonal didn't accept this custom (" + str(error.status) + ")."},
+                                status_code=502)
+        except requests.RequestException as error:
+            logger.warning("Custom workout could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't reach Tonal. "
+                                 "Nothing was sent; try again in a minute."}, status_code=502)
+        finally:
+            client.close()
+
+        workout_id = created.get("id") if isinstance(created, dict) else None
+        logger.info("Custom workout sent: %d sets", len(sets))
+        return {"id": workout_id, "title": title, "sets": len(sets)}
 
     @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
     def workout_page(request: Request, activity_id: str):

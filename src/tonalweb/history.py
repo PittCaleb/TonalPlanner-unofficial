@@ -102,6 +102,7 @@ MODE_FLAGS = {
     "chains": "chainsDisabled",
     "spotter": "spotterDisabled",
     "burnout": "burnoutDisabled",
+    "dropSet": "dropSetsDisabled",
 }
 
 

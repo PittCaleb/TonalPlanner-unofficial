@@ -11,7 +11,7 @@
   var SECONDS = { min: 5, max: 300, step: 5, fallback: 30 };
   var PICKER_PAGE = 60;
   var WEIGHT_MODES = [["flex", "Smart Flex"], ["eccentric", "Eccentric"], ["chains", "Chains"]];
-  var ASSIST_MODES = [["spotter", "Spotter"], ["burnout", "Burnout"]];
+  var ASSIST_MODES = [["spotter", "Spotter"], ["burnout", "Burnout"], ["dropSet", "Drop set"]];
 
   var els = {
     title: document.getElementById("custom-title"),
@@ -19,6 +19,9 @@
     blocks: document.getElementById("blocks"),
     addBlock: document.getElementById("add-block"),
     clear: document.getElementById("clear-custom"),
+    send: document.getElementById("send-custom"),
+    sendHint: document.getElementById("send-hint"),
+    sendResult: document.getElementById("send-result"),
     error: document.getElementById("catalog-error"),
     status: document.getElementById("drag-status"),
     pickerList: document.getElementById("picker-list"),
@@ -45,6 +48,53 @@
   var fresh = null;            // item id just added, to flash it
   var pickerLimit = PICKER_PAGE;
   var targetBlockId = "";      // "" means the last block
+  var sending = false;
+  var lastSent = null;         // what was last sent from this page, to warn before sending the same thing twice
+
+  // ---- Dialogs: the modes guide and our own confirm (instead of the browser's) ----
+
+  var modesDialog = document.getElementById("modes-dialog");
+  var confirmDialog = document.getElementById("confirm-dialog");
+  var confirmResolve = null;
+
+  function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
+
+  // Resolves true for OK, false for Cancel, Escape or a click outside. opts.text is a string, or a list of strings,
+  // "\n" for a line break and { name: "…" } parts, which show a custom's name in bold accent instead of in quotes.
+  function askConfirm(opts) {
+    document.getElementById("confirm-title").textContent = opts.title;
+    var text = document.getElementById("confirm-text");
+    text.replaceChildren();
+    [].concat(opts.text).forEach(function (part) {
+      if (part === "\n") text.appendChild(document.createElement("br"));
+      else text.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
+    });
+    document.getElementById("confirm-ok").textContent = opts.ok || "OK";
+    document.getElementById("confirm-cancel").textContent = opts.cancel || "Cancel";
+    confirmDialog.classList.toggle("tw-dialog-danger", !!opts.danger);
+    confirmDialog.returnValue = "";
+    confirmDialog.showModal();
+    document.getElementById(opts.danger || opts.focusCancel ? "confirm-cancel" : "confirm-ok").focus();
+    return new Promise(function (resolve) { confirmResolve = resolve; });
+  }
+
+  confirmDialog.addEventListener("close", function () {
+    if (confirmResolve) confirmResolve(confirmDialog.returnValue === "ok");
+    confirmResolve = null;
+  });
+
+  [modesDialog, confirmDialog].forEach(function (dialog) {
+    dialog.addEventListener("click", function (event) {
+      if (event.target.closest("[data-close]")) return dialog.close();
+      var r = dialog.getBoundingClientRect();   // a click on the backdrop lands on the dialog itself, outside its box
+      if (event.target === dialog && (event.clientX < r.left || event.clientX > r.right ||
+          event.clientY < r.top || event.clientY > r.bottom)) dialog.close("cancel");
+    });
+  });
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-open-modes]")) openModes();
+  });
 
   // ---- Helpers ----
 
@@ -100,8 +150,12 @@
     return (same ? t.length + " × " + t[0] : t.join(" / ")) + " " + unit(item);
   }
 
+  function dropLastOnly(item) { return !!(item.dropSet && item.dropLast && item.targets && item.targets.length > 1); }
+
   function modesText(item) {
-    var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) { return m[1]; });
+    var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) {
+      return m[0] === "dropSet" && dropLastOnly(item) ? "Drop set (last set)" : m[1];
+    });
     if (item.warmUp) on.unshift("Warm-up");
     return on.join(" · ");
   }
@@ -251,12 +305,33 @@
     warm.appendChild(make("span", "", "Add a warm-up set"));
     box.appendChild(warm);
 
-    box.appendChild(make("h4", "c-edit-head", "Weight modes (pick one)"));
+    var modesHead = make("h4", "c-edit-head", "Weight modes (only one active at a time)");
+    var explain = button("link-btn", "What do these do?", null, null);
+    explain.setAttribute("data-open-modes", "");
+    modesHead.appendChild(explain);
+    box.appendChild(modesHead);
     box.appendChild(modeButtons(item, WEIGHT_MODES));
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
     box.appendChild(modeButtons(item, ASSIST_MODES));
+    if (item.dropSet && t.length > 1) {
+      var last = make("label", "c-edit-row c-check");
+      var lastCheck = make("input");
+      lastCheck.type = "checkbox";
+      lastCheck.checked = !!item.dropLast;
+      lastCheck.setAttribute("data-action", "droplast");
+      lastCheck.setAttribute("data-item", item.id);
+      lastCheck.setAttribute("data-key", "droplast:" + item.id);
+      last.appendChild(lastCheck);
+      last.appendChild(make("span", "", "Only the last set is a drop set (set" + (t.length > 2 ? "s 1–" + (t.length - 1) : " 1") +
+        " regular, then set " + t.length + " drops)"));
+      box.appendChild(last);
+      if (item.dropLast && item.spotter) {
+        box.appendChild(make("p", "muted small", "Spotter stays on for the regular sets and is off for the drop set, " +
+          "as in Tonal's own drop-set workouts."));
+      }
+    }
     var off = disabledModes(item);
-    if (off.length === 5) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
+    if (off.length === WEIGHT_MODES.length + ASSIST_MODES.length) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
     else if (off.length) box.appendChild(make("p", "muted small", "Greyed-out modes aren't offered for this movement on Tonal."));
     return box;
   }
@@ -364,6 +439,108 @@
         (draft.blocks.length === 1 ? "" : "s") + " · " + totalSets + " sets in all"
       : "No movements yet. Add some below, or with the + next to any movement on TonalWeb.";
     renderTargets();
+    renderSend();
+  }
+
+  // ---- Sending to Tonal ----
+
+  function currentTitle() { return els.title.value.replace(/\s+/g, " ").trim(); }
+
+  function sendBlocker() {
+    if (!catalog) return "Waiting for Tonal's movement library.";
+    if (!C.count(draft)) return "Add a movement to send this custom to Tonal.";
+    if (!currentTitle()) return "Name your custom to send it to Tonal.";
+    return "";
+  }
+
+  function renderSend() {
+    var why = sending ? "Sending…" : sendBlocker();
+    els.send.disabled = sending || !!why;
+    els.send.textContent = sending ? "Sending…" : "Send to Tonal";
+    els.sendHint.textContent = why === "Sending…" ? "" : why;
+    if (currentTitle()) els.title.removeAttribute("aria-invalid");
+  }
+
+  function showResult(kind, text, note) {
+    els.sendResult.className = "alert " + (kind === "ok" ? "alert-ok" : "alert-error");
+    els.sendResult.replaceChildren();
+    [].concat(text).forEach(function (part) {
+      els.sendResult.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
+    });
+    if (note) els.sendResult.appendChild(make("span", "alert-note", note));
+    els.sendResult.hidden = false;
+  }
+
+  function payload() {
+    return {
+      title: currentTitle(),
+      blocks: draft.blocks.map(function (b) {
+        return {
+          sets: b.sets,
+          items: b.items.map(function (it) {
+            return { movementId: it.movementId, name: it.name, targets: it.targets, warmUp: !!it.warmUp,
+                     flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains, spotter: !!it.spotter,
+                     burnout: !!it.burnout, dropSet: !!it.dropSet, dropLast: !!it.dropLast };
+          })
+        };
+      })
+    };
+  }
+
+  els.send.addEventListener("click", function () {
+    if (sending) return;
+    var title = currentTitle();
+    if (!title) {
+      els.title.setAttribute("aria-invalid", "true");
+      els.title.focus();
+      return renderSend();
+    }
+    if (sendBlocker()) return renderSend();
+    draft.title = els.title.value;   // don't lose a name typed in the last 250 ms
+    var body = JSON.stringify(payload());
+    var again = lastSent === body;
+    askConfirm({
+      title: again ? "Send it again?" : "Send to Tonal?",
+      text: again
+        ? ["You already sent this exact custom. Sending ", { name: title }, " again makes a second copy on Tonal."]
+        : [{ name: title }, " will be saved to your Custom Workouts on Tonal."],
+      ok: again ? "Send a copy" : "Send to Tonal"
+    }).then(function (yes) { if (yes) send(body); });
+  });
+
+  function send(body) {
+    if (sending) return;
+    sending = true;
+    els.sendResult.hidden = true;
+    renderSend();
+    fetch("/api/custom/send", { method: "POST", credentials: "same-origin",
+                                 headers: { "Content-Type": "application/json", Accept: "application/json" }, body: body })
+      .then(function (response) {
+        if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) {
+            var message = data.message || "Something went wrong. Nothing was sent; try again in a minute.";
+            if (data.detail) message += " Tonal said: " + data.detail;
+            throw new Error(message);
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        lastSent = body;
+        showResult("ok", ["Sent ", { name: data.title }, " to Tonal (" + data.sets + " sets). " +
+          "Find it in your Custom Workouts on Tonal."],
+          "You may need to refresh the Tonal app for it to appear.");
+        // It's safe on Tonal now: offer a clean slate, but keeping it (to tweak and send again) is the default.
+        return askConfirm({
+          title: "Sent to Tonal",
+          text: [{ name: data.title }, " is in your Custom Workouts on Tonal.", "\n",
+                 "Start a new custom, or keep this one to change it and send it again?"],
+          ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+        }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
+      })
+      .catch(function (error) { showResult("error", error.message); })
+      .finally(function () { sending = false; renderSend(); });
   }
 
   // ---- Block and item actions ----
@@ -386,12 +563,21 @@
         draft.blocks.splice(to, 0, draft.blocks.splice(data.block, 1)[0]);
         return commit("Block moved to position " + (to + 1) + ".");
       }
-      case "block-delete":
-        if (block.items.length && !window.confirm("Delete Block " + (data.block + 1) + " and its " + block.items.length +
-            " movement" + (block.items.length === 1 ? "" : "s") + "?")) return;
-        draft.blocks.splice(data.block, 1);
-        if (!draft.blocks.length) draft.blocks.push(C.newBlock());
-        return commit("Block deleted.");
+      case "block-delete": {
+        var removeBlock = function () {
+          var at = draft.blocks.indexOf(block);
+          if (at < 0) return;
+          draft.blocks.splice(at, 1);
+          if (!draft.blocks.length) draft.blocks.push(C.newBlock());
+          commit("Block deleted.");
+        };
+        if (!block.items.length) return removeBlock();
+        return askConfirm({
+          title: "Delete Block " + (data.block + 1) + "?",
+          text: "Its " + block.items.length + " movement" + (block.items.length === 1 ? "" : "s") + " will be removed too.",
+          ok: "Delete block", danger: true
+        }).then(function (yes) { if (yes) removeBlock(); });
+      }
       case "toggle":
         open[item.id] = !open[item.id];
         return render();
@@ -421,6 +607,7 @@
           WEIGHT_MODES.forEach(function (m) { item[m[0]] = false; });
         }
         item[mode] = turnOn;
+        if (mode === "dropSet" && turnOn) item.dropLast = true;   // the usual pattern: regular sets, then the drop
         return commit();
       }
     }
@@ -432,24 +619,37 @@
   });
   els.blocks.addEventListener("change", function (event) {
     var el = event.target;
-    if (el.getAttribute("data-action") !== "warmup") return;
+    var action = el.getAttribute("data-action");
+    if (action !== "warmup" && action !== "droplast") return;
     var found = findItem(el.getAttribute("data-item"));
-    if (found) { found.item.warmUp = el.checked; commit(); }
+    if (!found) return;
+    if (action === "warmup") found.item.warmUp = el.checked;
+    else found.item.dropLast = el.checked;
+    commit();
   });
 
   els.addBlock.addEventListener("click", function () {
     draft.blocks.push(C.newBlock(draft.blocks[draft.blocks.length - 1].sets));
     commit("Block " + draft.blocks.length + " added.");
   });
-  els.clear.addEventListener("click", function () {
-    if (C.count(draft) && !window.confirm("Clear this custom and start over? This can't be undone.")) return;
+  function startOver(announce) {
+    clearTimeout(titleTimer);
     draft = { title: "", blocks: [C.newBlock()] };
     open = {};
     eachSet = {};
-    commit("Started over.");
+    lastSent = null;
+    els.title.value = "";
+    commit(announce);
+  }
+
+  els.clear.addEventListener("click", function () {
+    if (!C.count(draft)) return startOver("Started over.");
+    askConfirm({ title: "Start over?", text: "This clears every block and movement in this custom. It can't be undone.",
+                 ok: "Start over", danger: true }).then(function (yes) { if (yes) startOver("Started over."); });
   });
   var titleTimer = null;
   els.title.addEventListener("input", function () {
+    renderSend();
     clearTimeout(titleTimer);
     titleTimer = setTimeout(function () { draft.title = els.title.value; commit(); }, 250);
   });

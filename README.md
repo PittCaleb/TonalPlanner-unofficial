@@ -17,8 +17,35 @@ Early preview. After a pass-through sign-in, you get:
 - your total weight lifted over time, with how long each milestone took and when you'll reach the next
 - your muscle balance: where your sets or volume go, opposing pairs like push vs pull, muscles you haven't trained lately, and each muscle's share month by month
 - Tonal's coaches and programs, with the workouts in each program
+- a custom workout builder that sends straight to your Tonal (see below)
 
 There's also a plain-language privacy page.
+
+## Custom workout builder
+
+Build a custom workout at `/custom`, then press **Send to Tonal** to save it to your Custom Workouts on Tonal. Add
+movements with the + next to any movement on TonalWeb or from the builder's list; drag them between blocks. A
+custom needs a name before it can be sent. The draft lives only in your browser and stays there after sending.
+
+For each movement you can set:
+
+- **Reps or seconds per set**, the same for every set or different set by set.
+- **A warm-up set:** one lighter set (60% of the working weight) before the first working set.
+- **One weight mode:**
+  - **Smart Flex** adds weight (up to about 25%) where you're strongest in each rep.
+  - **Eccentric** makes the lowering half of each rep about 25% heavier.
+  - **Chains** builds the weight as you pull the cable out, up to about 25% more.
+- **Assistance modes:**
+  - **Spotter** (on by default) lowers the weight when you get stuck mid-rep.
+  - **Burnout** lowers it when you stall, so you can finish a high-rep or timed set.
+  - **Drop set** drops the weight automatically as you near failure, and you keep going.
+
+**Drop set on the last set only.** Tonal's app can only make every set of a movement a drop set. In TonalWeb you can
+also tick "Only the last set is a drop set": the earlier sets are regular and the last one drops, the way Tonal's
+own coach drop-set workouts are built. For example, Barbell Chinup for 2 sets is one regular set of 8, then a drop set.
+
+Modes Tonal doesn't offer for a movement are greyed out. **What do the modes do?** on the builder page explains each
+one.
 
 ## How sign-in works
 
