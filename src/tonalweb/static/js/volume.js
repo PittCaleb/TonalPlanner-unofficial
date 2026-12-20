@@ -480,10 +480,11 @@
       name.appendChild(el("em", "tag-inline", "in progress"));
       cell(tr, name);
       cell(tr, next.date ? "Projected " + fmtDate(next.date) : fmt(next.remaining) + " lbs to go");
-      cell(tr, next.daysAway != null ? fmt(next.soFar) + " so far + " + fmt(next.daysAway) + " = " + fmt(next.soFar + next.daysAway)
-        : fmt(next.soFar) + " so far", "col-num");
-      cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + about " + fmt(next.moreWorkouts) : fmt(next.workouts) + " so far", "col-num");
-      cell(tr, next.workouts ? fmt(next.lifted / next.workouts) + " so far" : "\u2014", "col-num");
+      // So far, plus the projection marked with ~ when there is one.
+      cell(tr, next.daysAway != null ? fmt(next.soFar) + " + ~" + fmt(next.daysAway) + " = ~" + fmt(next.soFar + next.daysAway)
+        : fmt(next.soFar), "col-num");
+      cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + ~" + fmt(next.moreWorkouts) : fmt(next.workouts), "col-num");
+      cell(tr, next.workouts ? fmt(next.lifted / next.workouts) : "\u2014", "col-num");
       els.table.appendChild(tr);
     }
     state.milestones.slice().reverse().forEach(function (ms) {
