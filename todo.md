@@ -16,8 +16,9 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   - a. Download a shared cache of all of Tonal's programs.
   - b. Find programs that include a chosen set of movements (at least 2).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
-- **Tip jar.** A low-key way for people who like the site to chip in, such as a link to a tip page (Ko-fi, Buy Me a
-  Coffee or similar) in the footer or on the about page.
+- **Tip jar (Ko-fi).** A low-key Ko-fi link in the footer or on the about page, worded as helping cover hosting
+  fees (not as paying for the app, to keep it low-profile with Tonal). Ko-fi takes no cut of one-off tips, needs no
+  account to tip, and keeps Caleb's real name off the page.
 
 ## Outside TonalWeb
 

@@ -980,6 +980,9 @@ a.filter-link { text-decoration: none; }
 .c-item-name { font-weight: 700; }
 .c-item-sum { color: var(--muted); font-size: .9rem; }
 .c-item-modes { color: var(--accent); }
+.c-item-edit-hint { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.c-item-toggle:hover .c-item-edit-hint, .c-item.is-open .c-item-edit-hint { color: var(--accent); }
+.custom-note strong { color: var(--text); }
 .c-item-link { padding: 6px 8px; color: var(--muted); }
 .c-item-link:hover { color: var(--accent); text-decoration: none; }
 .c-item-remove { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 1.2rem; cursor: pointer; }

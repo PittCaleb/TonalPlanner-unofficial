@@ -101,6 +101,7 @@
   }
 
   function modesText(item) {
+    if (isTimed(item)) return item.warmUp ? "Warm-up" : "";  // timed movements don't use the modes
     var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) { return m[1]; });
     if (item.warmUp) on.unshift("Warm-up");
     return on.join(" · ");
@@ -185,7 +186,7 @@
     warm.appendChild(make("span", "", "Add a warm-up set"));
     box.appendChild(warm);
 
-    box.appendChild(make("h4", "c-edit-head", "Weight modes"));
+    box.appendChild(make("h4", "c-edit-head", "Weight modes (pick one)"));
     box.appendChild(modeButtons(item, WEIGHT_MODES, timed));
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
     box.appendChild(modeButtons(item, ASSIST_MODES, timed));
@@ -211,6 +212,7 @@
     var modes = modesText(item);
     if (modes) sum.appendChild(make("span", "c-item-modes", " · " + modes));
     toggle.appendChild(sum);
+    toggle.appendChild(make("span", "c-item-edit-hint", open[item.id] ? "Done ▴" : "Edit ▾"));
     row.appendChild(toggle);
 
     var link = make("a", "c-item-link", "↗");
@@ -332,7 +334,12 @@
       }
       case "mode": {
         var mode = el.getAttribute("data-mode");
-        item[mode] = !item[mode];
+        var turnOn = !item[mode];
+        // Tonal allows one weight mode at a time: picking one turns the others off.
+        if (turnOn && WEIGHT_MODES.some(function (m) { return m[0] === mode; })) {
+          WEIGHT_MODES.forEach(function (m) { item[m[0]] = false; });
+        }
+        item[mode] = turnOn;
         return commit();
       }
     }
@@ -547,7 +554,7 @@
     els.pickerList.replaceChildren(fragment);
     els.pickerCount.textContent = rows.length + " of " + catalogList.length + " movements";
     els.pickerMore.hidden = rows.length <= pickerLimit;
-    els.pickerMore.textContent = "Show more (" + (rows.length - pickerLimit) + " left)";
+    els.pickerMore.textContent = "Show more (" + Math.max(0, rows.length - pickerLimit) + " left)";
   }
 
   els.pickerList.addEventListener("click", function (event) {

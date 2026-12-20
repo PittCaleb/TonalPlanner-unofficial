@@ -37,6 +37,9 @@
           warmUp: !!it.warmUp, flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains,
           spotter: !!it.spotter, burnout: !!it.burnout
         });
+        // One weight mode at a time, as on Tonal: an older draft with several keeps the first.
+        var item = block.items[block.items.length - 1], seen = false;
+        ["flex", "eccentric", "chains"].forEach(function (m) { if (item[m]) { if (seen) item[m] = false; seen = true; } });
       });
       clean.blocks.push(block);
     });
@@ -69,7 +72,8 @@
   function add(movementId, name, blockIndex) {
     var draft = load();
     var index = typeof blockIndex === "number" && draft.blocks[blockIndex] ? blockIndex : draft.blocks.length - 1;
-    draft.blocks[index].items.push({ id: uid(), movementId: movementId, name: name, targets: null });
+    // Spotter starts on for every new movement (Caleb's default); it can be turned off per movement.
+    draft.blocks[index].items.push({ id: uid(), movementId: movementId, name: name, targets: null, spotter: true });
     save(draft);
     return index;
   }
