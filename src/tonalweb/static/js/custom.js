@@ -305,7 +305,7 @@
     warm.appendChild(make("span", "", "Add a warm-up set"));
     box.appendChild(warm);
 
-    var modesHead = make("h4", "c-edit-head", "Weight modes (pick one)");
+    var modesHead = make("h4", "c-edit-head", "Weight modes (only one active at a time)");
     var explain = button("link-btn", "What do these do?", null, null);
     explain.setAttribute("data-open-modes", "");
     modesHead.appendChild(explain);
