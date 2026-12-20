@@ -9,6 +9,7 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   - personal data: email, Tonal user ID, real workout data in tests, fixtures or commits
   - Tonal branding
   - README and license
+- **Make the TonalWeb repo public**, once the audit is done.
 
 ## TonalWeb
 
@@ -41,3 +42,7 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   - Project bandwidth to the end of the billing cycle from the past 7 days, and alert early if it may go over the
     plan's limit.
   - Send a daily email that also reports the number of sessions on the Front Page Frenzy game and on TonalWeb.
+
+## Getting the word out
+
+- **Advertise TonalWeb in the Facebook group**, once it's deployed and public.
