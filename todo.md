@@ -4,12 +4,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ## Before going public
 
-- **Pre-publication audit.** Before the repo goes public, review the whole git history, not just the current files:
-  - secrets: session key, Tonal client ID, `.env`
-  - personal data: email, Tonal user ID, real workout data in tests, fixtures or commits
-  - Tonal branding
-  - README and license
-- **Make the TonalWeb repo public**, once the audit is done.
+- **Make the TonalWeb repo public.** The audit is done. Afterwards, check that the rulesets (PR required, CI checks
+  required) are enforced; GitHub doesn't apply them to a free private repo.
 
 ## TonalWeb
 
