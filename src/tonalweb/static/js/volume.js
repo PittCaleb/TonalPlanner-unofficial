@@ -153,6 +153,7 @@
       row.date = Date.parse(prediction.date + "T00:00:00Z");
       row.moreWorkouts = prediction.more_workouts;
       row.perDay = prediction.volume_per_day;
+      row.perWorkout = prediction.volume_per_workout;
       row.perWeek = prediction.workouts_per_week;
       row.window = prediction.days;
     } else if (prediction) {
@@ -198,8 +199,8 @@
       kpi("Next milestone", short(next.target), next.date ? "Projected " + fmtDate(next.date) + " \u00b7 " +
         (next.daysAway <= 1 ? "any day now" : "in " + plural(next.daysAway, "day", "days")) :
         fmt(next.remaining) + " lbs to go"),
-      kpi("Recent pace (lbs a day)", next.perDay ? fmt(next.perDay) : "\u2014", next.perDay ? "past " + next.window + " days \u00b7 " +
-        next.perWeek + " workouts a week" : "no workouts in the past " + (next.window || 90) + " days")
+      kpi("Recent pace (lbs per workout)", next.perWorkout ? fmt(next.perWorkout) : "\u2014", next.perWorkout ? "past " + next.window +
+        " days \u00b7 " + next.perWeek + " workouts a week" : "no workouts in the past " + (next.window || 90) + " days")
     );
     var days = Math.round((state.to - state.from) / DAY);
     els.span.textContent = fmtDate(state.from) + " \u2013 " + fmtDate(state.to) + " \u00b7 " +
