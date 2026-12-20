@@ -90,4 +90,11 @@ def _exercise(item: Any, sets: int, by_id: Dict[str, Dict[str, Any]]) -> Dict[st
                                 ("duration" if timed else "reps"): list(targets),
                                 "warm_up": item.get("warmUp") is True}
     exercise.update({PYTONAL_MODES.get(mode, mode): True for mode, on in modes.items() if on})
+    if modes["dropSet"] and item.get("dropLast") is True and sets > 1:
+        # Regular sets, then the drop set on the last one, as in Tonal's coach workouts (which also turn Spotter off
+        # for the drop). Tonal's app builder can only make every set a drop set.
+        last_only = [False] * (sets - 1) + [True]
+        exercise["drop_set"] = last_only
+        if modes["spotter"]:
+            exercise["spotter"] = [not drop for drop in last_only]
     return exercise

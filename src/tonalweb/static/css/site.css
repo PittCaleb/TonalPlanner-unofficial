@@ -1013,8 +1013,8 @@ a.filter-link { text-decoration: none; }
 .c-edit-text { font-weight: 600; }
 .c-edit-head { margin: 8px 0 0; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .c-sets { list-style: none; margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; border-left: 2px solid var(--line); }
-.c-check { cursor: pointer; font-weight: 600; }
-.c-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.c-check { cursor: pointer; font-weight: 600; flex-wrap: nowrap; align-items: flex-start; }
+.c-check input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
 .link-btn { border: 0; background: transparent; color: var(--accent); font: 600 .9rem var(--font); cursor: pointer; padding: 4px; }
 .mode-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .mode-btn {

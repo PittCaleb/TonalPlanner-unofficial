@@ -105,8 +105,12 @@
     return (same ? t.length + " × " + t[0] : t.join(" / ")) + " " + unit(item);
   }
 
+  function dropLastOnly(item) { return !!(item.dropSet && item.dropLast && item.targets && item.targets.length > 1); }
+
   function modesText(item) {
-    var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) { return m[1]; });
+    var on = WEIGHT_MODES.concat(ASSIST_MODES).filter(function (m) { return item[m[0]]; }).map(function (m) {
+      return m[0] === "dropSet" && dropLastOnly(item) ? "Drop set (last set)" : m[1];
+    });
     if (item.warmUp) on.unshift("Warm-up");
     return on.join(" · ");
   }
@@ -260,6 +264,23 @@
     box.appendChild(modeButtons(item, WEIGHT_MODES));
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
     box.appendChild(modeButtons(item, ASSIST_MODES));
+    if (item.dropSet && t.length > 1) {
+      var last = make("label", "c-edit-row c-check");
+      var lastCheck = make("input");
+      lastCheck.type = "checkbox";
+      lastCheck.checked = !!item.dropLast;
+      lastCheck.setAttribute("data-action", "droplast");
+      lastCheck.setAttribute("data-item", item.id);
+      lastCheck.setAttribute("data-key", "droplast:" + item.id);
+      last.appendChild(lastCheck);
+      last.appendChild(make("span", "", "Only the last set is a drop set (set" + (t.length > 2 ? "s 1–" + (t.length - 1) : " 1") +
+        " regular, then set " + t.length + " drops)"));
+      box.appendChild(last);
+      if (item.dropLast && item.spotter) {
+        box.appendChild(make("p", "muted small", "Spotter stays on for the regular sets and is off for the drop set, " +
+          "as in Tonal's own drop-set workouts."));
+      }
+    }
     var off = disabledModes(item);
     if (off.length === WEIGHT_MODES.length + ASSIST_MODES.length) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
     else if (off.length) box.appendChild(make("p", "muted small", "Greyed-out modes aren't offered for this movement on Tonal."));
@@ -406,7 +427,7 @@
           items: b.items.map(function (it) {
             return { movementId: it.movementId, name: it.name, targets: it.targets, warmUp: !!it.warmUp,
                      flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains, spotter: !!it.spotter,
-                     burnout: !!it.burnout, dropSet: !!it.dropSet };
+                     burnout: !!it.burnout, dropSet: !!it.dropSet, dropLast: !!it.dropLast };
           })
         };
       })
@@ -509,6 +530,7 @@
           WEIGHT_MODES.forEach(function (m) { item[m[0]] = false; });
         }
         item[mode] = turnOn;
+        if (mode === "dropSet" && turnOn) item.dropLast = true;   // the usual pattern: regular sets, then the drop
         return commit();
       }
     }
@@ -520,9 +542,13 @@
   });
   els.blocks.addEventListener("change", function (event) {
     var el = event.target;
-    if (el.getAttribute("data-action") !== "warmup") return;
+    var action = el.getAttribute("data-action");
+    if (action !== "warmup" && action !== "droplast") return;
     var found = findItem(el.getAttribute("data-item"));
-    if (found) { found.item.warmUp = el.checked; commit(); }
+    if (!found) return;
+    if (action === "warmup") found.item.warmUp = el.checked;
+    else found.item.dropLast = el.checked;
+    commit();
   });
 
   els.addBlock.addEventListener("click", function () {

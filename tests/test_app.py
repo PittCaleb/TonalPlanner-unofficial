@@ -1003,7 +1003,8 @@ def test_send_custom_builds_the_rows_and_saves_them_to_tonal(client, fake_tonal)
     assert title == "Push day"
     assert [(s["round"], s["prescribedReps"], s["warmUp"], s["weightPercentage"]) for s in sets] == [
         (1, 12, True, 60), (2, 12, False, 100), (3, 10, False, 100), (4, 8, False, 100)]
-    assert all(s["flex"] and s["spotter"] and s["dropSet"] and not s["eccentric"] for s in sets)
+    assert all(s["flex"] and s["spotter"] and not s["eccentric"] for s in sets)
+    assert [s["dropSet"] for s in sets] == [False, True, True, True]  # never on the warm-up
 
 
 @pytest.mark.parametrize("title", ["", "   ", None, 7])
@@ -1079,3 +1080,23 @@ def test_custom_page_has_the_send_button(client):
     sign_in(client)
     page = client.get("/custom").text
     assert 'id="send-custom"' in page and "Send to Tonal" in page and 'id="send-hint"' in page
+
+
+def test_send_custom_can_drop_only_the_last_set(client, fake_tonal):
+    sign_in(client)
+    draft = custom_draft(targets=[8, 8], flex=False, dropLast=True)
+    draft["blocks"][0]["sets"] = 2
+    assert client.post("/api/custom/send", json=draft).status_code == 200
+    (_, sets), = fake_tonal.created
+    assert [(s["round"], s["warmUp"], s["spotter"], s["dropSet"]) for s in sets] == [
+        (1, True, True, False), (2, False, True, False), (3, False, False, True)]
+
+
+def test_drop_last_needs_a_drop_set_and_two_sets(client, fake_tonal):
+    from tonalweb.custom import draft_blocks
+    catalog = fake_tonal().get_movement_catalog()
+    one = custom_draft(targets=[8], dropLast=True, warmUp=False)
+    one["blocks"][0]["sets"] = 1
+    assert draft_blocks(one, catalog)[0]["exercises"][0]["drop_set"] is True
+    off = custom_draft(dropSet=False, dropLast=True)
+    assert "drop_set" not in draft_blocks(off, catalog)[0]["exercises"][0]
