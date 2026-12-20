@@ -14,24 +14,21 @@ from test_app import fake_tonal  # noqa: F401
 
 def rows(path):
     with sqlite3.connect(path) as db:
-        return db.execute("SELECT signed_in_at, user_hash, workouts FROM sign_ins ORDER BY id").fetchall()
+        return db.execute("SELECT signed_in_at, email, workouts FROM sign_ins ORDER BY id").fetchall()
 
 
-def test_sign_in_is_logged_with_a_hash_and_workout_count_only(tmp_path, fake_tonal):
+def test_sign_in_is_logged_with_email_and_workout_count_only(tmp_path, fake_tonal):
     path = tmp_path / "usage.sqlite3"
     client = TestClient(create_app(secret_key=SECRET, client_id="cid", usage=UsageLog(path)), follow_redirects=False)
     assert sign_in(client).status_code == 303
-    assert sign_in(client).status_code == 303
+    client.post("/login", data={"email": "  Me@Example.com ", "password": PASSWORD})
 
     logged = rows(path)
-    assert len(logged) == 2
-    when, user_hash, workouts = logged[0]
-    assert workouts == 1234
-    assert len(user_hash) == 16 and user_hash == logged[1][1]   # same person, same hash
-    assert "user-1" not in user_hash
-    assert datetime.fromisoformat(when).tzinfo is not None
+    assert [(r[1], r[2]) for r in logged] == [("me@example.com", 1234), ("me@example.com", 1234)]
+    assert datetime.fromisoformat(logged[0][0]).tzinfo is not None
     dump = "\n".join(sqlite3.connect(path).iterdump())
-    assert "me@example.com" not in dump and PASSWORD not in dump and "user-1" not in dump and "Caleb" not in dump
+    assert PASSWORD not in dump and "id-token-abc" not in dump and "Caleb" not in dump
+    assert oct(path.stat().st_mode & 0o777) == "0o600"
 
 
 def test_sign_in_is_logged_without_a_count_when_tonal_stats_fail(tmp_path, fake_tonal):
@@ -42,23 +39,13 @@ def test_sign_in_is_logged_without_a_count_when_tonal_stats_fail(tmp_path, fake_
     assert [r[2] for r in rows(path)] == [None]
 
 
-def test_record_ignores_odd_counts_and_hashes_users_apart(tmp_path):
+def test_record_ignores_odd_counts_and_blank_emails(tmp_path):
     path = tmp_path / "usage.sqlite3"
     log = UsageLog(path)
-    log.record("user-1", "lots")
-    log.record("user-2", True)
-    log.record("", 3)
-    assert [r[2] for r in rows(path)] == [None, None]
-    assert rows(path)[0][1] != rows(path)[1][1]
-
-
-def test_salt_is_kept_so_hashes_stay_stable_across_restarts(tmp_path):
-    path = tmp_path / "usage.sqlite3"
-    UsageLog(path).record("user-1", 5, when=datetime(2026, 12, 19, tzinfo=timezone.utc))
-    UsageLog(path).record("user-1", 6)
-    first, second = rows(path)
-    assert first[0] == "2026-12-19T00:00:00+00:00"
-    assert first[1] == second[1]
+    log.record("a@example.com", "lots", when=datetime(2026, 12, 19, tzinfo=timezone.utc))
+    log.record("b@example.com", True)
+    log.record("  ", 3)
+    assert rows(path) == [("2026-12-19T00:00:00+00:00", "a@example.com", None), (rows(path)[1][0], "b@example.com", None)]
 
 
 def test_a_broken_log_never_stops_sign_in(tmp_path, fake_tonal):

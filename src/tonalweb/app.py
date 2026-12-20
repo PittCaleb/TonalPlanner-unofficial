@@ -172,10 +172,10 @@ def create_app(
         response = RedirectResponse("/dashboard", status_code=303)
         set_session_cookie(request, response, session)
         if usage:
-            background.add_task(log_sign_in, session)
+            background.add_task(log_sign_in, session, email)
         return response
 
-    def log_sign_in(session: Session) -> None:
+    def log_sign_in(session: Session, email: str) -> None:
         """Runs after the redirect is sent, so sign-in isn't slowed by the extra Tonal read."""
         workouts = None
         client = client_for(session)
@@ -186,7 +186,7 @@ def create_app(
             logger.info("Sign-in logged without a workout count: %s", type(error).__name__)
         finally:
             client.close()
-        usage.record(session.user_id, workouts)
+        usage.record(email, workouts)
 
     @app.post("/logout")
     def logout():

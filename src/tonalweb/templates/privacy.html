@@ -11,8 +11,9 @@
 
     <h2>Your password</h2>
     <p>When you sign in, your Tonal email and password are sent from your browser to this site over HTTPS, and from
-      here straight to Tonal's sign-in service, the same one the Tonal app uses. They're used for that one request and
-      then discarded. They're never written to disk, a database or a log.</p>
+      here straight to Tonal's sign-in service, the same one the Tonal app uses. Your password is used for that one
+      request and then discarded. It's never written to disk, a database or a log. Your email is kept only in the
+      sign-in count described below.</p>
 
     <h2>Your sign-in session</h2>
     <p>Tonal answers a successful sign-in with a temporary ID token. TonalWeb asks Tonal for that short-lived token
@@ -44,15 +45,15 @@
 
     <h2>Counting sign-ins</h2>
     <p>So we can see how much TonalWeb is used, each sign-in adds one row to a small log on our server: the time,
-      a scrambled form of your Tonal user ID, and how many workouts your account had. The scrambled ID is the same each
-      time you sign in, so we can count how many different people use TonalWeb, but it can't be turned back into your
-      Tonal ID, email or name. Your email, name, password and IP address are never in it, and neither is anything about
-      your workouts beyond that one number. It's never shared.</p>
+      the email you signed in with, and how many workouts your account had. Your password, name and IP address are
+      never in it, and neither is anything about your workouts beyond that one number. It's used only to count
+      visitors: it's never shared, sold or used to contact you. To have your rows deleted, open an issue on GitHub or
+      contact the person running this server.</p>
 
     <h2>Server logs</h2>
     <p>Like most web servers, ours may record basic request information (the page requested, the time, and the
       connecting IP address) to keep the site running and to limit repeated sign-in attempts. Form contents, including
-      your email and password, are never logged.</p>
+      your password, are never written to those logs.</p>
 
     <h2>Don't want to trust a server at all?</h2>
     <p>TonalWeb is open source. You can <a href="/#open-source">install it and run it on your own computer</a>, so
