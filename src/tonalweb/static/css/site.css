@@ -850,16 +850,27 @@ a.filter-link { text-decoration: none; }
 }
 
 /* Weight grid on the movement page */
-.weight-grid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 16px 0 0; }
+.weight-grid {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 16px 0 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 40px;
+}
 .wg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .wg-head .info-title { margin: 0; }
-.wg-adjust { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.wg-adjust { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; white-space: nowrap; }
 .wg-adjust output { font-size: 1.4rem; font-weight: 850; min-width: 2.5ch; text-align: center; }
 .wg-step {
   width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg-alt);
   color: var(--text); font-size: .8rem; cursor: pointer;
 }
 .wg-step:hover, .wg-step:focus-visible { border-color: var(--accent); color: var(--accent); }
+.wg-about { align-self: center; max-width: 52ch; border-left: 1px solid var(--line); padding-left: 28px; color: var(--muted); font-size: .92rem; }
+.wg-about .info-title { margin: 0 0 10px; }
+.wg-about p { margin: 0 0 10px; }
+.wg-about .wg-disclaimer { font-size: .8rem; margin: 14px 0 0; }
+@media (max-width: 900px) {
+  .weight-grid { grid-template-columns: minmax(0, 1fr); }
+  .wg-about { max-width: none; border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+}
 .wg-note { color: var(--muted); margin: 12px 0 8px; }
 .wg-table { border-collapse: separate; border-spacing: 10px 8px; margin: 0 -10px; }
 .wg-table th { color: var(--muted); font-weight: 700; font-size: .85rem; text-align: center; padding: 0 2px; }
@@ -871,7 +882,6 @@ a.filter-link { text-decoration: none; }
 }
 .wg-cell-source { outline: 3px solid var(--text); outline-offset: 2px; }
 @media (max-width: 560px) {
-  .wg-adjust { margin-left: 0; }
   .wg-table { border-spacing: 5px 6px; margin: 0 -5px; }
   .wg-cell { min-width: 52px; height: 42px; font-size: 1.05rem; }
   .wg-table th { font-size: .75rem; }
