@@ -847,3 +847,31 @@ a.filter-link { text-decoration: none; }
   .btn, .feature { transition: none; }
   .spinner { animation-duration: 3s; }
 }
+
+/* Weight grid on the movement page */
+.weight-grid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 0 0 24px; }
+.wg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.wg-head .info-title { margin: 0; }
+.wg-adjust { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.wg-adjust output { font-size: 1.4rem; font-weight: 850; min-width: 2.5ch; text-align: center; }
+.wg-step {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg-alt);
+  color: var(--text); font-size: .8rem; cursor: pointer;
+}
+.wg-step:hover, .wg-step:focus-visible { border-color: var(--accent); color: var(--accent); }
+.wg-note { color: var(--muted); margin: 12px 0 8px; }
+.wg-table { border-collapse: separate; border-spacing: 10px 8px; margin: 0 -10px; }
+.wg-table th { color: var(--muted); font-weight: 700; font-size: .85rem; text-align: center; padding: 0 2px; }
+.wg-table tbody th { text-align: left; font-size: 1.05rem; padding-right: 10px; white-space: nowrap; }
+.wg-cell {
+  display: flex; align-items: center; justify-content: center; min-width: 76px; height: 48px;
+  background: var(--accent); color: var(--accent-ink); border-radius: var(--radius-sm);
+  font-size: 1.2rem; font-weight: 850;
+}
+.wg-cell-source { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .wg-adjust { margin-left: 0; }
+  .wg-table { border-spacing: 5px 6px; margin: 0 -5px; }
+  .wg-cell { min-width: 52px; height: 42px; font-size: 1.05rem; }
+  .wg-table th { font-size: .75rem; }
+}

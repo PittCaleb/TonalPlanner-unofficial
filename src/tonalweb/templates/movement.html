@@ -2,6 +2,7 @@
 {% block title %}{{ movement.name if movement else "Movement" }} · TonalWeb (unofficial){% endblock %}
 {% block head %}
   <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/weight-grid.js') }}" defer></script>
   <script src="{{ url_for('static', path='/js/movement.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -33,6 +34,42 @@
         {% endif %}
       </div>
     </div>
+
+    {% if movement and movement.onMachine and movement.countReps %}
+      <section class="weight-grid" id="weight-grid" data-alternating="{{ 'true' if movement.isAlternating else 'false' }}"
+               aria-labelledby="wg-title" hidden>
+        <div class="wg-head">
+          <h2 class="info-title" id="wg-title">Weight to match</h2>
+          <div class="segmented" role="group" aria-label="Start from" id="wg-source">
+            <button type="button" data-source="best" aria-pressed="true">1RM</button>
+            <button type="button" data-source="last" aria-pressed="false">Last lift</button>
+            <button type="button" data-source="custom" aria-pressed="false">Adjusted</button>
+          </div>
+          <div class="wg-adjust" role="group" aria-label="Standard weight for 10 reps">
+            <span class="muted">Standard, 10 reps</span>
+            <button type="button" class="wg-step" data-step="-1" aria-label="1 lb lighter">&#9660;</button>
+            <output id="wg-weight" aria-live="polite">—</output><span class="muted">lbs</span>
+            <button type="button" class="wg-step" data-step="1" aria-label="1 lb heavier">&#9650;</button>
+          </div>
+        </div>
+        <p class="wg-note" id="wg-note"></p>
+        <table class="wg-table" id="wg-table">
+          <thead>
+            <tr>
+              <th scope="col" id="wg-reps-label">Reps</th>
+              <th scope="col">Standard</th>
+              <th scope="col">Smart Flex</th>
+              <th scope="col">Chains</th>
+              <th scope="col">Eccentric</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="table-hint">Each box is the weight to dial in on Tonal for the same estimated 1RM, using Tonal's own
+          math for reps and modes, rounded to whole pounds. Go heavier than a box to beat it. The outlined box is the
+          set the grid starts from.</p>
+      </section>
+    {% endif %}
 
     {% if movement and (movement.muscleGroups or movement.descriptionHow or movement.descriptionWhy) %}
       <div class="movement-info">

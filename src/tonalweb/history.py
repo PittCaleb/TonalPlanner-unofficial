@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 10
+DATA_VERSION = 11
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -141,6 +141,7 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "maxWeight": _number(row.get("maxWeight")),
                 "avgWeight": _number(row.get("avgWeight")),
                 "oneRepMax": _number(row.get("oneRepMax")),
+                "baseWeight": _number(row.get("baseWeight")),
                 "volume": volume,
                 "modes": modes,
                 "extra": extra,
@@ -151,6 +152,7 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         current["maxWeight"] = max(current["maxWeight"], _number(row.get("maxWeight")))
         current["avgWeight"] = max(current["avgWeight"], _number(row.get("avgWeight")))
         current["oneRepMax"] = max(current["oneRepMax"], _number(row.get("oneRepMax")))
+        current["baseWeight"] = max(current["baseWeight"], _number(row.get("baseWeight")))
         current["volume"] += volume
         current["modes"] = [code for _, code in SET_MODES if code in current["modes"] or code in modes]
         current["extra"] = max(current["extra"], extra)
@@ -159,9 +161,11 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def set_summary(performed: Dict[str, Any]) -> list:
-    """One performed set as [reps, weight, mode codes, extra weight]: the weight is the set's
-    heaviest, and the extra weight is what eccentric, chains or Smart Flex added on top."""
-    return [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1)]
+    """One performed set as [reps, weight, mode codes, extra weight, 1RM, base weight]: the weight is
+    the set's heaviest, the extra weight is what eccentric, chains or Smart Flex added on top, the 1RM
+    is Tonal's estimate for the set, and the base weight is the weight that was dialed in."""
+    return [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1),
+            round(performed["oneRepMax"], 1), round(performed["baseWeight"], 1)]
 
 
 def _rows_by_movement(activity: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:

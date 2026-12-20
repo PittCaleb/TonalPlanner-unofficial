@@ -417,6 +417,7 @@
     }
     if (!movement || !movement.sessions.length) { els.never.hidden = false; return; }
     allSessions = H.sessionsOf(movement, data.sessionColumns);
+    if (window.TonalWebWeightGrid && window.TonalWebWeightGrid.show) window.TonalWebWeightGrid.show(allSessions);
     els.history.hidden = false;
     renderAll();
   }).catch(function (error) {

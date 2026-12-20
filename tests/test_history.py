@@ -62,7 +62,7 @@ def test_build_movement_history_orders_sessions_and_movements():
     alpha = history["movements"][0]
     assert [s[0] for s in alpha["sessions"]] == ["2026-01-01", "2026-02-01"]
     assert alpha["sessions"][1][7] == 120.0
-    assert alpha["sessions"][1][8] == [[5, 100.0, [], 0.0]]
+    assert alpha["sessions"][1][8] == [[5, 100.0, [], 0.0, 120.0, 0.0]]
 
 
 def test_build_movement_history_with_nothing():
@@ -83,6 +83,7 @@ def test_performed_sets_merges_the_two_sides_of_a_set():
     assert len(sets) == 2
     first = sets[0]
     assert (first["reps"], first["maxWeight"], first["volume"], first["oneRepMax"]) == (10, 22, 398, 31)
+    assert first["baseWeight"] == 0
     assert first["modes"] == ["E", "C"]
     assert first["sides"] == 2
     assert sets[1]["volume"] == 200
@@ -95,12 +96,12 @@ def test_performed_sets_keeps_rows_without_set_numbers_apart():
 
 def test_set_summary_lists_modes_in_badge_order():
     performed = performed_sets([{"repCount": 10, "maxWeight": 62.44, "chains": True, "flex": True, "warmUp": True,
-                                 "chainsWeight": 12.5}])[0]
-    assert set_summary(performed) == [10, 62.4, ["W", "SF", "C"], 12.5]
+                                 "chainsWeight": 12.5, "oneRepMax": 80.04, "baseWeight": 50}])[0]
+    assert set_summary(performed) == [10, 62.4, ["W", "SF", "C"], 12.5, 80.0, 50.0]
 
 
 def test_set_summary_handles_missing_fields():
-    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0]
+    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0, 0.0, 0.0]
 
 
 def test_build_movement_history_flags_1rm_prs_and_lists_workouts():
