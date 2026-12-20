@@ -59,14 +59,15 @@
 
   function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
 
-  // Resolves true for OK, false for Cancel, Escape or a click outside. opts.text is a string, or a list of strings
-  // and { name: "…" } parts, which show a custom's name in bold accent instead of in quotes.
+  // Resolves true for OK, false for Cancel, Escape or a click outside. opts.text is a string, or a list of strings,
+  // "\n" for a line break and { name: "…" } parts, which show a custom's name in bold accent instead of in quotes.
   function askConfirm(opts) {
     document.getElementById("confirm-title").textContent = opts.title;
     var text = document.getElementById("confirm-text");
     text.replaceChildren();
     [].concat(opts.text).forEach(function (part) {
-      text.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
+      if (part === "\n") text.appendChild(document.createElement("br"));
+      else text.appendChild(typeof part === "string" ? document.createTextNode(part) : make("strong", "dialog-name", part.name));
     });
     document.getElementById("confirm-ok").textContent = opts.ok || "OK";
     document.getElementById("confirm-cancel").textContent = opts.cancel || "Cancel";
@@ -533,8 +534,8 @@
         // It's safe on Tonal now: offer a clean slate, but keeping it (to tweak and send again) is the default.
         return askConfirm({
           title: "Sent to Tonal",
-          text: [{ name: data.title }, " is in your Custom Workouts on Tonal. Start a new custom, or keep this one " +
-                 "to change it and send it again?"],
+          text: [{ name: data.title }, " is in your Custom Workouts on Tonal.", "\n",
+                 "Start a new custom, or keep this one to change it and send it again?"],
           ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
         }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
       })
