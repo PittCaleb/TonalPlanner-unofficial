@@ -351,6 +351,13 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "strength.html", session=session)
 
+    @app.get("/balance", response_class=HTMLResponse)
+    def balance_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "balance.html", session=session)
+
     @app.get("/volume", response_class=HTMLResponse)
     def volume_page(request: Request):
         session = current_session(request)

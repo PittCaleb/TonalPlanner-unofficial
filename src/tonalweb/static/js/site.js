@@ -24,6 +24,20 @@
     if (channel) channel.postMessage({ type: "forget" });
   });
 
+  // The nav's menu (a <details>) opens by itself; close it on a click outside it or on Escape.
+  var menu = document.getElementById("nav-menu");
+  if (menu) {
+    document.addEventListener("click", function (event) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+    });
+  }
+
   if (!channel) return;
   channel.addEventListener("message", function (event) {
     var msg = event.data || {};

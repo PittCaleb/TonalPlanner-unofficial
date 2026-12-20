@@ -25,14 +25,29 @@
       </a>
       <nav class="site-nav" aria-label="Main">
         {% if session %}
-          <a href="/workouts">Workouts</a>
-          <a href="/programs">Programs</a>
-          <a href="/calendar">Calendar</a>
-          <a href="/strength">Strength</a>
-          <a href="/volume">Volume</a>
-          <a href="/coaches">Coaches</a>
-          <a href="/movements">Movements</a>
-          <a class="nav-cta" href="/dashboard">Dashboard</a>
+          {% set nav_links = [("/movements", "Movements"), ("/workouts", "Workouts"), ("/strength", "Strength"),
+                              ("/calendar", "Calendar"), ("/programs", "Programs"), ("/volume", "Volume"),
+                              ("/balance", "Balance"), ("/coaches", "Coaches")] %}
+          {% set here = request.url.path %}
+          <div class="nav-links">
+            {% for href, label in nav_links %}
+              <a href="{{ href }}"{% if loop.index <= 3 %} class="nav-primary"{% endif %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+          </div>
+          {# When the links don't fit, they fold into this menu in two stages: first all but the first three, then all of them.
+             <details> opens without any script; site.js only closes it. #}
+          <details class="nav-menu" id="nav-menu">
+            <summary class="nav-toggle" aria-label="Menu">
+              <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="nav-toggle-text">Menu</span>
+            </summary>
+            <div class="nav-menu-list">
+              {% for href, label in nav_links %}
+                <a href="{{ href }}"{% if loop.index <= 3 %} class="nav-primary"{% endif %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a>
+              {% endfor %}
+            </div>
+          </details>
+          <a class="nav-cta" href="/dashboard"{% if here == "/dashboard" %} aria-current="page"{% endif %}>Dashboard</a>
         {% else %}
           <a href="/#features">Features</a>
           <a href="/#privacy">Privacy</a>

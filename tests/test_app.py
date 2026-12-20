@@ -828,6 +828,32 @@ def test_milestone_step_is_500k_until_3_million():
     assert p["target"] == 3_000_000
 
 
+def test_balance_page_needs_sign_in_and_is_in_the_nav(client, fake_tonal):
+    assert client.get("/balance").status_code == 303
+    sign_in(client)
+    page = client.get("/balance").text
+    for marker in ['id="balance-app"', 'data-range="90"', 'data-by="sets"', 'data-by="volume"', 'id="muscle-list"',
+                   'id="pair-list"', 'id="neglect-list"', 'id="month-grid"', "balance.js", "history-data.js",
+                   'href="/balance"']:
+        assert marker in page
+    assert len(fake_tonal.instances) == 1   # the page itself asks Tonal for nothing; the history loads separately
+
+
+def test_nav_order_current_page_and_folding_menu(client, fake_tonal):
+    import re
+    sign_in(client)
+    page = client.get("/balance").text
+    bar = page[page.index('<div class="nav-links">'):page.index('<details class="nav-menu"')]
+    labels = re.findall(r'>([A-Za-z]+)</a>', bar)
+    assert labels == ["Movements", "Workouts", "Strength", "Calendar", "Programs", "Volume", "Balance", "Coaches"]
+    assert bar.count('class="nav-primary"') == 3                  # these three stay in the bar at medium widths
+    menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-cta"')]
+    assert re.findall(r'>([A-Za-z]+)</a>', menu) == labels         # the menu holds the same links
+    assert page.count('aria-current="page"') == 2                  # Balance, in the bar and in the menu
+    assert 'href="/balance" aria-current="page"' in page
+    assert 'class="nav-cta" href="/dashboard"' in page
+
+
 def test_fetch_pages_asks_for_pages_in_waves_and_stops_at_a_short_page():
     from tonalweb.app import fetch_pages
     rows = [{"id": i} for i in range(23)]

@@ -5,7 +5,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 ## TonalWeb
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
-- **Muscle balance page.** A page showing how training is spread across muscle groups.
 - **Custom program builder.** Build your own program, with per-movement notes, number of sets, reps, strength modes,
   warm-ups, blocks and so on.
 - **Program library and search.**

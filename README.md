@@ -15,6 +15,7 @@ Early preview. After a pass-through sign-in, you get:
 - every movement you've done, with its history and trends
 - your Strength Score over time, with Tonal's benchmarks
 - your total weight lifted over time, with how long each milestone took and when you'll reach the next
+- your muscle balance: where your sets or volume go, opposing pairs like push vs pull, muscles you haven't trained lately, and each muscle's share month by month
 - Tonal's coaches and programs, with the workouts in each program
 
 There's also a plain-language privacy page.

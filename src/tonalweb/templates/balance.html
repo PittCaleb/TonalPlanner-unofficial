@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Muscle balance · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/balance.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="balance-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Balance</p>
+        <h1 class="dash-title">Muscle balance</h1>
+        <p class="muted" id="balance-summary">Loading your workouts from Tonal&hellip;</p>
+      </div>
+      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+    </div>
+
+    <div class="loading" id="balance-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Reading your whole workout history from Tonal. This usually takes a few seconds; long histories can take 10&ndash;15.</span>
+    </div>
+    <div class="alert alert-error" id="balance-error" hidden></div>
+
+    <div id="balance-body" hidden>
+      <div class="score-bar">
+        <div class="heat-years" role="group" aria-label="Date range" id="balance-ranges">
+          <button type="button" class="heat-year" data-range="30" aria-pressed="false">30 days</button>
+          <button type="button" class="heat-year" data-range="90" aria-pressed="true">90 days</button>
+          <button type="button" class="heat-year" data-range="365" aria-pressed="false">12 months</button>
+          <button type="button" class="heat-year" data-range="all" aria-pressed="false">All time</button>
+        </div>
+        <div class="heat-metrics" role="group" aria-label="Count by" id="balance-metrics">
+          <button type="button" class="heat-metric" data-metric="workouts" data-by="sets" aria-pressed="true">Sets</button>
+          <button type="button" class="heat-metric" data-metric="volume" data-by="volume" aria-pressed="false">Volume</button>
+        </div>
+      </div>
+      <p class="muted score-span" id="balance-span"></p>
+
+      <div class="balance-top">
+        <div class="score-card">
+          <h2 class="dash-sub">Where your training goes</h2>
+          <p class="muted score-note" id="muscle-note"></p>
+          <div class="muscle-list" id="muscle-list"></div>
+        </div>
+        <div class="balance-side">
+          <div class="score-card">
+            <h2 class="dash-sub">Balance pairs</h2>
+            <p class="muted score-note">Each side's share of the pair. <b>Even</b>: within 55/45. <b>Leaning</b>: up to 60/40. <b>Lopsided</b>: past that.
+              A rule of thumb, not advice: some programs lean one way on purpose.</p>
+            <div id="pair-list"></div>
+          </div>
+          <div class="score-card">
+            <h2 class="dash-sub">Not trained lately</h2>
+            <p class="muted score-note">Muscles you haven't worked in the past 14 days, whatever range is picked. Click one for movements that train it.</p>
+            <div id="neglect-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="dash-sub">Month by month</h2>
+      <p class="muted score-note" id="month-note"></p>
+      <div class="table-wrap month-wrap">
+        <table class="month-grid" id="month-grid"></table>
+      </div>
+      <p class="table-hint strength-hint">A movement counts toward every muscle Tonal lists for it, so a bench press counts for chest, triceps and abs.
+        Shares are of those counts, so they add up to 100%. Warm-up sets aren't counted as sets; recovery-mode workouts count.</p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
