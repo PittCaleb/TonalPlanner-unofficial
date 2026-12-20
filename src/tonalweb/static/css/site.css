@@ -850,7 +850,7 @@ a.filter-link { text-decoration: none; }
 }
 
 /* Weight grid on the movement page */
-.weight-grid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 0 0 24px; }
+.weight-grid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 16px 0 0; }
 .wg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .wg-head .info-title { margin: 0; }
 .wg-adjust { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
