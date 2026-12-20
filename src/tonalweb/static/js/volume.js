@@ -483,7 +483,8 @@
       // So far, plus the projection marked with ~ when there is one.
       cell(tr, next.daysAway != null ? fmt(next.soFar) + " + ~" + fmt(next.daysAway) + " = ~" + fmt(next.soFar + next.daysAway)
         : fmt(next.soFar), "col-num");
-      cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + ~" + fmt(next.moreWorkouts) : fmt(next.workouts), "col-num");
+      cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + ~" + fmt(next.moreWorkouts) + " = ~" +
+        fmt(next.workouts + next.moreWorkouts) : fmt(next.workouts), "col-num");
       cell(tr, next.workouts ? fmt(next.lifted / next.workouts) : "\u2014", "col-num");
       els.table.appendChild(tr);
     }
