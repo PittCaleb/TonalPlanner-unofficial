@@ -19,7 +19,8 @@ from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient
 
 from . import __version__
 from .library import WorkoutLibrary, default_library_path
-from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
+from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
+                      workout_detail)
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
 from .usage import UsageLog, default_usage_path
@@ -471,6 +472,24 @@ def create_app(
     def programs_api(request: Request, ids: str = ""):
         wanted = [i for i in ids.split(",") if i][:MAX_PROGRAMS_PER_REQUEST]
         return catalog_json(request, lambda client: {"programs": library.programs(client, wanted)})
+
+    @app.get("/custom", response_class=HTMLResponse)
+    def custom_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "custom.html", session=session)
+
+    @app.get("/api/movement-catalog")
+    def movement_catalog_api(request: Request):
+        def load(client: TonalClient) -> dict:
+            movements = [builder_movement(m) for m in catalog.get(client) if m.get("id")]
+            return {"movements": sorted(movements, key=lambda m: m["name"].casefold())}
+        try:
+            return catalog_json(request, load)
+        except requests.RequestException as error:
+            logger.warning("Movement catalog could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unreachable"}, status_code=502)
 
     @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
     def workout_page(request: Request, activity_id: str):

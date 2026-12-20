@@ -75,6 +75,36 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def builder_movement(movement: Dict[str, Any]) -> Dict[str, Any]:
+    """movement_info plus what the custom workout builder needs to know: how the movement is counted."""
+    info = movement_info(movement)
+    on_machine = movement.get("onMachineInfo")
+    off_machine = [_clean(a) for a in movement.get("offMachineAccessories") or [] if _clean(a)]
+    if isinstance(on_machine, dict):
+        disabled = [mode for mode, flag in MODE_FLAGS.items() if on_machine.get(flag) is True]
+    else:
+        disabled = list(MODE_FLAGS)  # off the machine: no weight or assistance modes at all
+    info.update(
+        isTwoSided=bool(movement.get("isTwoSided")),
+        isAlternating=bool(movement.get("isAlternating")),
+        countReps=movement.get("countReps") is not False,
+        bench="Bench" in off_machine,
+        offMachine=off_machine,
+        disabledModes=disabled,
+    )
+    return info
+
+
+# The builder's mode names and the onMachineInfo flag that says Tonal doesn't offer it for a movement.
+MODE_FLAGS = {
+    "flex": "smartFlexDisabled",
+    "eccentric": "eccentricDisabled",
+    "chains": "chainsDisabled",
+    "spotter": "spotterDisabled",
+    "burnout": "burnoutDisabled",
+}
+
+
 def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
     """Everything in movement_info plus the longer text, for the movement page."""
     details = movement_info(movement)

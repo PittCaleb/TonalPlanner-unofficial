@@ -20,7 +20,9 @@
     <div class="movement-head">
       <div>
         <p class="section-kicker">{{ movement.family or "Movement" if movement else "Movement" }}</p>
-        <h1 class="dash-title" id="movement-name">{{ movement.name if movement else "" }}</h1>
+        <h1 class="dash-title" id="movement-name">{{ movement.name if movement else "" }}{% if movement %}
+          <button type="button" class="add-move add-move-lg" data-movement-id="{{ movement.id }}" data-movement-name="{{ movement.name }}"
+                  aria-label="Add {{ movement.name }} to your custom workout" title="Add to your custom workout">+</button>{% endif %}</h1>
         {% if movement %}
           <ul class="tags" aria-label="Movement details">
             {% if movement.bodyRegion %}<li class="tag tag-strong">{{ movement.bodyRegion }}</li>{% endif %}
