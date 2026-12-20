@@ -12,23 +12,30 @@
         <p class="section-kicker">Custom workout builder</p>
         <label class="custom-title-field">
           <span class="visually-hidden">Workout name</span>
-          <input type="text" id="custom-title" maxlength="80" placeholder="Untitled custom" autocomplete="off">
+          <input type="text" id="custom-title" maxlength="80" placeholder="Name your custom" autocomplete="off"
+               aria-describedby="send-hint">
         </label>
         <p class="muted" id="custom-summary">Loading Tonal's movement library&hellip;</p>
       </div>
-      <div class="custom-actions">
-        <button class="btn btn-ghost btn-small" type="button" id="add-block">+ Add block</button>
-        <button class="btn btn-ghost btn-small" type="button" id="clear-custom">Start over</button>
+      <div class="custom-side">
+        <div class="custom-actions">
+          <button class="btn btn-ghost btn-small" type="button" id="add-block">+ Add block</button>
+          <button class="btn btn-ghost btn-small" type="button" id="clear-custom">Start over</button>
+          <button class="btn btn-primary btn-small" type="button" id="send-custom" disabled>Send to Tonal</button>
+        </div>
+        <p class="muted small send-hint" id="send-hint"></p>
       </div>
     </div>
 
     <p class="fine-print custom-note">
-      This custom lives only in this browser until it's sent to Tonal, which isn't built yet. Add movements with the
+      This custom lives only in this browser until you send it to Tonal, which saves a copy to your Custom Workouts
+      there. Each send makes a new workout on Tonal; this draft stays here for the next one. Add movements with the
       <span class="add-move add-move-static" aria-hidden="true">+</span> button next to any movement on TonalWeb, or
       from the list below. <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
       <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.
     </p>
     <div class="alert alert-error" id="catalog-error" hidden></div>
+    <div class="alert" id="send-result" role="status" aria-live="polite" hidden></div>
 
     <div id="blocks" class="custom-blocks" data-no-add></div>
     <p class="visually-hidden" id="drag-status" role="status" aria-live="polite"></p>

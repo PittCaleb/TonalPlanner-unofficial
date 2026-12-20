@@ -933,6 +933,11 @@ a.filter-link { text-decoration: none; }
 }
 .custom-title-field input:focus { outline: none; border-bottom-color: var(--accent); }
 .custom-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.custom-side { display: grid; gap: 6px; justify-items: end; }
+.send-hint { margin: 0; min-height: 1.2em; text-align: right; }
+.custom-title-field input[aria-invalid="true"] { border-bottom-color: #ff6b6b; }
+.alert-ok { background: rgba(79, 209, 139, .1); border: 1px solid rgba(79, 209, 139, .45); color: #bff0d4; }
+@media (max-width: 640px) { .custom-side { justify-items: start; } .send-hint { text-align: left; } }
 .custom-note { margin: -16px 0 20px; }
 .custom-blocks { display: grid; gap: 18px; margin-bottom: 40px; max-width: 980px; }
 

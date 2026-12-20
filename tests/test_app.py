@@ -169,6 +169,15 @@ class FakeTonalClient:
             ],
         }]
 
+    created: list = []
+    create_error = None
+
+    def create_custom_workout(self, title, sets):
+        if FakeTonalClient.create_error:
+            raise FakeTonalClient.create_error
+        FakeTonalClient.created.append((title, sets))
+        return {"id": "w-new", "title": title}
+
     def close(self):
         self.closed = True
 
@@ -191,6 +200,8 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.benchmark_genders = []
     FakeTonalClient.score_error = None
     FakeTonalClient.activity_pages = []
+    FakeTonalClient.created = []
+    FakeTonalClient.create_error = None
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
 
@@ -972,3 +983,97 @@ def test_movement_catalog_api_reports_tonal_errors(client, monkeypatch):
     monkeypatch.setattr(app_module.CatalogCache, "get", broken)
     response = client.get("/api/movement-catalog")
     assert response.status_code == 502
+
+
+# ---- Sending the custom to Tonal ----
+
+def custom_draft(**changes):
+    item = {"movementId": "m-bench", "name": "Bench Press", "targets": [12, 10, 8], "warmUp": True,
+            "flex": True, "spotter": True}
+    item.update(changes)
+    return {"title": "  Push   day ", "blocks": [{"sets": 3, "items": [item]}, {"sets": 2, "items": []}]}
+
+
+def test_send_custom_builds_the_rows_and_saves_them_to_tonal(client, fake_tonal):
+    sign_in(client)
+    response = client.post("/api/custom/send", json=custom_draft())
+    assert response.status_code == 200
+    assert response.json() == {"id": "w-new", "title": "Push day", "sets": 4}
+    (title, sets), = fake_tonal.created
+    assert title == "Push day"
+    assert [(s["round"], s["prescribedReps"], s["warmUp"], s["weightPercentage"]) for s in sets] == [
+        (1, 12, True, 60), (2, 12, False, 100), (3, 10, False, 100), (4, 8, False, 100)]
+    assert all(s["flex"] and s["spotter"] and not s["eccentric"] for s in sets)
+
+
+@pytest.mark.parametrize("title", ["", "   ", None, 7])
+def test_send_custom_needs_a_name(client, fake_tonal, title):
+    sign_in(client)
+    draft = custom_draft()
+    draft["title"] = title
+    response = client.post("/api/custom/send", json=draft)
+    assert response.status_code == 400
+    assert "name" in response.json()["message"]
+    assert fake_tonal.created == []
+
+
+@pytest.mark.parametrize("draft, message", [
+    ({"title": "x", "blocks": [{"sets": 3, "items": []}]}, "at least one movement"),
+    ({"title": "x", "blocks": "nope"}, "couldn't be read"),
+    ({"title": "x" * 81, "blocks": []}, "at most 80"),
+    (custom_draft(targets=[10, 10]), "3 sets of 1 to 50 reps"),
+    (custom_draft(targets=[10, 10, 0]), "3 sets of 1 to 50 reps"),
+    (custom_draft(eccentric=True), "one weight mode"),
+    (custom_draft(movementId="m-gone"), "isn't in Tonal's movement library"),
+    ({"title": "x", "blocks": [{"sets": 3, "items": [{"movementId": "m-row", "name": "Row", "targets": [10] * 3,
+                                                      "chains": True}]}]}, "doesn't offer Chains for Bent Over Row"),
+    ({"title": "x", "blocks": [{"sets": 11, "items": []}]}, "1 to 10 sets"),
+])
+def test_send_custom_refuses_drafts_tonal_would_not_take(client, fake_tonal, draft, message):
+    sign_in(client)
+    response = client.post("/api/custom/send", json=draft)
+    assert response.status_code == 400
+    assert message in response.json()["message"]
+    assert fake_tonal.created == []
+
+
+def test_send_custom_needs_sign_in_json_and_same_origin(client, fake_tonal):
+    assert client.post("/api/custom/send", json=custom_draft()).status_code == 401
+    sign_in(client)
+    assert client.post("/api/custom/send", content="title=x",
+                       headers={"Content-Type": "application/x-www-form-urlencoded"}).status_code == 415
+    assert client.post("/api/custom/send", json=custom_draft(),
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/custom/send", json=custom_draft(),
+                       headers={"Origin": "http://testserver"}).status_code == 200
+    assert client.post("/api/custom/send", content="{not json",
+                       headers={"Content-Type": "application/json"}).status_code == 400
+
+
+def test_send_custom_reports_tonal_refusals_and_outages(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.create_error = TonalApiError(400, "POST", "/v6/user-workouts", '{"error":"bad set"}')
+    refused = client.post("/api/custom/send", json=custom_draft())
+    assert refused.status_code == 502
+    assert refused.json()["status"] == 400 and "bad set" in refused.json()["detail"]
+    fake_tonal.create_error = requests.ConnectionError("down")
+    down = client.post("/api/custom/send", json=custom_draft())
+    assert down.status_code == 502 and "Nothing was sent" in down.json()["message"]
+    fake_tonal.create_error = TonalAuthError("expired")
+    assert client.post("/api/custom/send", json=custom_draft()).status_code == 401
+
+
+def test_send_custom_is_rate_limited_per_user(fake_tonal):
+    app_client = TestClient(create_app(secret_key=SECRET, client_id="cid",
+                                       send_limiter=AttemptLimiter(max_attempts=2, window_seconds=60)),
+                            follow_redirects=False)
+    sign_in(app_client)
+    codes = [app_client.post("/api/custom/send", json=custom_draft()).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert len(fake_tonal.created) == 2
+
+
+def test_custom_page_has_the_send_button(client):
+    sign_in(client)
+    page = client.get("/custom").text
+    assert 'id="send-custom"' in page and "Send to Tonal" in page and 'id="send-hint"' in page

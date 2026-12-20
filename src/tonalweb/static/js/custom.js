@@ -19,6 +19,9 @@
     blocks: document.getElementById("blocks"),
     addBlock: document.getElementById("add-block"),
     clear: document.getElementById("clear-custom"),
+    send: document.getElementById("send-custom"),
+    sendHint: document.getElementById("send-hint"),
+    sendResult: document.getElementById("send-result"),
     error: document.getElementById("catalog-error"),
     status: document.getElementById("drag-status"),
     pickerList: document.getElementById("picker-list"),
@@ -45,6 +48,8 @@
   var fresh = null;            // item id just added, to flash it
   var pickerLimit = PICKER_PAGE;
   var targetBlockId = "";      // "" means the last block
+  var sending = false;
+  var lastSent = null;         // what was last sent from this page, to warn before sending the same thing twice
 
   // ---- Helpers ----
 
@@ -364,7 +369,90 @@
         (draft.blocks.length === 1 ? "" : "s") + " · " + totalSets + " sets in all"
       : "No movements yet. Add some below, or with the + next to any movement on TonalWeb.";
     renderTargets();
+    renderSend();
   }
+
+  // ---- Sending to Tonal ----
+
+  function currentTitle() { return els.title.value.replace(/\s+/g, " ").trim(); }
+
+  function sendBlocker() {
+    if (!catalog) return "Waiting for Tonal's movement library.";
+    if (!C.count(draft)) return "Add a movement to send this custom to Tonal.";
+    if (!currentTitle()) return "Name your custom to send it to Tonal.";
+    return "";
+  }
+
+  function renderSend() {
+    var why = sending ? "Sending…" : sendBlocker();
+    els.send.disabled = sending || !!why;
+    els.send.textContent = sending ? "Sending…" : "Send to Tonal";
+    els.sendHint.textContent = why === "Sending…" ? "" : why;
+    if (currentTitle()) els.title.removeAttribute("aria-invalid");
+  }
+
+  function showResult(kind, text) {
+    els.sendResult.className = "alert " + (kind === "ok" ? "alert-ok" : "alert-error");
+    els.sendResult.textContent = text;
+    els.sendResult.hidden = false;
+  }
+
+  function payload() {
+    return {
+      title: currentTitle(),
+      blocks: draft.blocks.map(function (b) {
+        return {
+          sets: b.sets,
+          items: b.items.map(function (it) {
+            return { movementId: it.movementId, name: it.name, targets: it.targets, warmUp: !!it.warmUp,
+                     flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains, spotter: !!it.spotter,
+                     burnout: !!it.burnout };
+          })
+        };
+      })
+    };
+  }
+
+  els.send.addEventListener("click", function () {
+    if (sending) return;
+    var title = currentTitle();
+    if (!title) {
+      els.title.setAttribute("aria-invalid", "true");
+      els.title.focus();
+      return renderSend();
+    }
+    if (sendBlocker()) return renderSend();
+    draft.title = els.title.value;   // don't lose a name typed in the last 250 ms
+    var body = JSON.stringify(payload());
+    var question = lastSent === body
+      ? "You already sent this exact custom. Send \u201c" + title + "\u201d to Tonal again as a second copy?"
+      : "Send \u201c" + title + "\u201d to Tonal? It will appear in your Custom Workouts there.";
+    if (!window.confirm(question)) return;
+
+    sending = true;
+    els.sendResult.hidden = true;
+    renderSend();
+    fetch("/api/custom/send", { method: "POST", credentials: "same-origin",
+                                 headers: { "Content-Type": "application/json", Accept: "application/json" }, body: body })
+      .then(function (response) {
+        if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) {
+            var message = data.message || "Something went wrong. Nothing was sent; try again in a minute.";
+            if (data.detail) message += " Tonal said: " + data.detail;
+            throw new Error(message);
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        lastSent = body;
+        showResult("ok", "Sent to Tonal as \u201c" + data.title + "\u201d (" + data.sets + " sets). " +
+          "Find it in your Custom Workouts on Tonal.");
+      })
+      .catch(function (error) { showResult("error", error.message); })
+      .finally(function () { sending = false; renderSend(); });
+  });
 
   // ---- Block and item actions ----
 
@@ -450,6 +538,7 @@
   });
   var titleTimer = null;
   els.title.addEventListener("input", function () {
+    renderSend();
     clearTimeout(titleTimer);
     titleTimer = setTimeout(function () { draft.title = els.title.value; commit(); }, 250);
   });
