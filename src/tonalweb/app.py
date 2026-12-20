@@ -274,18 +274,14 @@ def create_app(
                 logger.warning("%s could not load: %s", label, type(error).__name__)
                 return None
 
-        def benchmark(gender=None):
-            # pytonal's get_strength_distribution takes no filter; Tonal accepts gender=Male|Female.
-            return client._fetch_endpoint("strength_dist", query_params={"gender": gender} if gender else None)
-
         try:
-            # Tonal reads this limit as roughly days, not rows: ask for decades to get every entry.
-            history = client.get_strength_history(limit=36500)
+            history = client.get_strength_history()   # pytonal asks for the whole history by default
             current = optional("Current strength score", client.get_strength_scores)
             user = optional("Profile", client.get_user) or {}
-            benchmarks = {"all": shape_distribution(optional("Benchmark", benchmark))}
+            benchmarks = {"all": shape_distribution(optional("Benchmark", client.get_strength_distribution))}
             for gender in ("Male", "Female"):
-                benchmarks[gender] = shape_distribution(optional(gender + " benchmark", lambda g=gender: benchmark(g)))
+                benchmarks[gender] = shape_distribution(optional(
+                    gender + " benchmark", lambda g=gender: client.get_strength_distribution(gender=g)))
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
             response.delete_cookie(COOKIE_NAME, path="/")

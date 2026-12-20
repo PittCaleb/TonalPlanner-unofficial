@@ -26,13 +26,16 @@ TonalWeb never stores passwords or tokens:
 
 ## Running it
 
-Requires Python 3.11+. Until pytonal-unofficial is on PyPI, install it from a local checkout (or from GitHub) first:
+Requires Python 3.11+. This installs TonalWeb and, from PyPI,
+[pytonal-unofficial](https://pypi.org/project/pytonal-unofficial/):
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ../pytonal-unofficial    # or: "pytonal-unofficial @ git+https://github.com/PittCaleb/pytonal-unofficial"
 .venv/bin/pip install -e ".[test]"
 ```
+
+Working on pytonal-unofficial at the same time? Install your checkout over the PyPI copy so changes show up
+immediately: `.venv/bin/pip install -e ../pytonal-unofficial`.
 
 Set the configuration and start the server:
 

@@ -32,8 +32,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      # pytonal-unofficial is not on PyPI yet, so install it from GitHub first.
-      - run: pip install "pytonal-unofficial @ git+https://github.com/PittCaleb/pytonal-unofficial@master"
       - run: pip install -e ".[test]"
       - name: Tests with coverage
         run: python -m coverage run -m pytest
