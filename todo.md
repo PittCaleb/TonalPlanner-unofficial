@@ -15,9 +15,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
 - **Muscle balance page.** A page showing how training is spread across muscle groups.
-- **Publish pytonal-unofficial to PyPI**, then remove TonalWeb's Strength Score workarounds:
-  - the `limit=36500` history call
-  - the direct `_fetch_endpoint` call for the gender benchmark
 - **Total weight lifted over time.** A chart of cumulative pounds lifted from the first workout to today. It uses the
   same range buttons (above) and draggable window strip (below) as the Strength Score chart. Milestones:
   - Under 3 million lb: the number of days between each 500k milestone (500k, 1M, 1.5M, …).

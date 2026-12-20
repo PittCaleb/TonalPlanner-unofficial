@@ -31,6 +31,7 @@ class FakeTonalClient:
     score_error = None
     activity_pages = []
     catalog_calls = 0
+    benchmark_genders: list = []
 
     def __init__(self, email=None, password=None, client_id=None, offline_access=True, **_):
         self.email, self.password, self.client_id = email, password, client_id
@@ -143,11 +144,11 @@ class FakeTonalClient:
     def get_user(self):
         return {"gender": "MALE"}
 
-    def _fetch_endpoint(self, key, query_params=None, **_):
-        assert key == "strength_dist"
-        if query_params and query_params.get("gender") == "Female":
+    def get_strength_distribution(self, gender=None):
+        FakeTonalClient.benchmark_genders.append(gender)
+        if gender == "Female":
             raise TonalApiError(400, "GET", "/x", "gender param")
-        return {"overallScore": 1377, "percentile": 98 if query_params else 99,
+        return {"overallScore": 1377, "percentile": 98 if gender else 99,
                 "distributionPoints": [{"score": 50, "yValue": 1.69}, {"score": 0, "yValue": 0.24}]}
 
     def get_workout_activities(self, offset=0, limit=20):
@@ -186,6 +187,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.coaches_error = None
     FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
+    FakeTonalClient.benchmark_genders = []
     FakeTonalClient.score_error = None
     FakeTonalClient.activity_pages = []
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
@@ -750,7 +752,8 @@ def test_strength_score_api_shapes_history_breakdown_and_benchmarks(client, fake
     assert data["columns"] == ["date", "time", "overall", "upper", "core", "lower", "activityId"]
     assert data["history"] == [["2026-12-14", "09:10", 1376, 1330, 1381, 1417, "w-1"],
                                ["2026-12-16", "18:01", 1377, 1332, 1381, 1417, "w-2"]]
-    assert fake_tonal.instances[-1].history_limit >= 3650
+    assert fake_tonal.instances[-1].history_limit is None          # pytonal's default: the whole history
+    assert fake_tonal.benchmark_genders == [None, "Male", "Female"]   # pytonal's own gender filter
     current = data["current"]
     assert current["overall"] == 1377
     assert [r["name"] for r in current["regions"]] == ["Upper", "Lower"]
