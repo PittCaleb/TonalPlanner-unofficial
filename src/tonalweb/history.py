@@ -403,6 +403,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         "duration": _optional_number(activity.get("totalDuration")),
         "activeDuration": _optional_number(activity.get("activeDuration")),
         "percentCompleted": _optional_number(activity.get("percentCompleted")),
+        "calories": calories_burned(activity),
         "recovery": recovery,
         "volume": volume_total,
         "sets": total_sets,
@@ -417,6 +418,20 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
     }
     detail.update(workout_labels(activity.get("workoutId"), summary, library=library))
     return detail
+
+
+def calories_burned(activity: Dict[str, Any]) -> Optional[int]:
+    """Tonal's calorie estimate for one workout, from its detail record; None if it has none.
+
+    Tonal sends a list, one entry per estimate ("algorithm"); its own comes first if there are several.
+    """
+    entries = [c for c in activity.get("calories") or [] if isinstance(c, dict)]
+    entries.sort(key=lambda c: c.get("algorithm") != "Tonal")
+    for entry in entries:
+        value = _optional_number(entry.get("caloriesBurned"))
+        if value is not None and value > 0:
+            return round(value)
+    return None
 
 
 def format_duration(seconds: Optional[float]) -> Optional[str]:
