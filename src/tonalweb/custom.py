@@ -12,7 +12,11 @@ MAX_TITLE = 80
 MAX_SETS = 10
 MAX_MOVEMENTS = 60
 WEIGHT_MODES = ("flex", "eccentric", "chains")
-ASSIST_MODES = ("spotter", "burnout")
+ASSIST_MODES = ("spotter", "burnout", "dropSet")
+MODE_NAMES = {"flex": "Smart Flex", "eccentric": "Eccentric", "chains": "Chains", "spotter": "Spotter",
+              "burnout": "Burnout", "dropSet": "Drop set"}
+# The draft's mode names, as pytonal spells them.
+PYTONAL_MODES = {"dropSet": "drop_set"}
 REPS = (1, 50)
 SECONDS = (5, 300)
 
@@ -80,11 +84,10 @@ def _exercise(item: Any, sets: int, by_id: Dict[str, Dict[str, Any]]) -> Dict[st
     for mode, on in modes.items():
         disabled = not isinstance(on_machine, dict) or on_machine.get(MODE_FLAGS[mode]) is True
         if on and disabled:
-            raise DraftError(f"Tonal doesn't offer {mode.capitalize() if mode != 'flex' else 'Smart Flex'} "
-                             f"for {name}.")
+            raise DraftError(f"Tonal doesn't offer {MODE_NAMES[mode]} for {name}.")
 
     exercise: Dict[str, Any] = {"movement_id": movement["id"], "sets": sets,
                                 ("duration" if timed else "reps"): list(targets),
                                 "warm_up": item.get("warmUp") is True}
-    exercise.update({mode: True for mode, on in modes.items() if on})
+    exercise.update({PYTONAL_MODES.get(mode, mode): True for mode, on in modes.items() if on})
     return exercise

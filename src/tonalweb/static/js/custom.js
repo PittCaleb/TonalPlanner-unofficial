@@ -11,7 +11,7 @@
   var SECONDS = { min: 5, max: 300, step: 5, fallback: 30 };
   var PICKER_PAGE = 60;
   var WEIGHT_MODES = [["flex", "Smart Flex"], ["eccentric", "Eccentric"], ["chains", "Chains"]];
-  var ASSIST_MODES = [["spotter", "Spotter"], ["burnout", "Burnout"]];
+  var ASSIST_MODES = [["spotter", "Spotter"], ["burnout", "Burnout"], ["dropSet", "Drop set"]];
 
   var els = {
     title: document.getElementById("custom-title"),
@@ -261,7 +261,7 @@
     box.appendChild(make("h4", "c-edit-head", "Assistance modes"));
     box.appendChild(modeButtons(item, ASSIST_MODES));
     var off = disabledModes(item);
-    if (off.length === 5) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
+    if (off.length === WEIGHT_MODES.length + ASSIST_MODES.length) box.appendChild(make("p", "muted small", "Tonal doesn't offer weight or assistance modes for this movement."));
     else if (off.length) box.appendChild(make("p", "muted small", "Greyed-out modes aren't offered for this movement on Tonal."));
     return box;
   }
@@ -406,7 +406,7 @@
           items: b.items.map(function (it) {
             return { movementId: it.movementId, name: it.name, targets: it.targets, warmUp: !!it.warmUp,
                      flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains, spotter: !!it.spotter,
-                     burnout: !!it.burnout };
+                     burnout: !!it.burnout, dropSet: !!it.dropSet };
           })
         };
       })

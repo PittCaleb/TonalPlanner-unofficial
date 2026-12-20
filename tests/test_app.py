@@ -971,7 +971,7 @@ def test_builder_movement_reports_modes_tonal_turns_off():
     assert on["disabledModes"] == ["spotter"]
     assert on["bench"] is False
     off = builder_movement({"id": "b", "name": "Plank", "offMachineAccessories": ["Mat"]})
-    assert off["disabledModes"] == ["flex", "eccentric", "chains", "spotter", "burnout"]
+    assert off["disabledModes"] == ["flex", "eccentric", "chains", "spotter", "burnout", "dropSet"]
     assert off["offMachine"] == ["Mat"]
 
 
@@ -989,7 +989,7 @@ def test_movement_catalog_api_reports_tonal_errors(client, monkeypatch):
 
 def custom_draft(**changes):
     item = {"movementId": "m-bench", "name": "Bench Press", "targets": [12, 10, 8], "warmUp": True,
-            "flex": True, "spotter": True}
+            "flex": True, "spotter": True, "dropSet": True}
     item.update(changes)
     return {"title": "  Push   day ", "blocks": [{"sets": 3, "items": [item]}, {"sets": 2, "items": []}]}
 
@@ -1003,7 +1003,7 @@ def test_send_custom_builds_the_rows_and_saves_them_to_tonal(client, fake_tonal)
     assert title == "Push day"
     assert [(s["round"], s["prescribedReps"], s["warmUp"], s["weightPercentage"]) for s in sets] == [
         (1, 12, True, 60), (2, 12, False, 100), (3, 10, False, 100), (4, 8, False, 100)]
-    assert all(s["flex"] and s["spotter"] and not s["eccentric"] for s in sets)
+    assert all(s["flex"] and s["spotter"] and s["dropSet"] and not s["eccentric"] for s in sets)
 
 
 @pytest.mark.parametrize("title", ["", "   ", None, 7])
@@ -1027,6 +1027,8 @@ def test_send_custom_needs_a_name(client, fake_tonal, title):
     (custom_draft(movementId="m-gone"), "isn't in Tonal's movement library"),
     ({"title": "x", "blocks": [{"sets": 3, "items": [{"movementId": "m-row", "name": "Row", "targets": [10] * 3,
                                                       "chains": True}]}]}, "doesn't offer Chains for Bent Over Row"),
+    ({"title": "x", "blocks": [{"sets": 3, "items": [{"movementId": "m-row", "name": "Row", "targets": [10] * 3,
+                                                      "dropSet": True}]}]}, "doesn't offer Drop set for Bent Over Row"),
     ({"title": "x", "blocks": [{"sets": 11, "items": []}]}, "1 to 10 sets"),
 ])
 def test_send_custom_refuses_drafts_tonal_would_not_take(client, fake_tonal, draft, message):
