@@ -12,7 +12,8 @@
     <h2>Your password</h2>
     <p>When you sign in, your Tonal email and password are sent from your browser to this site over HTTPS, and from
       here straight to Tonal's sign-in service, the same one the Tonal app uses. They're used for that one request and
-      then discarded. They're never written to disk, a database or a log.</p>
+      then discarded. They're never written to disk, a database or a log; the sign-in count below keeps only a
+      scrambled form of your email.</p>
 
     <h2>Your sign-in session</h2>
     <p>Tonal answers a successful sign-in with a temporary ID token. TonalWeb asks Tonal for that short-lived token
@@ -43,14 +44,21 @@
     <ul>
       <li>No ads, analytics, tracking pixels, or third-party scripts or fonts. Everything is served by TonalWeb
         itself.</li>
-      <li>No selling or sharing of data. There's nothing stored to sell.</li>
+      <li>No selling or sharing of data. There's nothing about you stored to sell.</li>
       <li>No changes to your Tonal account. TonalWeb currently only reads.</li>
     </ul>
+
+    <h2>Counting sign-ins</h2>
+    <p>So we can see how much TonalWeb is used, each sign-in adds one row to a small log on our server: the time,
+      a scrambled form of the email you signed in with (a SHA-256 hash), and how many workouts your account had. The
+      log doesn't contain your email, and the hash can't be turned back into your email address. Your password, name
+      and IP address are never in it, and neither is anything about your workouts beyond that one number. It's never
+      shared or sold.</p>
 
     <h2>Server logs</h2>
     <p>Like most web servers, ours may record basic request information (the page requested, the time, and the
       connecting IP address) to keep the site running and to limit repeated sign-in attempts. Form contents, including
-      your email and password, are never logged.</p>
+      your email and password, are never written to those logs.</p>
 
     <h2>Don't want to trust a server at all?</h2>
     <p>TonalWeb is open source. You can <a href="/#open-source">install it and run it on your own computer</a>, so

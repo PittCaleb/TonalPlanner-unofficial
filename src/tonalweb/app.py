@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import requests
-from fastapi import FastAPI, Form, Request
+from fastapi import BackgroundTasks, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -22,6 +22,7 @@ from .library import WorkoutLibrary, default_library_path
 from .history import DATA_VERSION, build_movement_history, format_duration, movement_details, workout_detail
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
+from .usage import UsageLog, default_usage_path
 from .strength_score import (HISTORY_COLUMNS, gender_label, shape_current, shape_distribution,
                              shape_history)
 
@@ -78,6 +79,7 @@ def create_app(
         limiter: Optional[AttemptLimiter] = None,
         catalog: Optional[CatalogCache] = None,
         library: Optional[WorkoutLibrary] = None,
+        usage: Optional[UsageLog] = None,
 ) -> FastAPI:
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -87,6 +89,8 @@ def create_app(
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
     catalog = catalog or CatalogCache()
     library = library or WorkoutLibrary(path=default_library_path())
+    if usage is None and default_usage_path():
+        usage = UsageLog(default_usage_path())
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -131,7 +135,7 @@ def create_app(
         return render(request, "login.html", configured=bool(tonal_client_id))
 
     @app.post("/login", response_class=HTMLResponse)
-    def login(request: Request, email: str = Form(...), password: str = Form(...)):
+    def login(request: Request, background: BackgroundTasks, email: str = Form(...), password: str = Form(...)):
         email = email.strip()
 
         def fail(message: str, status_code: int) -> HTMLResponse:
@@ -168,7 +172,22 @@ def create_app(
 
         response = RedirectResponse("/dashboard", status_code=303)
         set_session_cookie(request, response, session)
+        if usage:
+            background.add_task(log_sign_in, session, email)
         return response
+
+    def log_sign_in(session: Session, email: str) -> None:
+        """Runs after the redirect is sent, so sign-in isn't slowed by the extra Tonal read."""
+        workouts = None
+        client = client_for(session)
+        try:
+            statistics = client.get_statistics()
+            workouts = ((statistics or {}).get("workouts") or {}).get("total") if isinstance(statistics, dict) else None
+        except (TonalAuthError, requests.RequestException, TonalApiError, ValueError) as error:
+            logger.info("Sign-in logged without a workout count: %s", type(error).__name__)
+        finally:
+            client.close()
+        usage.record(email, workouts)
 
     @app.post("/logout")
     def logout():
