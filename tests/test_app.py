@@ -933,6 +933,15 @@ def test_custom_page_renders_the_builder_shell(client):
     assert page.headers["cache-control"] == "no-store"
 
 
+def test_custom_page_loads_history_for_suggested_weights(client):
+    sign_in(client)
+    page = client.get("/custom")
+    assert f'data-user="user-1" data-version="{app_module.DATA_VERSION}"' in page.text
+    # The shared history and the Weight to match math load before the builder that uses them.
+    order = [page.text.index(f"/static/js/{name}.js") for name in ("history-data", "weight-grid", "custom")]
+    assert order == sorted(order)
+
+
 def test_signed_in_pages_load_the_custom_draft_and_nav_link(client):
     sign_in(client)
     page = client.get("/movements")

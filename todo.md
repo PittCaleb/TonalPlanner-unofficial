@@ -9,8 +9,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   `description` field (empty in every custom so far), which may be where a note would go; untested.
 - **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
   server storage, which is a new decision.
-- **Custom builder: suggested weights (pinned by Caleb).** Use the Weight to match math to show a suggested weight
-  for each movement in the custom builder, for its reps and weight modes.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
   attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Program library and search.**

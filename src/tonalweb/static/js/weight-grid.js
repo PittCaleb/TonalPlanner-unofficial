@@ -26,6 +26,32 @@
     return Math.round(oneRepMax / (REP_FACTOR[reps] * mode.factor[reps]));
   }
 
+  // A factor for any rep count, for the custom builder, where a set can have any reps. Between the table's rows it
+  // is read off a straight line; below 6 reps the line runs to 1 rep = the 1RM itself; above 15 it carries on at the
+  // 12-to-15 slope (an estimate: Tonal's table stops at 15). Mode factors hold their end values outside 6–15.
+  // extend: true runs the line on past the table's ends (the rep table); false holds the end values (mode factors).
+  function factorAt(table, reps, extend) {
+    var first = REPS[0], last = REPS[REPS.length - 1];
+    if (reps < first) return extend ? 1 + (table[first] - 1) * (reps - 1) / (first - 1) : table[first];
+    if (reps > last) {
+      if (!extend) return table[last];
+      var prev = REPS[REPS.length - 2];
+      return table[last] + (table[last] - table[prev]) / (last - prev) * (reps - last);
+    }
+    for (var i = 1; i < REPS.length; i++) {
+      var a = REPS[i - 1], b = REPS[i];
+      if (reps <= b) return table[a] + (table[b] - table[a]) * (reps - a) / (b - a);
+    }
+    return table[last];
+  }
+
+  // The weight (whole pounds) that gives this 1RM at any rep count, in the mode with this column code ("" for
+  // Standard).
+  function weightAtReps(oneRepMax, reps, modeCode) {
+    var mode = MODES.find(function (m) { return m.code === (modeCode || ""); }) || MODES[0];
+    return Math.round(oneRepMax / (factorAt(REP_FACTOR, reps, true) * factorAt(mode.factor, reps, false)));
+  }
+
   function oneRepMaxFromStandard10(weight) {
     return weight * REP_FACTOR[10];
   }
@@ -66,7 +92,7 @@
 
   window.TonalWebWeightGrid = {
     REPS: REPS, MODES: MODES, MAX_SOURCE_REPS: MAX_SOURCE_REPS, weightFor: weightFor, oneRepMaxFromStandard10: oneRepMaxFromStandard10,
-    sources: sources, modeOf: modeOf
+    weightAtReps: weightAtReps, sources: sources, modeOf: modeOf
   };
 
   // ---- The card on the movement page ----
