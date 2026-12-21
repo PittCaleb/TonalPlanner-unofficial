@@ -1314,3 +1314,19 @@ def test_workout_page_offers_to_schedule_it_again(client):
     sign_in(client)
     page = client.get("/workouts/w-1").text
     assert 'data-schedule-workout="lib-1"' in page and "Schedule again" in page and "/js/schedule.js" in page
+
+
+def test_plan_page_back_link_follows_where_you_came_from(tmp_path):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store.claim_today()
+    with store._connect() as db:
+        db.execute("INSERT INTO programs (id, name, first_seen_at, seen_at) VALUES ('p 1', 'Lift & Shift', 'x', 'x')")
+        db.execute("INSERT INTO workouts (id, title, program_id, week, day, first_seen_at, seen_at) "
+                   "VALUES ('w1', 'Day 1', 'p 1', 1, 1, 'x', 'x'), ('w2', 'Solo', NULL, NULL, NULL, 'x', 'x')")
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    sign_in(c)
+    assert 'href="/programs/p%201">&larr; Lift &amp; Shift</a>' in c.get("/library/w1?from=program").text
+    assert 'href="/dashboard">&larr; Dashboard</a>' in c.get("/library/w1?from=dashboard").text
+    for path in ["/library/w1", "/library/w1?from=elsewhere", "/library/w2?from=program"]:
+        assert 'href="/library">&larr; Library</a>' in c.get(path).text

@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
+from urllib.parse import quote
 
 import requests
 from fastapi import BackgroundTasks, FastAPI, Form, Request
@@ -399,10 +400,12 @@ def create_app(
         if not session:
             return RedirectResponse("/login", status_code=303)
         info = library_db.workout(workout_id) if library_db else None
+        back = plan_back_link(request.query_params.get("from"), info)
         if not info:
             return render(request, "library_workout.html", status_code=404, session=session, workout=None,
-                          workout_id=workout_id)
-        return render(request, "library_workout.html", session=session, workout=info, workout_id=workout_id)
+                          workout_id=workout_id, back=back)
+        return render(request, "library_workout.html", session=session, workout=info, workout_id=workout_id,
+                      back=back)
 
     @app.get("/api/library/{workout_id}")
     def library_workout_api(request: Request, workout_id: str):
@@ -796,6 +799,15 @@ MAX_PROGRAMS_PER_REQUEST = 100
 UP_NEXT_COUNT = 4      # planned workouts on the dashboard: about a week of a 4-a-week program
 UP_NEXT_DAYS = 21      # how far ahead to look for them
 SCHEDULE_DAYS_AHEAD = 6   # after sending a custom: today and the next 6 days
+
+
+def plan_back_link(source: Optional[str], workout: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    """Where the plan page's back link goes: the page that linked to it (from=...), else the library."""
+    if source == "program" and workout and workout.get("programId"):
+        return {"href": "/programs/" + quote(workout["programId"], safe=""), "label": workout.get("program") or "Program"}
+    if source == "dashboard":
+        return {"href": "/dashboard", "label": "Dashboard"}
+    return {"href": "/library", "label": "Library"}
 
 
 def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:
