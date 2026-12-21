@@ -1093,3 +1093,10 @@ a.filter-link { text-decoration: none; }
   .c-edit-label { min-width: 0; width: 100%; }
   .mode-btn { min-width: 0; flex: 1 1 100px; }
 }
+
+/* Library */
+.tag-done { display: inline-block; font-size: .72rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.data-table td.col-wrap { white-space: normal; min-width: 160px; max-width: 320px; }
+.data-table td.col-wrap .tag-inline { white-space: nowrap; }
+.table-more { text-align: center; margin: 14px 0 0; }
+.table-more .btn[hidden] { display: none; }

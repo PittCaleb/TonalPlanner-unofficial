@@ -368,6 +368,22 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "workouts.html", session=session)
 
+    @app.get("/library", response_class=HTMLResponse)
+    def library_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "library.html", session=session)
+
+    @app.get("/api/library")
+    def library_api(request: Request):
+        """Tonal's whole workout library from the saved copy: no Tonal calls."""
+        if not current_session(request):
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        if not library_db:
+            return {"workouts": [], "status": None}
+        return {"workouts": library_db.browse(), "status": library_db.status()}
+
     @app.get("/strength", response_class=HTMLResponse)
     def strength_page(request: Request):
         session = current_session(request)

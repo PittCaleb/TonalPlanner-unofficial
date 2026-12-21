@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Library · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/library.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap wrap-wide" id="library-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
+    <div class="dash-head">
+      <div>
+        <p class="section-kicker">Library</p>
+        <h1 class="dash-title">Every workout on Tonal.</h1>
+        <p class="muted" id="library-summary">Loading the workout library&hellip;</p>
+      </div>
+    </div>
+
+    <div class="filters filters-compact" role="search" aria-label="Filter the library">
+      <label class="filter filter-search">
+        <span>Search</span>
+        <input type="search" id="f-search" placeholder="Workout, program, coach or movement" autocomplete="off">
+      </label>
+      <label class="filter">
+        <span>Released</span>
+        <select id="f-window">
+          <option value="all">Any time</option>
+          <option value="365">Last 12 months</option>
+          <option value="90">Last 90 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+      <label class="filter">
+        <span>Done</span>
+        <select id="f-done">
+          <option value="">Any</option>
+          <option value="yes">Workouts I've done</option>
+          <option value="no">Workouts I haven't done</option>
+        </select>
+      </label>
+      <label class="filter">
+        <span>Program</span>
+        <select id="f-program">
+          <option value="">Any</option>
+          <option value=":done">Programs I've done</option>
+          <option value=":not-done">Programs I haven't done</option>
+          <option value=":single">Single workouts (no program)</option>
+          <optgroup label="Program" id="f-program-names"></optgroup>
+        </select>
+      </label>
+      <label class="filter"><span>Coach</span><select id="f-coach"><option value="">Any</option></select></label>
+      <label class="filter"><span>Level</span><select id="f-level"><option value="">Any</option></select></label>
+      <label class="filter"><span>Type</span><select id="f-type"><option value="">Any</option></select></label>
+      <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+
+    <div class="loading" id="library-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading the workout library&hellip;</span>
+    </div>
+    <div class="alert alert-error" id="library-error" hidden></div>
+
+    <div id="library-body" hidden>
+      <div class="table-notes table-notes-spaced">
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Released is when Tonal put the workout out (for a program, when the program came out).</p>
+        <p class="mode-key"><span><span class="tag-done">Done</span>you've done this workout</span></p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="library-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="released" class="col-text">Released</th>
+              <th scope="col" data-sort="program" class="col-text col-wrap">Program</th>
+              <th scope="col" data-sort="title" class="col-text col-wrap">Workout</th>
+              <th scope="col" data-sort="coach" class="col-text">Coach</th>
+              <th scope="col" data-sort="type" class="col-text">Type</th>
+              <th scope="col" data-sort="duration" class="col-num">Time</th>
+              <th scope="col" data-sort="done" class="col-num">Done</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="empty" id="table-empty" hidden>No workouts match those filters.</p>
+        <p class="table-more"><button class="btn btn-ghost btn-small" type="button" id="show-more" hidden>Show more</button></p>
+      </div>
+    </div>
+    <p class="fine-print" id="library-fine">
+      A copy of Tonal's catalog, shared by everyone who uses TonalWeb and refreshed once a day. Which workouts you've
+      done comes from your history in your open tabs; it isn't saved on our server.
+    </p>
+  </div>
+</section>
+
+{% endblock %}
