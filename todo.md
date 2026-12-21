@@ -9,6 +9,9 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   `description` field (empty in every custom so far), which may be where a note would go; untested.
 - **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
   server storage, which is a new decision.
+- **Suggested weights for your next workout.** Use the builder's suggested-weight math (1RM and Last, for each
+  set's reps and weight mode) on your next scheduled workout, so you can see the weights to expect before you start
+  and compare them with the weights Tonal actually suggests on the machine.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
   attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Program library and search.**
