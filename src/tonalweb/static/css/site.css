@@ -130,6 +130,22 @@ p { margin: 0 0 1em; }
 .btn-danger { background: var(--error); color: #170404; border-color: transparent; }
 .btn-danger:hover { filter: brightness(1.08); }
 .btn-danger:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-tiny { padding: 5px 12px; font-size: .8rem; }
+
+/* Library: picking customs to delete */
+.col-check { width: 36px; text-align: center; }
+.col-check input { width: 16px; height: 16px; accent-color: var(--error); cursor: pointer; }
+tr.is-picked td { background: rgba(255, 107, 107, .07); }
+.batch-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px 0; }
+.batch-bar.is-active {
+  position: sticky; top: 8px; z-index: 5; padding: 10px 16px; background: var(--surface-2);
+  border: 1px solid rgba(255, 107, 107, .45); border-radius: var(--radius-sm); font-weight: 700;
+}
+.batch-bar[hidden] { display: none; }
+.delete-list { margin: 10px 0 0; padding: 10px 12px 10px 34px; max-height: 280px; overflow-y: auto;
+  background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.delete-list li { padding: 3px 0; overflow-wrap: anywhere; }
+.tw-dialog .tw-dialog-actions.tw-dialog-actions-split { justify-content: space-between; align-items: center; }
 .btn-ghost { background: transparent; }
 .btn-ghost:hover { background: var(--surface); }
 .btn-small { padding: 8px 16px; font-size: .9rem; }

@@ -16,6 +16,7 @@ from fastapi import BackgroundTasks, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build_workout_sets
 
 from . import __version__
@@ -571,6 +572,74 @@ def create_app(
         logger.info("Custom workout deleted")
         return {"status": "deleted"}
 
+    @app.post("/api/customs/delete")
+    async def delete_customs(request: Request):
+        """Deletes several of the user's customs from Tonal at once (Library, Your customs): {ids: [...]}.
+
+        Tonal has no batch delete, so it's one request per custom, a moment apart. Only IDs in the user's own list
+        (read fresh) are deleted; the answer says which were deleted and which weren't, and why.
+        """
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"error": "bad_origin"}, status_code=403)
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "json_only"}, status_code=415)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        ids = body.get("ids") if isinstance(body, dict) else None
+        if (not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i for i in ids)):
+            return JSONResponse({"error": "bad_request", "message": "Pick the customs to delete."}, status_code=400)
+        ids = list(dict.fromkeys(ids))
+        if len(ids) > MAX_BATCH_DELETE:
+            return JSONResponse({"error": "too_many_ids", "message": "Delete up to " + str(MAX_BATCH_DELETE) +
+                                 " customs at a time."}, status_code=400)
+        if not send_limiter.allow(session.user_id):
+            return JSONResponse({"error": "too_many", "message": "That's a lot of changes in a few minutes. "
+                                 "Wait a bit and try again."}, status_code=429)
+
+        def work():
+            client = client_for(session)
+            deleted, failed = [], []
+            try:
+                forget_customs(session.user_id)
+                mine = {c["id"]: c for c in customs_for(client, session.user_id)}
+                for n, workout_id in enumerate(ids):
+                    title = (mine.get(workout_id) or {}).get("title") or "A custom"
+                    if workout_id not in mine:
+                        failed.append({"id": workout_id, "title": title, "message": "not in your Custom Workouts"})
+                        continue
+                    if n:
+                        batch_pause(BATCH_DELETE_PAUSE)
+                    try:
+                        client.delete_custom_workout(workout_id)
+                        deleted.append(workout_id)
+                    except TonalApiError as error:
+                        failed.append({"id": workout_id, "title": title, "message": "Tonal refused (" + str(error.status) + ")"})
+                    except requests.RequestException:
+                        failed.append({"id": workout_id, "title": title, "message": "couldn't reach Tonal"})
+            finally:
+                forget_customs(session.user_id)
+                client.close()
+            return deleted, failed
+
+        try:
+            deleted, failed = await run_in_threadpool(work)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except (requests.RequestException, TonalApiError) as error:
+            logger.warning("Batch delete could not read customs: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't reach Tonal, so nothing was "
+                                 "deleted. Try again in a minute."}, status_code=502)
+        logger.info("Customs deleted in a batch: %d, %d not", len(deleted), len(failed))
+        return {"deleted": deleted, "failed": failed}
+
     @app.get("/library/{workout_id}", response_class=HTMLResponse)
     def library_workout_page(request: Request, workout_id: str):
         session = current_session(request)
@@ -1026,6 +1095,12 @@ SCHEDULE_DAYS_AHEAD = 6   # after sending a custom: today and the next 6 days
 
 
 DAILY_LIFT_SECONDS = 600   # how long a Daily Lift read from Tonal is reused
+def batch_pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+MAX_BATCH_DELETE = 50      # customs deleted in one go from the Library
+BATCH_DELETE_PAUSE = 0.25  # seconds between Tonal deletes in a batch, to go easy on Tonal
 CUSTOMS_SECONDS = 300      # how long a user's list of customs is reused (forgotten when they send one)
 
 

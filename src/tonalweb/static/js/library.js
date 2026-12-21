@@ -25,7 +25,12 @@
     moveList: document.getElementById("f-move-list"),
     picks: document.getElementById("move-picks"),
     chips: document.getElementById("move-chips"),
-    moveNote: document.getElementById("move-note")
+    moveNote: document.getElementById("move-note"),
+    colCheck: document.getElementById("col-check"),
+    batch: document.getElementById("batch-bar"),
+    batchClear: document.getElementById("batch-clear"),
+    batchDelete: document.getElementById("batch-delete"),
+    batchNote: document.getElementById("batch-note")
   };
   var filters = {
     q: document.getElementById("f-search"),
@@ -51,6 +56,8 @@
   var picked = [];              // movement ids a workout must all include
   var moveByName = {};          // lower-case movement name -> id, for the picker
   var sort = { key: "released", dir: "desc" };
+  var picks = {};               // custom id -> title, picked to delete (a box on each; no select-all, on purpose)
+  var bulk = false;             // Bulk Cleanup on: the boxes show
   var shown = PAGE;
 
   function readUrl() {
@@ -277,8 +284,28 @@
     renderPicks();
     var rows = workouts.filter(matches).sort(compare);
     var fragment = document.createDocumentFragment();
+    var checks = bulk && filters.src.value !== "tonal";
+    els.colCheck.hidden = !checks;
     rows.slice(0, shown).forEach(function (w) {
       var tr = document.createElement("tr");
+      if (checks) {
+        var box = document.createElement("td");
+        box.className = "col-check";
+        if (w.custom) {
+          var input = document.createElement("input");
+          input.type = "checkbox";
+          input.checked = !!picks[w.id];
+          input.setAttribute("aria-label", "Pick " + (w.title || "this custom") + " to delete");
+          input.addEventListener("change", function () {
+            if (input.checked) picks[w.id] = w.title || "Custom"; else delete picks[w.id];
+            tr.classList.toggle("is-picked", input.checked);
+            renderBatch();
+          });
+          tr.classList.toggle("is-picked", input.checked);
+          box.appendChild(input);
+        }
+        tr.appendChild(box);
+      }
       cell(tr, w.released ? H.fmtDate(w.released) : "—");
       var program = document.createDocumentFragment();
       if (w.program) {
@@ -331,6 +358,7 @@
       th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
     });
     var doneShown = rows.filter(doneCount).length;
+    renderBatch();
     var loadingMine = filters.src.value !== "tonal" && customsState === "loading";
     els.summary.textContent = (loadingMine ? "Reading your customs from Tonal… " : "") +
       "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) +
@@ -351,6 +379,138 @@
       render(true);
     });
   });
+
+  // ---- Deleting picked customs: a full list of names to confirm, then one request ----
+
+  function pickedIds() { return Object.keys(picks); }
+
+  // Your customs show a Bulk Cleanup button; it turns on a box per custom, and once some are ticked it
+  // becomes "Delete X Custom Workouts". Cancel turns it all off.
+  function renderBatch() {
+    var n = pickedIds().length;
+    var mine = filters.src.value !== "tonal" && customsState === "ready" && (customs || []).length > 0;
+    if (!mine && !n) bulk = false;
+    els.batch.hidden = !mine;
+    els.batch.classList.toggle("is-active", bulk);
+    els.batchClear.hidden = !bulk;
+    var btn = els.batchDelete;
+    btn.classList.toggle("btn-danger", n > 0);
+    btn.classList.toggle("btn-ghost", n === 0);
+    btn.textContent = n ? "Delete " + n + (n === 1 ? " Custom Workout" : " Custom Workouts") : "Bulk Cleanup";
+    btn.disabled = deleting || n > MAX_DELETE || (bulk && !n);
+    els.batchNote.textContent = n > MAX_DELETE ? "Delete up to " + MAX_DELETE + " at a time."
+      : bulk && !n ? "Tick the customs you want to delete." : "";
+  }
+
+  var deleteDialog = null, deleting = false;
+  var MAX_DELETE = 50;
+
+  function askBatchDelete() {
+    var ids = pickedIds();
+    if (!ids.length) return;
+    if (!deleteDialog) {
+      deleteDialog = document.createElement("dialog");
+      deleteDialog.className = "tw-dialog tw-dialog-mid tw-dialog-danger";
+      deleteDialog.setAttribute("aria-labelledby", "batch-title");
+      deleteDialog.innerHTML = '<div class="tw-dialog-head"><h2 id="batch-title"></h2></div>' +
+        '<div class="tw-dialog-body"><p id="batch-text"></p><ol class="delete-list" id="batch-list"></ol>' +
+        '<div class="alert alert-error" id="batch-error" role="alert" hidden></div></div>' +
+        '<div class="tw-dialog-actions tw-dialog-actions-split">' +
+        '<button type="button" class="btn btn-primary" id="batch-keep">Keep them</button>' +
+        '<button type="button" class="btn btn-danger btn-tiny" id="batch-go">Delete</button></div>';
+      document.body.appendChild(deleteDialog);
+      document.getElementById("batch-keep").addEventListener("click", function () { deleteDialog.close(); });
+      document.getElementById("batch-go").addEventListener("click", runBatchDelete);
+      deleteDialog.addEventListener("cancel", function (event) { if (deleting) event.preventDefault(); });
+    }
+    document.getElementById("batch-title").textContent = "Delete " + ids.length +
+      (ids.length === 1 ? " custom" : " customs") + " from Tonal?";
+    document.getElementById("batch-text").textContent = "These will be permanently removed from your Custom " +
+      "Workouts on Tonal. This can't be undone. Workouts you've already done with them stay in your history.";
+    var list = document.getElementById("batch-list");
+    list.replaceChildren();
+    ids.forEach(function (id) {
+      var li = document.createElement("li");
+      li.textContent = picks[id];
+      list.appendChild(li);
+    });
+    document.getElementById("batch-error").hidden = true;
+    var go = document.getElementById("batch-go");
+    go.textContent = "Delete " + ids.length;
+    go.disabled = false;
+    document.getElementById("batch-keep").disabled = false;
+    deleteDialog.showModal();
+    document.getElementById("batch-keep").focus();
+  }
+
+  function runBatchDelete() {
+    var ids = pickedIds();
+    var go = document.getElementById("batch-go"), keep = document.getElementById("batch-keep");
+    var error = document.getElementById("batch-error");
+    deleting = true;
+    go.disabled = keep.disabled = true;
+    go.textContent = "Deleting " + ids.length + "…";
+    error.hidden = true;
+    fetch("/api/customs/delete", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ids: ids })
+    }).then(function (response) {
+      if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) throw new Error(data.message || "Nothing was deleted just now. Try again in a minute.");
+        return data;
+      });
+    }).then(function (data) {
+      var gone = {};
+      (data.deleted || []).forEach(function (id) { gone[id] = true; delete picks[id]; });
+      customs = (customs || []).filter(function (w) { return !gone[w.id]; });
+      // The builder shouldn't offer to save over a custom that's gone.
+      var C = window.TonalWebCustom;
+      if (C) {
+        var current = C.load();
+        if (current.editing && gone[current.editing.id]) { delete current.editing; C.save(current); }
+      }
+      var failed = data.failed || [];
+      if (!failed.length) bulk = false;
+      showBatchResult((data.deleted || []).length, failed);
+      deleteDialog.close();
+      render(false);
+    }).catch(function (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      go.disabled = keep.disabled = false;
+      go.textContent = "Delete " + ids.length;
+    }).finally(function () { deleting = false; renderBatch(); });
+  }
+
+  function showBatchResult(count, failed) {
+    var box = document.getElementById("batch-result");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "batch-result";
+      box.setAttribute("role", "status");
+      els.batch.parentNode.insertBefore(box, els.batch);
+    }
+    box.className = "alert " + (failed.length ? "alert-error" : "alert-ok");
+    box.replaceChildren(document.createTextNode("Deleted " + count + (count === 1 ? " custom" : " customs") + " from Tonal."));
+    if (failed.length) {
+      box.appendChild(document.createTextNode(" " + (failed.length === 1 ? "1 wasn't" : failed.length + " weren't") +
+        " (still picked):"));
+      var list = document.createElement("ul");
+      failed.forEach(function (f) {
+        var li = document.createElement("li");
+        li.textContent = (f.title || "A custom") + " — " + f.message;
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+  }
+
+  els.batchDelete.addEventListener("click", function () {
+    if (!bulk) { bulk = true; render(false); return; }
+    askBatchDelete();
+  });
+  els.batchClear.addEventListener("click", function () { picks = {}; bulk = false; render(false); });
 
   els.more.addEventListener("click", function () { shown += PAGE; render(false); });
   var searchTimer = null;

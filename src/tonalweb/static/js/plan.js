@@ -592,11 +592,11 @@
       error.id = "plan-delete-error";
       error.hidden = true;
       body.append(text, error);
-      var actions = make("div", "tw-dialog-actions");
-      var keep = make("button", "btn btn-ghost btn-small", "Keep it");
+      var actions = make("div", "tw-dialog-actions tw-dialog-actions-split");
+      var keep = make("button", "btn btn-primary", "Keep it");
       keep.type = "button";
       keep.id = "plan-delete-keep";
-      var go = make("button", "btn btn-danger btn-small", "Delete");
+      var go = make("button", "btn btn-danger btn-tiny", "Delete");
       go.type = "button";
       go.id = "plan-delete-ok";
       actions.append(keep, go);

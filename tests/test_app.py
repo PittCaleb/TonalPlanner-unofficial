@@ -1519,3 +1519,33 @@ def test_delete_button_is_only_on_custom_plans(tmp_path):
     sign_in(c)
     assert 'id="plan-delete"' not in c.get("/library/w1").text
     assert 'id="plan-delete"' not in c.get("/daily-lift/dl-1").text
+
+
+def test_batch_delete_removes_only_your_customs_and_reports_each(client, fake_tonal, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(app_module, "batch_pause", pauses.append)
+    assert client.post("/api/customs/delete", json={"ids": ["c-1"]}).status_code == 401
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM, dict(MY_CUSTOM, id="c-2", title="Two"), dict(MY_CUSTOM, id="c-3", title="Three")]
+    for body in [{}, {"ids": []}, {"ids": "c-1"}, {"ids": [7]}, {"ids": ["c"] * 0}]:
+        assert client.post("/api/customs/delete", json=body).status_code == 400
+    too_many = client.post("/api/customs/delete", json={"ids": [f"x{i}" for i in range(51)]})
+    assert too_many.status_code == 400 and "up to 50" in too_many.json()["message"]
+    assert client.post("/api/customs/delete", json={"ids": ["c-1"]},
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    result = client.post("/api/customs/delete", json={"ids": ["c-1", "lib-1", "c-2", "c-1"]}).json()
+    assert result["deleted"] == ["c-1", "c-2"] and fake_tonal.deleted == ["c-1", "c-2"]
+    assert result["failed"] == [{"id": "lib-1", "title": "A custom", "message": "not in your Custom Workouts"}]
+    assert pauses == [app_module.BATCH_DELETE_PAUSE]   # between the two real deletes
+    assert [r["id"] for r in client.get("/api/customs").json()["workouts"]] == ["c-3"]
+    fake_tonal.delete_error = TonalApiError(500, "DELETE", "/x", "nope")
+    failed = client.post("/api/customs/delete", json={"ids": ["c-3"]}).json()
+    assert failed["deleted"] == [] and failed["failed"][0]["message"] == "Tonal refused (500)"
+    assert failed["failed"][0]["title"] == "Three"
+
+
+def test_library_has_the_delete_bar_but_no_select_all(client):
+    sign_in(client)
+    page = client.get("/library").text
+    assert 'id="batch-bar"' in page and 'id="col-check"' in page
+    assert "select all" not in page.lower() and 'type="checkbox"' not in page

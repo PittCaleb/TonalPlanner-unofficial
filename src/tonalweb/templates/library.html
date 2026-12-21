@@ -78,6 +78,12 @@
     </div>
     <div class="alert alert-error" id="library-error" hidden></div>
 
+    <div class="batch-bar" id="batch-bar" role="region" aria-label="Delete customs" hidden>
+      <button class="btn btn-ghost btn-small" type="button" id="batch-delete">Bulk Cleanup</button>
+      <span class="muted small" id="batch-note"></span>
+      <button class="link-btn" type="button" id="batch-clear" hidden>Cancel</button>
+    </div>
+
     <div id="library-body" hidden>
       <div class="table-notes table-notes-spaced">
         <p class="table-hint">Click any column header to sort; click it again to flip the order. Released is when Tonal put the workout out (for a program, when the program came out).</p>
@@ -87,6 +93,7 @@
         <table class="data-table" id="library-table">
           <thead>
             <tr>
+              <th scope="col" class="col-check" id="col-check" hidden><span class="visually-hidden">Pick to delete</span></th>
               <th scope="col" data-sort="released" class="col-text">Released</th>
               <th scope="col" data-sort="program" class="col-text col-wrap">Program</th>
               <th scope="col" data-sort="title" class="col-text col-wrap">Workout</th>
