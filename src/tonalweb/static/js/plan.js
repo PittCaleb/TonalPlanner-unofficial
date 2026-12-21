@@ -244,63 +244,139 @@
     return out;
   }
 
-  // ---- Image: the compact list drawn on a canvas, phone-width ----
+  // ---- Image: the compact view drawn on a canvas, phone-width ----
+  //
+  // Laid out like the Compact view: a heading per block, then a rounded card with a row per movement, its name
+  // on the left and its sets flowing to the right (wrapping onto more lines when they don't fit).
 
-  function drawImage(blocks, title, meta) {
-    var WIDTH = 1080, PAD = 56;
-    var FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  var C = {
+    bg: "#0d1014", card: "#151a20", line: "#262d35", text: "#f4f6f8", muted: "#9aa4af", faint: "#6b7580",
+    accent: "#c8f031", light: "#f5b83d"
+  };
+  var FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  var F = {
+    kicker: "800 26px " + FONT, title: "800 54px " + FONT, meta: "500 28px " + FONT, key: "600 26px " + FONT,
+    block: "800 26px " + FONT, name: "800 30px " + FONT, label: "500 25px " + FONT, tag: "500 21px " + FONT,
+    weight: "800 30px " + FONT, foot: "500 22px " + FONT
+  };
+
+  function drawImage(blocks, workout) {
+    var WIDTH = 1080, PAD = 48, CARD_PAD = 26, ROW_LINE = 46, NAME_COL = 300, PART_GAP = 30;
     var canvas = document.createElement("canvas");
     var ctx = canvas.getContext("2d");
-    var lines = [];   // laid out first, so the canvas can be sized to fit
 
-    function wrapText(text, font, width) {
-      ctx.font = font;
+    function width(text, font) { ctx.font = font; return ctx.measureText(text).width; }
+
+    function wrap(text, font, max) {
       var rows = [], row = "";
       String(text).split(" ").forEach(function (word) {
         var next = row ? row + " " + word : word;
-        if (ctx.measureText(next).width > width && row) { rows.push(row); row = word; } else { row = next; }
+        if (width(next, font) > max && row) { rows.push(row); row = word; } else { row = next; }
       });
       if (row) rows.push(row);
       return rows;
     }
 
-    var titleFont = "800 56px " + FONT, metaFont = "500 30px " + FONT, blockFont = "800 26px " + FONT;
-    var nameFont = "700 38px " + FONT, setFont = "500 32px " + FONT, weightFont = "800 36px " + FONT;
-    wrapText(title, titleFont, WIDTH - PAD * 2).forEach(function (t) { lines.push({ font: titleFont, text: t, h: 68, color: "#f4f6f8" }); });
-    if (meta) wrapText(meta, metaFont, WIDTH - PAD * 2).forEach(function (t) { lines.push({ font: metaFont, text: t, h: 42, color: "#9aa4af" }); });
-    lines.push({ font: metaFont, text: "Weights: 1RM / Last (lbs)", h: 52, color: "#c8f031" });
-    blocks.forEach(function (block) {
-      lines.push({ gap: 22 });
-      lines.push({ font: blockFont, text: "BLOCK " + block.number, h: 44, color: "#9aa4af", rule: true });
-      block.movements.forEach(function (m) {
-        lines.push({ font: nameFont, text: m.movement.name, h: 52, color: "#f4f6f8", top: 12 });
-        m.groups.forEach(function (g) {
-          var p = compactPart(g, m);
-          lines.push({ font: setFont, text: "   " + p.text + (p.tags ? "  ·  " + p.tags : ""), weight: p.weights,
-            h: 44, color: p.light ? "#f5b83d" : "#c9d0d7", light: p.light });
-        });
+    // The pieces of one set group, left to right: [{ text, font, color, after }].
+    function pieces(g, m) {
+      var p = compactPart(g, m);
+      var out = [{ text: p.text, font: F.label, color: C.muted, after: 10 }];
+      if (p.tags) out.push({ text: p.tags, font: F.tag, color: p.light ? C.light : C.faint, after: 12 });
+      if (p.weights) out.push({ text: p.weights, font: F.weight, color: p.light ? C.light : C.text, after: 0 });
+      out.forEach(function (x) { x.w = width(x.text, x.font); });
+      out.total = out.reduce(function (sum, x) { return sum + x.w + x.after; }, 0);
+      return out;
+    }
+
+    // Where each movement's sets go: [[{ x, line, pieces }]] with x relative to the sets column.
+    function rowLayout(m, setsWidth) {
+      var placed = [], x = 0, line = 0;
+      m.groups.forEach(function (g) {
+        var ps = pieces(g, m);
+        if (x > 0 && x + ps.total > setsWidth) { x = 0; line += 1; }
+        placed.push({ x: x, line: line, pieces: ps });
+        x += ps.total + PART_GAP;
+      });
+      return { placed: placed, lines: line + 1 };
+    }
+
+    // Measure everything first, so the canvas can be made exactly tall enough.
+    var program = workout.program ? workout.program + (workout.week ? " · Week " + workout.week + ", Day " + (workout.day || "?") : "") : "";
+    var title = els.title.textContent.trim();
+    var meta = [workout.coach, workout.level, workout.type].filter(Boolean).join(" · ");
+    var head = [];
+    if (program) wrap(program.toUpperCase(), F.kicker, WIDTH - PAD * 2).forEach(function (t) { head.push({ text: t, font: F.kicker, color: C.accent, h: 38 }); });
+    wrap(title, F.title, WIDTH - PAD * 2).forEach(function (t) { head.push({ text: t, font: F.title, color: C.text, h: 64 }); });
+    if (meta) head.push({ text: meta, font: F.meta, color: C.muted, h: 42 });
+    head.push({ text: "Weights are 1RM / Last, in lbs.", font: F.key, color: C.muted, h: 50 });
+
+    var cardInner = WIDTH - PAD * 2 - CARD_PAD * 2;
+    var layout = blocks.map(function (block) {
+      return block.movements.map(function (m) {
+        var nameW = width(m.movement.name, F.name);
+        var setsX = Math.max(NAME_COL, nameW + 28);
+        var rows = rowLayout(m, cardInner - setsX);
+        return { m: m, setsX: setsX, rows: rows, h: rows.lines * ROW_LINE + 28 };
       });
     });
-    lines.push({ gap: 30 });
-    lines.push({ font: "500 24px " + FONT, text: "TonalWeb (unofficial) · planned " + H.fmtDate(new Date().toISOString().slice(0, 10)), h: 34, color: "#6b7580" });
 
-    var height = PAD * 2;
-    lines.forEach(function (l) { height += (l.gap || 0) + (l.h || 0) + (l.top || 0); });
-    canvas.width = WIDTH; canvas.height = height;
-    ctx.fillStyle = "#0d1014"; ctx.fillRect(0, 0, WIDTH, height);
-    var y = PAD;
-    lines.forEach(function (l) {
-      y += (l.gap || 0) + (l.top || 0);
-      if (!l.font) return;
-      y += l.h;
-      if (l.rule) { ctx.fillStyle = "#2a3139"; ctx.fillRect(PAD, y + 4, WIDTH - PAD * 2, 2); }
-      ctx.font = l.font; ctx.fillStyle = l.color; ctx.textAlign = "left";
-      ctx.fillText(l.text, PAD, y - 10);
-      if (l.weight) {
-        ctx.font = weightFont; ctx.fillStyle = l.light ? "#f5b83d" : "#f4f6f8"; ctx.textAlign = "right";
-        ctx.fillText(l.weight, WIDTH - PAD, y - 10);
-      }
+    var height = PAD;
+    head.forEach(function (l) { height += l.h; });
+    layout.forEach(function (rows) {
+      height += 26 + 44;   // gap and block heading
+      rows.forEach(function (r) { height += r.h; });
     });
+    height += 30 + 30 + PAD;   // gap and footer
+
+    canvas.width = WIDTH; canvas.height = Math.ceil(height);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, WIDTH, canvas.height);
+    ctx.textBaseline = "middle";
+
+    var y = PAD;
+    head.forEach(function (l) {
+      ctx.font = l.font; ctx.fillStyle = l.color;
+      ctx.fillText(l.text, PAD, y + l.h / 2);
+      y += l.h;
+    });
+
+    function roundRect(x, top, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, top); ctx.lineTo(x + w - r, top); ctx.quadraticCurveTo(x + w, top, x + w, top + r);
+      ctx.lineTo(x + w, top + h - r); ctx.quadraticCurveTo(x + w, top + h, x + w - r, top + h);
+      ctx.lineTo(x + r, top + h); ctx.quadraticCurveTo(x, top + h, x, top + h - r);
+      ctx.lineTo(x, top + r); ctx.quadraticCurveTo(x, top, x + r, top);
+      ctx.closePath();
+    }
+
+    layout.forEach(function (rows, b) {
+      y += 26;
+      ctx.font = F.block; ctx.fillStyle = C.muted;
+      ctx.fillText("BLOCK " + blocks[b].number, PAD, y + 22);
+      y += 44;
+      var cardH = rows.reduce(function (sum, r) { return sum + r.h; }, 0);
+      roundRect(PAD, y, WIDTH - PAD * 2, cardH, 18);
+      ctx.fillStyle = C.card; ctx.fill();
+      ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+      rows.forEach(function (r, i) {
+        if (i) { ctx.fillStyle = C.line; ctx.fillRect(PAD + 2, y, WIDTH - PAD * 2 - 4, 2); }
+        var left = PAD + CARD_PAD, mid = y + 14 + ROW_LINE / 2;
+        ctx.font = F.name; ctx.fillStyle = C.text;
+        ctx.fillText(r.m.movement.name, left, mid);
+        r.rows.placed.forEach(function (part) {
+          var x = left + r.setsX + part.x, lineY = mid + part.line * ROW_LINE;
+          part.pieces.forEach(function (piece) {
+            ctx.font = piece.font; ctx.fillStyle = piece.color;
+            ctx.fillText(piece.text, x, lineY);
+            x += piece.w + piece.after;
+          });
+        });
+        y += r.h;
+      });
+    });
+
+    y += 30;
+    ctx.font = F.foot; ctx.fillStyle = C.faint;
+    ctx.fillText("TonalWeb (unofficial) · planned " + H.fmtDate(new Date().toISOString().slice(0, 10)), PAD, y + 15);
     return canvas;
   }
 
@@ -310,8 +386,8 @@
 
   function saveImage() {
     if (!current) return;
-    var title = els.title.textContent.trim(), meta = els.meta ? els.meta.textContent.replace(/\s+/g, " ").trim() : "";
-    drawImage(current, title, meta).toBlob(function (blob) {
+    var title = els.title.textContent.trim();
+    drawImage(current, plan.workout || {}).toBlob(function (blob) {
       if (!blob) return;
       var name = fileName(title);
       var file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;
@@ -333,8 +409,7 @@
   // promise of the PNG so Safari still counts it as part of the click.
   function copyImage() {
     if (!current) return;
-    var canvas = drawImage(current, els.title.textContent.trim(),
-      els.meta ? els.meta.textContent.replace(/\s+/g, " ").trim() : "");
+    var canvas = drawImage(current, plan.workout || {});
     var png = new Promise(function (resolve, reject) {
       canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error("no image")); }, "image/png");
     });
