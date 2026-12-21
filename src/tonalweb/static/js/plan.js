@@ -146,6 +146,16 @@
       section.appendChild(wrap);
       blocksEl.appendChild(section);
     });
+    // Explain the Light badge only when this workout has such a set, using its own percentage.
+    var light = null;
+    plan.blocks.forEach(function (b) { b.movements.forEach(function (m) { m.sets.forEach(function (set) {
+      if (!light && isLight(set) && set.pct < 100) light = set;
+    }); }); });
+    var keyLight = document.getElementById("plan-key-light");
+    if (keyLight) {
+      keyLight.hidden = !light;
+      if (light) document.getElementById("plan-key-badge").textContent = "Light " + light.pct + "%";
+    }
     var w = plan.workout || {};
     if (w.title) { els.title.textContent = w.title; document.title = w.title + " · Plan · TonalWeb (unofficial)"; }
     els.made.textContent = "Weights in lbs. Planned " + H.fmtDate(new Date().toISOString().slice(0, 10)) +
