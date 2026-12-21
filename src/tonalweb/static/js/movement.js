@@ -258,25 +258,22 @@
 
   var MODE_NAMES = { W: "Warm-up", D: "Drop set", B: "Burnout", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
 
-  // The weight dialed in, and what a weight mode added on top at its heaviest, as Tonal shows them ("60 + 15").
-  // Older history rows without a base weight fall back to the heaviest weight less the extra.
-  function setWeight(set) {
-    var extra = set[3] || 0;
-    var base = set[5] || Math.max(0, (set[1] || 0) - extra);
-    return { base: base, extra: extra, text: Math.round(base) + (extra ? "+" + Math.round(extra) : "") };
+  // The weight dialed in (not the heaviest, which adds what Eccentric, Chains or Smart Flex put on top). Older
+  // history rows without a base weight fall back to the heaviest weight less that extra.
+  function baseWeight(set) {
+    return set[5] || Math.max(0, (set[1] || 0) - (set[3] || 0));
   }
 
-  // Each set as "10 @ 80" plus small mode badges, e.g. "8 @ 60+15 E" (base + what the mode added), separated by
-  // commas.
+  // Each set as "10 @ 80" plus small mode badges, e.g. "8 @ 60 E", separated by commas.
   function setListCell(sets) {
     var wrap = document.createDocumentFragment();
     if (!Array.isArray(sets)) return wrap;
     sets.forEach(function (set, idx) {
-      var reps = set[0], weight = setWeight(set), modes = set[2] || [];
+      var reps = set[0], weight = baseWeight(set), modes = set[2] || [];
       if (idx) wrap.appendChild(document.createTextNode(", "));
       var span = document.createElement("span");
       span.className = "set" + (modes.indexOf("W") >= 0 ? " set-warmup" : "");
-      var text = (reps ? reps : "timed") + (weight.base ? " @ " + weight.text : "");
+      var text = (reps ? reps : "timed") + (weight ? " @ " + Math.round(weight) : "");
       span.appendChild(document.createTextNode(text));
       modes.forEach(function (code) {
         var badge = document.createElement("span");
@@ -285,9 +282,7 @@
         span.appendChild(badge);
       });
       var title = "Set " + (idx + 1) + ": " + (reps ? reps + " reps" : "timed") +
-        (weight.base ? " at " + H.fmtNumber(weight.base, 1) + " lbs" : "") +
-        (weight.extra ? " + " + H.fmtNumber(weight.extra, 1) + " from the weight mode (" +
-          H.fmtNumber(weight.base + weight.extra, 1) + " at its heaviest)" : "");
+        (weight ? " at " + H.fmtNumber(weight, 1) + " lbs" : "");
       if (modes.length) title += " · " + modes.map(function (m) { return MODE_NAMES[m] || m; }).join(", ");
       span.title = title;
       wrap.appendChild(span);

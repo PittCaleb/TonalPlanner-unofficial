@@ -40,8 +40,7 @@
   function setsText(setList) {
     return (setList || []).filter(function (s) { return (s[2] || []).indexOf("W") < 0; })
       .map(function (s) {
-        var extra = s[3] || 0, base = s[5] || Math.max(0, s[1] - extra);
-        return s[0] + " @ " + Math.round(base) + (extra ? "+" + Math.round(extra) : "");
+        return s[0] + " @ " + Math.round(s[5] || Math.max(0, s[1] - (s[3] || 0)));
       }).join(", ");
   }
 

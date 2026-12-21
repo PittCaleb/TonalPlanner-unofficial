@@ -569,9 +569,10 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert 'href="/coaches/c-1"' in text
     assert "Arm angle: Low" in text
     assert 'class="mode mode-e"' in text
-    assert "+15.0" in text
-    # An Eccentric set reads as the weight dialed in plus what the mode added (75 + 15), as Tonal shows it, not 90.
-    assert ">75.0<span class=\"muted\"> +15.0" in text
+    # An Eccentric set shows the weight dialed in (75), not its heaviest with the mode's extra (90); the badge says
+    # which mode was on.
+    assert '<td class="col-num">75.0</td>' in text
+    assert "+15.0" not in text
 
 
 def test_unknown_workout_is_a_404(client):
