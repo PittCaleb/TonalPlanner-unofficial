@@ -20,6 +20,7 @@ from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build
 from . import __version__
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
+from .librarydb import LibraryStore, default_library_db_path
 from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
                       workout_detail)
 from .ratelimit import AttemptLimiter
@@ -83,6 +84,7 @@ def create_app(
         library: Optional[WorkoutLibrary] = None,
         usage: Optional[UsageLog] = None,
         send_limiter: Optional[AttemptLimiter] = None,
+        library_db: Optional[LibraryStore] = None,
 ) -> FastAPI:
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -106,6 +108,8 @@ def create_app(
     library = library or WorkoutLibrary(path=default_library_path())
     if usage is None and default_usage_path():
         usage = UsageLog(default_usage_path())
+    if library_db is None and default_library_db_path():
+        library_db = LibraryStore(default_library_db_path())
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -191,6 +195,9 @@ def create_app(
         set_session_cookie(request, response, session)
         if usage:
             background.add_task(log_sign_in, session, email)
+        if library_db:
+            # The day's first sign-in lends its session to refreshing the shared workout library.
+            library_db.daily_sync(lambda: client_for(session))
         return response
 
     def log_sign_in(session: Session, email: str) -> None:

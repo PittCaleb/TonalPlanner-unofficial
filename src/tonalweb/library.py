@@ -35,7 +35,8 @@ class WorkoutLibrary:
     FILE_VERSION = 1
 
     # Six at a time is Tonal's sweet spot: ten took 20s for 400 workouts where six took 7s.
-    # Workout and program records rarely change, so they're kept a week; the one-request coach list, a day.
+    # Records are never dropped: after the TTL (a week; the one-request coach list, a day) they're fetched
+    # again, and the older copy stays in use if Tonal doesn't answer.
     def __init__(self, ttl_seconds: int = 7 * 24 * 3600, workers: int = 6,
                  path: Optional[Union[str, Path]] = None, coach_ttl_seconds: int = 24 * 3600):
         self.ttl_seconds = ttl_seconds
@@ -59,14 +60,12 @@ class WorkoutLibrary:
             saved = json.loads(self.path.read_text(encoding="utf-8"))
             if saved.get("version") != self.FILE_VERSION:
                 return
-            now = time.time()
 
             def entries(name):
                 return {k: (float(v[0]), v[1]) for k, v in (saved.get(name) or {}).items()
-                        if isinstance(v, list) and len(v) == 2 and now - float(v[0]) < self.ttl_seconds}
+                        if isinstance(v, list) and len(v) == 2}
             self._workouts, self._programs = entries("workouts"), entries("programs")
-            if now - float(saved.get("coachesAt") or 0) < self.coach_ttl_seconds:
-                self._coaches, self._coaches_at = saved.get("coaches") or {}, float(saved["coachesAt"])
+            self._coaches, self._coaches_at = saved.get("coaches") or {}, float(saved.get("coachesAt") or 0)
         except (OSError, ValueError, TypeError, KeyError) as error:
             logger.warning("The saved workout library at %s could not be read: %s", self.path, error)
 
@@ -74,12 +73,11 @@ class WorkoutLibrary:
         """Writes the cache to a temporary file, then swaps it in, so a crash never leaves half a file."""
         if not self.path:
             return
-        now = time.time()
         with self._lock:
             snapshot = {
                 "version": self.FILE_VERSION,
-                "workouts": {k: list(v) for k, v in self._workouts.items() if now - v[0] < self.ttl_seconds},
-                "programs": {k: list(v) for k, v in self._programs.items() if now - v[0] < self.ttl_seconds},
+                "workouts": {k: list(v) for k, v in self._workouts.items()},
+                "programs": {k: list(v) for k, v in self._programs.items()},
                 "coaches": self._coaches,
                 "coachesAt": self._coaches_at,
             }
@@ -138,6 +136,8 @@ class WorkoutLibrary:
                     if ok:
                         cache[i] = (time.time(), value)
                         fresh[i] = value
+                    elif i in cache:   # Tonal didn't answer: keep using the older copy
+                        fresh[i] = cache[i][1]
             self._save()
         return fresh
 
