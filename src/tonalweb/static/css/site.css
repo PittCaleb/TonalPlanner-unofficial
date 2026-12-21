@@ -533,6 +533,7 @@ a.filter-link { text-decoration: none; }
 /* Programs */
 .share-value.is-done { color: var(--accent); font-weight: 700; }
 #programs-table .col-name { white-space: normal; min-width: 160px; max-width: 220px; }
+#movements-table td.col-name { white-space: normal; min-width: 170px; max-width: 250px; }
 #programs-table .share { min-width: 0; }
 #programs-table .share-bar { width: 72px; }
 .delta-up { color: var(--ok); font-weight: 700; }
@@ -1157,5 +1158,4 @@ a.filter-link { text-decoration: none; }
 .move-chip:hover span, .move-chip:focus-visible span { opacity: 1; }
 .move-picks-note { flex-basis: 100%; margin: 0; font-size: .85rem; }
 .movement-find { margin: 12px 0 0; font-size: .92rem; }
-.filter-count { align-self: flex-end; margin: 0 0 9px auto; font-size: .9rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.filter-count[hidden] { display: none; }
+.library-counts { margin: -8px 0 16px; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
