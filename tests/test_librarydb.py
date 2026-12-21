@@ -124,8 +124,20 @@ def test_daily_sync_runs_once_a_day(store):
     assert store.daily_sync(lambda: client) is True
     store._thread.join(5)
     assert client.closed and store.status()["withSets"] == 3
-    assert store.daily_sync(lambda: FakeClient()) is False
+    assert store.daily_sync(lambda: FakeClient()) is False   # same day, nothing left to do
     assert store.status()["lastSync"]
+
+
+def test_a_later_sign_in_resumes_unfinished_work_without_the_lists(store):
+    first = FakeClient(sets_error=TonalAuthError("expired"))
+    assert store.daily_sync(lambda: first) is True
+    store._thread.join(5)
+    assert store.status()["withSets"] == 0
+    second = FakeClient()
+    assert store.daily_sync(lambda: second) is True
+    store._thread.join(5)
+    assert "workouts" not in second.calls and "programs" not in second.calls
+    assert store.status()["withSets"] == 3
 
 
 def test_daily_sync_survives_an_expired_session(store):

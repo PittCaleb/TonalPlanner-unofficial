@@ -187,9 +187,22 @@ class LibraryStore:
 
     # ---- The map: lists of workouts, programs and coaches, and each program's sessions ----
 
-    def sync_map(self, client) -> Dict[str, int]:
+    def sync_map(self, client, lists: bool = True) -> Dict[str, int]:
+        """Reads Tonal's lists (unless `lists` is False), then maps programs that are new or republished."""
         counts = {"workouts": 0, "programs": 0, "programsMapped": 0, "coaches": 0}
         now = _now()
+        if lists:
+            counts.update(self._sync_lists(client, now))
+        for program_id in self._programs_to_map():
+            self._sleep(self.delay_seconds)
+            ok, record = self._get(lambda: client.get_program(program_id), f"program {program_id}")
+            if ok:
+                self._save_program_sessions(program_id, record or {}, _now())
+                counts["programsMapped"] += 1
+        return counts
+
+    def _sync_lists(self, client, now: str) -> Dict[str, int]:
+        counts = {}
 
         ok, workouts = self._get(client.get_library_workouts, "workout list")
         if ok and isinstance(workouts, list) and workouts:
@@ -202,13 +215,6 @@ class LibraryStore:
         ok, programs = self._get(lambda: _program_list(client), "program list")
         if ok and isinstance(programs, list) and programs:
             counts["programs"] = self._save_program_list(programs, now)
-
-        for program_id in self._programs_to_map():
-            self._sleep(self.delay_seconds)
-            ok, record = self._get(lambda: client.get_program(program_id), f"program {program_id}")
-            if ok:
-                self._save_program_sessions(program_id, record or {}, _now())
-                counts["programsMapped"] += 1
         return counts
 
     def _save_workout_list(self, records: List[Dict[str, Any]], now: str) -> int:
@@ -374,17 +380,25 @@ class LibraryStore:
             self._set_meta(db, "last_sync_day", today)
             return True
 
+    def has_unfinished_work(self) -> bool:
+        return bool(self._programs_to_map() or self._workouts_needing_sets(1))
+
     def daily_sync(self, make_client: Callable[[], Any]) -> bool:
-        """Starts today's sync in a background thread if nobody has yet. Returns whether it started."""
-        if not self.claim_today():
+        """Starts a sync in a background thread on a sign-in. Returns whether one started.
+
+        The day's first sign-in reads Tonal's lists and carries on from there. A later sign-in reads no lists,
+        but resumes work left unfinished (say, after a restart or an expired session) if no sync is running.
+        """
+        lists = self.claim_today()
+        if not lists and not self.has_unfinished_work():
             return False
         if not self._sync_lock.acquire(blocking=False):
-            return False   # yesterday's trickle is still running; it carries on
+            return False   # a sync is already running; it carries on
 
         def run():
             client = make_client()
             try:
-                counts = self.sync_map(client)
+                counts = self.sync_map(client, lists=lists)
                 logger.info("Workout library map refreshed: %s", counts)
                 fetched = self.trickle_sets(client)
                 logger.info("Workout library: sets fetched for %d workouts", fetched)
