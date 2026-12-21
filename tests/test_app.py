@@ -1215,7 +1215,9 @@ def test_library_workout_page_and_plan(tmp_path, monkeypatch):
     assert c.get("/library/w1").status_code == 303
     assert c.get("/api/library/w1").status_code == 401
     sign_in(c)
-    assert "Plan Workout" in c.get("/library/w1").text
+    page = c.get("/library/w1").text
+    assert "Plan Workout" in page
+    assert 'data-schedule-workout="w1"' in page and 'data-schedule-title="Push"' in page and "/js/schedule.js" in page
     assert c.get("/library/nope").status_code == 404
     assert c.get("/api/library/nope").status_code == 404
     plan = c.get("/api/library/w1").json()
@@ -1302,7 +1304,13 @@ def test_schedule_reports_utc_days_refusals_and_outages(client, fake_tonal):
     assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today}).status_code == 401
 
 
-def test_custom_page_has_the_schedule_dialog(client):
+def test_custom_page_loads_the_shared_schedule_dialog(client):
     sign_in(client)
     page = client.get("/custom").text
-    assert 'id="schedule-dialog"' in page and 'id="schedule-days"' in page and "Not now" in page
+    assert "/js/schedule.js" in page and 'id="schedule-dialog"' not in page   # the script builds the dialog
+
+
+def test_workout_page_offers_to_schedule_it_again(client):
+    sign_in(client)
+    page = client.get("/workouts/w-1").text
+    assert 'data-schedule-workout="lib-1"' in page and "Schedule again" in page and "/js/schedule.js" in page
