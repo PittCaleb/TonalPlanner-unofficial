@@ -22,6 +22,7 @@ from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .librarydb import LibraryStore, default_library_db_path
 from .plan import plan_blocks
+from .upnext import planned_workouts
 from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
                       workout_detail)
 from .ratelimit import AttemptLimiter
@@ -539,6 +540,37 @@ def create_app(
         finally:
             client.close()
 
+    @app.get("/api/up-next")
+    def up_next_api(request: Request, today: str = ""):
+        """The next planned workouts on the user's Tonal calendar (one calendar call), with library details."""
+        try:
+            start = date.fromisoformat(today)   # the browser's own date, so "today" is the user's today
+        except ValueError:
+            start = date.today()
+
+        def load(client):
+            try:
+                calendar = client.get_calendar(start, start + timedelta(days=UP_NEXT_DAYS))
+            except (requests.RequestException, TonalApiError) as error:
+                logger.warning("Up next could not read the calendar: %s", type(error).__name__)
+                return JSONResponse({"error": "calendar"}, status_code=502)
+            planned = planned_workouts(calendar, start.isoformat(), limit=UP_NEXT_COUNT)
+            details = library_db.cards(p["workoutId"] for p in planned) if library_db else {}
+            wanted = {m for d in details.values() for m in d["movementIds"]}
+            names = {m["id"]: m.get("name") for m in catalog.get(client) if m.get("id") in wanted} if wanted else {}
+            for item in planned:
+                info = details.get(item["workoutId"])
+                item["inLibrary"] = bool(info)
+                if info:
+                    item.update({k: info[k] for k in ("coach", "level", "type", "description", "week", "day")})
+                    item["program"] = item["program"] or info["program"]
+                    item["duration"] = item["duration"] or info["duration"]
+                    item["targetArea"] = item["targetArea"] or info["targetArea"]
+                    item["movements"] = [names[m] for m in info["movementIds"] if names.get(m)]
+            return {"workouts": planned}
+
+        return catalog_json(request, load)
+
     @app.get("/api/coaches")
     def coaches_api(request: Request):
         return catalog_json(request, lambda client: {"coaches": library.coaches(client)})
@@ -710,6 +742,8 @@ def optional_list(fetch, what: str, *args) -> list:
 
 
 MAX_PROGRAMS_PER_REQUEST = 100
+UP_NEXT_COUNT = 4      # planned workouts on the dashboard: about a week of a 4-a-week program
+UP_NEXT_DAYS = 21      # how far ahead to look for them
 
 
 def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:

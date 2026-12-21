@@ -502,6 +502,38 @@ class LibraryStore:
             })
         return out
 
+    def cards(self, workout_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+        """Short details for these workouts (coach, length, description, movement ids), keyed by id.
+
+        The description is the workout's own. Program sessions have none (only the program has one, the same
+        for every session), so theirs is None.
+        """
+        wanted = sorted({w for w in workout_ids if w})
+        if not wanted:
+            return {}
+        marks = ",".join("?" * len(wanted))
+        with self._connect() as db:
+            rows = db.execute(f"""
+                SELECT w.id, w.title, w.program_id, p.name AS program, w.week, w.day, c.name AS coach,
+                       COALESCE(w.level, p.level) AS level, w.duration,
+                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS type,
+                       COALESCE(NULLIF(json_extract(w.record, '$.shortDescription'), ''),
+                                NULLIF(json_extract(w.record, '$.description'), '')) AS description,
+                       json_extract(w.record, '$.targetArea') AS target_area,
+                       json_extract(w.record, '$.movementIds') AS ordered,
+                       (SELECT GROUP_CONCAT(movement_id) FROM workout_movements m WHERE m.workout_id = w.id) AS movements
+                FROM workouts w
+                LEFT JOIN programs p ON p.id = w.program_id
+                LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
+                WHERE w.id IN ({marks})
+            """, wanted).fetchall()
+        return {r["id"]: {
+            "title": r["title"], "programId": r["program_id"], "program": r["program"], "week": r["week"],
+            "day": r["day"], "coach": r["coach"], "level": (r["level"] or "").title() or None,
+            "duration": r["duration"], "type": r["type"], "description": r["description"],
+            "targetArea": r["target_area"], "movementIds": _ordered_movements(r["ordered"], r["movements"]),
+        } for r in rows}
+
     def movement_counts(self) -> Dict[str, Dict[str, int]]:
         """For each movement, how many current library workouts use it and how many programs those are in.
 
@@ -537,6 +569,16 @@ class LibraryStore:
                 ORDER BY p.name, w.week, w.day, w.title
             """, (*wanted, len(wanted))).fetchall()
         return [dict(row) for row in rows]
+
+
+def _ordered_movements(ordered: Optional[str], saved: Optional[str]) -> List[str]:
+    """A workout's movement ids in Tonal's order (its record lists them as they come), then any others saved."""
+    try:
+        first = [m for m in json.loads(ordered) if isinstance(m, str)] if ordered else []
+    except (TypeError, ValueError):
+        first = []
+    rest = [m for m in (saved or "").split(",") if m and m not in first]
+    return list(dict.fromkeys(first)) + rest
 
 
 def _program_list(client) -> Any:
