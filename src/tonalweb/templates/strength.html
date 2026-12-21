@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Strength · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/strength.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/strength-score.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/strength.js') }}" defer></script>
+  <script src="{{ asset('/js/strength-score.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 

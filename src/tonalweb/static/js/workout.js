@@ -39,7 +39,10 @@
 
   function setsText(setList) {
     return (setList || []).filter(function (s) { return (s[2] || []).indexOf("W") < 0; })
-      .map(function (s) { return s[0] + " @ " + Math.round(s[1]); }).join(", ");
+      .map(function (s) {
+        var extra = s[3] || 0, base = s[5] || Math.max(0, s[1] - extra);
+        return s[0] + " @ " + Math.round(base) + (extra ? "+" + Math.round(extra) : "");
+      }).join(", ");
   }
 
   // Uses the history this tab already holds, or loads it in the background; the page is

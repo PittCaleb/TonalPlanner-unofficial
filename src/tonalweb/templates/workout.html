@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ (workout.name or "Workout") if workout else "Workout" }} · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/workout.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/workout.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 {% macro num(value, digits=0) -%}
@@ -126,7 +126,7 @@
                   <tr class="{{ 'set-warmup' if 'W' in s.modes }}">
                     <td>{{ s.number }}</td>
                     <td class="col-num">{{ s.reps }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% elif s.targetSeconds and not s.reps %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% endif %}</td>
-                    <td class="col-num">{{ num(s.maxWeight, 1) }}{% if s.extra %}<span class="muted"> +{{ "%.1f" | format(s.extra) }}</span>{% endif %}</td>
+                    <td class="col-num">{{ num(s.baseWeight or [s.maxWeight - s.extra, 0] | max, 1) }}{% if s.extra %}<span class="muted"> +{{ "%.1f" | format(s.extra) }}</span>{% endif %}</td>
                     <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
                     <td class="col-num">{{ num(s.volume) }}</td>
                     <td class="col-num">{{ num(s.oneRepMax, 1) }}</td>

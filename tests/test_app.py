@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -569,6 +570,8 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert "Arm angle: Low" in text
     assert 'class="mode mode-e"' in text
     assert "+15.0" in text
+    # An Eccentric set reads as the weight dialed in plus what the mode added (75 + 15), as Tonal shows it, not 90.
+    assert ">75.0<span class=\"muted\"> +15.0" in text
 
 
 def test_unknown_workout_is_a_404(client):
@@ -1138,3 +1141,10 @@ def test_custom_page_title_is_plain(client):
     page = client.get("/custom").text
     title = page[page.index("<title>"):page.index("</title>")]
     assert "<dialog" not in title and "Custom workout" in title
+
+
+def test_static_links_carry_a_version_and_static_files_revalidate(client):
+    page = client.get("/").text
+    assert re.search(r'/static/css/[\w.-]+\.css\?v=[0-9a-f]+"', page)
+    response = client.get("/static/js/site.js")
+    assert response.headers["cache-control"] == "no-cache"

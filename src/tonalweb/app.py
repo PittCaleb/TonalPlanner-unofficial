@@ -87,6 +87,16 @@ def create_app(
     app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
+
+    def asset(path: str) -> str:
+        """A static file's URL tagged with when it last changed, so browsers fetch a new copy after every change."""
+        try:
+            stamp = int((HERE / "static" / path.lstrip("/")).stat().st_mtime)
+        except OSError:
+            stamp = 0
+        return f"/static/{path.lstrip('/')}?v={stamp:x}"
+
+    templates.env.globals["asset"] = asset
     codec = SessionCodec(secret_key)
     limiter = limiter or AttemptLimiter()
     # Each send makes a new workout on the user's Tonal account; this stops a stuck button or script from piling up.
@@ -102,7 +112,9 @@ def create_app(
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
-        if request.url.path not in ("/", "/privacy") and not request.url.path.startswith("/static"):
+        if request.url.path.startswith("/static"):
+            response.headers.setdefault("Cache-Control", "no-cache")  # revalidate (a cheap 304) before reuse
+        elif request.url.path not in ("/", "/privacy"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
