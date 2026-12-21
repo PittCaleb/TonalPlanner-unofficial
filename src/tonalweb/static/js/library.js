@@ -11,6 +11,7 @@
   var dataVersion = app.getAttribute("data-version");
   var els = {
     summary: document.getElementById("library-summary"),
+    count: document.getElementById("f-count"),
     loading: document.getElementById("library-loading"),
     error: document.getElementById("library-error"),
     body: document.getElementById("library-body"),
@@ -19,7 +20,12 @@
     empty: document.getElementById("table-empty"),
     more: document.getElementById("show-more"),
     clear: document.getElementById("f-clear"),
-    programNames: document.getElementById("f-program-names")
+    programNames: document.getElementById("f-program-names"),
+    move: document.getElementById("f-move"),
+    moveList: document.getElementById("f-move-list"),
+    picks: document.getElementById("move-picks"),
+    chips: document.getElementById("move-chips"),
+    moveNote: document.getElementById("move-note")
   };
   var filters = {
     q: document.getElementById("f-search"),
@@ -38,12 +44,15 @@
   var done = {};                // workout id -> {count, last}
   var donePrograms = {};        // program id -> true
   var historyReady = false;
+  var picked = [];              // movement ids a workout must all include
+  var moveByName = {};          // lower-case movement name -> id, for the picker
   var sort = { key: "released", dir: "desc" };
   var shown = PAGE;
 
   function readUrl() {
     var params = new URLSearchParams(window.location.search);
     Object.keys(filters).forEach(function (name) { if (params.has(name)) filters[name].value = params.get(name); });
+    if (params.get("m")) picked = params.get("m").split(",").filter(Boolean);
     if (params.has("sort")) sort.key = params.get("sort");
     if (params.get("dir") === "asc" || params.get("dir") === "desc") sort.dir = params.get("dir");
   }
@@ -54,6 +63,7 @@
       var value = filters[name].value;
       if (value && value !== DEFAULTS[name]) params.set(name, value);
     });
+    if (picked.length) params.set("m", picked.join(","));
     if (sort.key !== "released" || sort.dir !== "desc") { params.set("sort", sort.key); params.set("dir", sort.dir); }
     var query = params.toString();
     window.history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
@@ -117,6 +127,7 @@
     if (filters.coach.value && w.coach !== filters.coach.value) return false;
     if (filters.level.value && w.level !== filters.level.value) return false;
     if (filters.type.value && w.type !== filters.type.value) return false;
+    if (picked.length && picked.some(function (id) { return w.movements.indexOf(id) < 0; })) return false;
     var q = filters.q.value.trim().toLowerCase();
     if (q) {
       if (!w._search) {
@@ -168,9 +179,68 @@
     return button;
   }
 
+  function movementName(id) { return movementNames[id] || "Movement"; }
+
+  // The picker lists only movements that some workout in the library is known to include.
+  function populateMovements() {
+    if (!workouts || !historyReady) return;
+    var inLibrary = {};
+    workouts.forEach(function (w) { w.movements.forEach(function (id) { inLibrary[id] = true; }); });
+    var named = Object.keys(inLibrary).filter(function (id) { return movementNames[id]; }).map(function (id) {
+      return { id: id, name: movementNames[id] };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    moveByName = {};
+    var fragment = document.createDocumentFragment();
+    named.forEach(function (m) {
+      var key = m.name.toLowerCase();
+      if (moveByName[key]) return;
+      moveByName[key] = m.id;
+      var option = document.createElement("option");
+      option.value = m.name;
+      fragment.appendChild(option);
+    });
+    els.moveList.replaceChildren(fragment);
+    els.move.disabled = named.length === 0;
+    els.move.placeholder = named.length ? "Add a movement" : "Movements unavailable";
+  }
+
+  function pickMovement() {
+    var id = moveByName[els.move.value.trim().toLowerCase()];
+    if (!id) return false;
+    if (picked.indexOf(id) < 0) picked.push(id);
+    els.move.value = "";
+    render(true);
+    return true;
+  }
+
+  function renderPicks() {
+    els.picks.hidden = picked.length === 0;
+    var fragment = document.createDocumentFragment();
+    picked.forEach(function (id) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "move-chip";
+      chip.title = "Remove " + movementName(id);
+      chip.textContent = movementName(id);
+      var x = document.createElement("span");
+      x.setAttribute("aria-hidden", "true");
+      x.textContent = "×";
+      chip.appendChild(x);
+      chip.addEventListener("click", function () {
+        picked = picked.filter(function (p) { return p !== id; });
+        render(true);
+        els.move.focus();
+      });
+      fragment.appendChild(chip);
+    });
+    els.chips.replaceChildren(fragment);
+    els.moveNote.textContent = "Yoga, mobility and other workouts that Tonal lists without movements aren't included.";
+  }
+
   function render(resetPaging) {
     if (!workouts) return;
     if (resetPaging) shown = PAGE;
+    renderPicks();
     var rows = workouts.filter(matches).sort(compare);
     var fragment = document.createDocumentFragment();
     rows.slice(0, shown).forEach(function (w) {
@@ -227,8 +297,11 @@
       th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
     });
     var doneShown = rows.filter(doneCount).length;
-    els.summary.textContent = H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) + " workouts shown" +
-      (historyReady ? "; you've done " + H.fmtNumber(doneShown) + " of them." : ". Checking which you've done…");
+    els.count.hidden = false;
+    els.count.textContent = "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) + " workouts";
+    els.summary.textContent = historyReady
+      ? "You've done " + H.fmtNumber(doneShown) + " of the " + H.fmtNumber(rows.length) + " shown."
+      : "Checking which you've done…";
     writeUrl();
   }
 
@@ -250,7 +323,14 @@
   var searchTimer = null;
   filters.q.addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { render(true); }, 150); });
   Object.keys(filters).forEach(function (name) { if (name !== "q") filters[name].addEventListener("change", function () { render(true); }); });
+  els.move.addEventListener("change", pickMovement);
+  els.move.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") { event.preventDefault(); pickMovement(); }
+    if (event.key === "Backspace" && !els.move.value && picked.length) { picked.pop(); render(true); }
+  });
   els.clear.addEventListener("click", function () {
+    picked = [];
+    els.move.value = "";
     Object.keys(filters).forEach(function (name) { filters[name].value = DEFAULTS[name]; });
     render(true);
   });
@@ -268,6 +348,7 @@
       return;
     }
     populateOptions();
+    populateMovements();
     els.body.hidden = false;
     render(true);
   }).catch(function (error) {
@@ -290,6 +371,7 @@
     });
     historyReady = true;
     if (workouts) workouts.forEach(function (w) { delete w._search; });
+    populateMovements();
     render(false);
   }).catch(function () {
     historyReady = true;

@@ -9,6 +9,7 @@ How it's filled, gently, so Tonal isn't asked for much at once:
 * The map (`sync_map`): Tonal's list of standalone workouts and its list of programs (one call each),
   the coach list (one call), then each program's own record for its week-by-week workouts, only for
   programs that are new or have been republished. About 350 calls the first time, a handful after.
+  A program's record also holds each of its workouts' details, movements included (but not sets).
 * Sets (`sets_for`): a workout's blocks, movements, reps and modes come only from that workout's own
   record, one call each, so they're fetched only when someone opens that workout, then kept. (`trickle_sets`
   can fetch them in bulk, slowly, but nothing runs it.)
@@ -134,8 +135,12 @@ class LibraryStore:
         self._sleep = sleep
         self._sync_lock = threading.Lock()   # one sync at a time
         self._thread: Optional[threading.Thread] = None
-        with self._connect():
-            pass
+        with self._connect() as db:
+            # Program records were first saved without their workouts' details (movements, time, level):
+            # remap every program once to pick them up.
+            if self._meta(db, "program_workout_details") is None:
+                db.execute("UPDATE programs SET sessions_fetched_at = NULL")
+                self._set_meta(db, "program_workout_details", "1")
 
     # ---- Storage ----
 
@@ -318,6 +323,20 @@ class LibraryStore:
                         program_id = excluded.program_id, week = excluded.week, day = excluded.day,
                         seen_at = excluded.seen_at
                 """, (wid, title, program_id, week, day, record.get("coachId"), now, now))
+            # The program's record carries each workout's details, movements included (no sets).
+            for w in record.get("workouts") or []:
+                if not isinstance(w, dict) or not w.get("id"):
+                    continue
+                db.execute("""
+                    UPDATE workouts SET level = COALESCE(?, level), duration = COALESCE(?, duration),
+                        type = COALESCE(?, type), training_type = COALESCE(?, training_type), record = ?
+                    WHERE id = ? AND program_id = ?
+                """, (_text(w.get("level")), _int(w.get("duration")), _text(w.get("type")),
+                      _text(w.get("primaryTrainingTypeName")), json.dumps(w, separators=(",", ":")),
+                      w["id"], program_id))
+                for movement_id in w.get("movementIds") or []:
+                    if isinstance(movement_id, str):
+                        db.execute("INSERT OR IGNORE INTO workout_movements VALUES (?, ?)", (w["id"], movement_id))
             db.execute("UPDATE programs SET sessions_fetched_at = ?, sessions_published_at = ? WHERE id = ?",
                        (now, published["published_at"] if published else None, program_id))
 

@@ -478,6 +478,7 @@ def test_movement_page_shows_library_details(client):
     assert "Arm angle: Low" in page
     assert "Triceps" in page
     assert "Press the bar up." in page
+    assert 'href="/library?m=m-bench"' in page
 
 
 def test_unknown_movement_is_a_404(client):
@@ -1165,7 +1166,9 @@ def test_library_page_and_api(tmp_path):
     assert c.get("/api/library").status_code == 401
     assert c.get("/library").status_code == 303
     sign_in(c)
-    assert "Every workout on Tonal" in c.get("/library").text
+    page = c.get("/library").text
+    assert "Every workout on Tonal" in page
+    assert 'id="f-move"' in page and 'id="move-picks"' in page
     workouts = {w["id"]: w for w in c.get("/api/library").json()["workouts"]}
     assert workouts["w1"]["released"] == "2026-03-06" and workouts["w1"]["program"] == "Lift"
     assert workouts["w2"]["released"] == "2023-02-08" and workouts["w2"]["level"] == "Advanced"
