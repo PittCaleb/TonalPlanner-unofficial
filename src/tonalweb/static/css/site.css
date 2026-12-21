@@ -113,6 +113,8 @@ p { margin: 0 0 1em; }
 }
 
 /* Buttons */
+/* A button's display beats the hidden attribute, so say it again for buttons. */
+.btn[hidden] { display: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font: inherit; font-weight: 700; cursor: pointer;
