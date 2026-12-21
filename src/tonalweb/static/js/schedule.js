@@ -3,6 +3,7 @@
 // Tonal's calendar follows UTC dates, so late in the US evening today is greyed out.
 //
 //   TonalWebSchedule.ask({ workoutId, title, sent: true }) -> Promise of "YYYY-MM-DD" or null
+//   (updated: true instead of sent, after saving changes over an existing custom)
 //   <button data-schedule-workout="id" data-schedule-title="Name" data-schedule-status="element-id">Schedule</button>
 (function () {
   "use strict";
@@ -86,13 +87,16 @@
     if (!dialog) build();
     if (dialog.open) return Promise.resolve(null);
     var workoutId = opts.workoutId;
-    document.getElementById("schedule-title").textContent = opts.sent ? "Sent to Tonal" : "Schedule workout";
+    var after = opts.sent || opts.updated;
+    document.getElementById("schedule-title").textContent = opts.updated ? "Changes saved" : opts.sent ? "Sent to Tonal" : "Schedule workout";
     var text = document.getElementById("schedule-text");
     var name = make("strong", "dialog-name", opts.title || "This workout");
-    text.replaceChildren.apply(text, opts.sent
+    text.replaceChildren.apply(text, opts.updated
+      ? [document.createTextNode("Your changes to "), name, document.createTextNode(" are saved on Tonal.")]
+      : opts.sent
       ? [name, document.createTextNode(" is in your Custom Workouts on Tonal.")]
       : [document.createTextNode("Pick a day to put "), name, document.createTextNode(" on your Tonal calendar:")]);
-    document.getElementById("schedule-ask").hidden = !opts.sent;
+    document.getElementById("schedule-ask").hidden = !after;
     var days = document.getElementById("schedule-days");
     var note = document.getElementById("schedule-note");
     var error = document.getElementById("schedule-error");

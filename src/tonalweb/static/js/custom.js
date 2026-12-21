@@ -684,15 +684,23 @@
       .then(function (data) {
         lastSent = body;
         if (data.updated) {
-          // Saved over your custom: it's already where it was on your calendar, so no day picker.
+          // Saved over your custom: anywhere it's already on your calendar keeps it; offer another day too.
           draft.editing = { id: data.id, title: data.title };
           commit();
           showResult("ok", ["Saved changes to ", { name: data.title }, " on Tonal (" + data.sets + " sets)."],
             "You may need to refresh the Tonal app to see them.");
-          return askConfirm({
+          var Su = window.TonalWebSchedule;
+          var again = Su ? Su.ask({ workoutId: data.id, title: data.title, updated: true }) : Promise.resolve(null);
+          return again.then(function (day) {
+            if (day) {
+              showResult("ok", ["Saved changes to ", { name: data.title }, " and put it on your calendar for " +
+                Su.dayLabel(day) + "."], "You may need to refresh the Tonal app to see them.");
+            }
+            return askConfirm({
             title: "Start a new custom?",
             text: ["Start a new custom, or keep ", { name: data.title }, " here to change it again?"],
             ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+            });
           }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
         }
         if (draft.editing) { delete draft.editing; commit(); }   // the copy is a custom of its own now
