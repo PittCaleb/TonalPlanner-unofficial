@@ -188,7 +188,7 @@
       } else {
         program.appendChild(document.createTextNode("—"));
       }
-      cell(tr, program);
+      cell(tr, program, "col-wrap");
       var title = document.createElement("span");
       title.textContent = w.title || "Workout";
       if (w.level) {
@@ -197,7 +197,7 @@
         level.textContent = w.level;
         title.appendChild(level);
       }
-      cell(tr, title);
+      cell(tr, title, "col-wrap");
       cell(tr, w.coach ? filterLink("coach", w.coach, w.coach) : "—");
       cell(tr, w.type || "—");
       cell(tr, fmtDuration(w.duration), "col-num");
