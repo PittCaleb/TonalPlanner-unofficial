@@ -25,6 +25,7 @@
     made: document.getElementById("plan-made"),
     print: document.getElementById("plan-print"),
     image: document.getElementById("plan-image"),
+    copy: document.getElementById("plan-copy"),
     views: document.querySelectorAll("[data-plan-view]"),
     key: document.getElementById("plan-key")
   };
@@ -328,6 +329,25 @@
     }, "image/png");
   }
 
+  // Puts the image on the clipboard, to paste into a text message or anywhere else. The ClipboardItem gets a
+  // promise of the PNG so Safari still counts it as part of the click.
+  function copyImage() {
+    if (!current) return;
+    var canvas = drawImage(current, els.title.textContent.trim(),
+      els.meta ? els.meta.textContent.replace(/\s+/g, " ").trim() : "");
+    var png = new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error("no image")); }, "image/png");
+    });
+    var label = els.copy.textContent;
+    navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () {
+      els.copy.textContent = "Copied";
+    }, function () {
+      els.copy.textContent = "Couldn't copy";
+    }).then(function () {
+      setTimeout(function () { els.copy.textContent = label; }, 1800);
+    });
+  }
+
   // ---- Putting it together ----
 
   var plan = null, history = null, current = null;
@@ -366,6 +386,11 @@
   });
   if (els.print) els.print.addEventListener("click", function () { window.print(); });
   if (els.image) els.image.addEventListener("click", saveImage);
+  // Copying images needs a secure page (HTTPS or localhost) and a browser that supports it.
+  if (els.copy && window.isSecureContext && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    els.copy.hidden = false;
+    els.copy.addEventListener("click", copyImage);
+  }
 
   fetch("/api/library/" + encodeURIComponent(app.getAttribute("data-workout")), { credentials: "same-origin" })
     .then(function (response) {
