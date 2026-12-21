@@ -1,5 +1,5 @@
-// Dashboard "Up next": the next planned workouts on the user's Tonal calendar (their program's sessions and
-// anything scheduled; not Tonal's suggestions or Daily Lift), each linking to its Plan Workout page.
+// Dashboard "Up next": the next planned workouts on the user's Tonal calendar (their program's sessions, anything
+// scheduled, and today's Daily Lift; not Tonal's suggestions), each linking to its Plan Workout page.
 // One calendar request per dashboard visit; the section stays hidden if there's nothing planned or it fails.
 (function () {
   "use strict";
@@ -36,8 +36,8 @@
   }
 
   function card(w) {
-    var node = el(w.inLibrary ? "a" : "div", "up-card");
-    if (w.inLibrary) node.href = "/library/" + encodeURIComponent(w.workoutId) + "?from=dashboard";
+    var node = el(w.href ? "a" : "div", "up-card");
+    if (w.href) node.href = w.href;
 
     var when = el("p", "up-when");
     when.appendChild(el("span", "", whenLabel(w.date)));

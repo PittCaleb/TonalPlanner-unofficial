@@ -9,7 +9,7 @@
 {% block content %}
 
 <section class="section section-tight">
-  <div class="wrap" id="plan-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}" data-workout="{{ workout_id }}">
+  <div class="wrap" id="plan-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}" data-workout="{{ workout_id }}" data-plan-api="{{ plan_api or ('/api/library/' ~ workout_id | urlencode) }}">
     <p class="crumbs no-print"><a href="{{ back.href }}">&larr; {{ back.label }}</a></p>
     {% if not workout %}
       <h1 class="dash-title">Workout not found</h1>
@@ -27,6 +27,7 @@
             {%- if workout.type %}{% set _ = parts.append(workout.type) %}{% endif -%}
             {{ parts | join(" · ") }}
           </p>
+          {% if workout.dailyLift %}<p class="muted small">Tonal builds a new Daily Lift for you every day; this is today's.</p>{% endif %}
           <p class="schedule-status no-print" id="schedule-status" role="status" hidden></p>
         </div>
         <div class="plan-actions no-print">
@@ -37,8 +38,12 @@
           <button class="btn btn-ghost btn-small" type="button" id="plan-image">Save image</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-copy" hidden>Copy image</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-print">Print</button>
+          <button class="btn btn-ghost btn-small" type="button" id="plan-edit" disabled
+                  title="Copy this workout into your custom builder to change it and save it as your own">Edit</button>
+          {% if not workout.dailyLift %}
           <button class="btn btn-primary btn-small" type="button" data-schedule-workout="{{ workout_id }}"
                   data-schedule-title="{{ workout.title or 'This workout' }}" data-schedule-status="schedule-status">Schedule</button>
+          {% endif %}
         </div>
       </div>
 
