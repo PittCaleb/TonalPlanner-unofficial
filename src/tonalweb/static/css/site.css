@@ -947,6 +947,7 @@ a.filter-link { text-decoration: none; }
   box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
 }
 .tw-dialog-wide { width: min(680px, calc(100vw - 32px)); }
+.tw-dialog-mid { width: min(560px, calc(100vw - 32px)); }
 .tw-dialog::backdrop { background: rgba(5, 7, 10, .72); backdrop-filter: blur(2px); }
 .tw-dialog-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 0;
@@ -1181,3 +1182,20 @@ a.up-card:hover { text-decoration: none; border-color: rgba(200, 240, 49, .45); 
 .up-moves b { color: var(--text); font-weight: 600; }
 @media (max-width: 960px) { .up-next-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .up-next-grid { grid-template-columns: 1fr; } }
+
+/* Builder: after sending, pick a day to put the custom on the Tonal calendar */
+.schedule-ask { font-weight: 700; }
+.day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.day-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 2px; cursor: pointer;
+  color: var(--text); background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font: inherit; font-variant-numeric: tabular-nums;
+}
+.day-btn small { font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.day-btn b { font-size: 1.25rem; line-height: 1.2; }
+.day-btn:hover:not(:disabled), .day-btn:focus-visible { border-color: var(--accent); }
+.day-btn:disabled { cursor: default; opacity: .4; }
+.day-btn.is-busy { opacity: 1; border-color: var(--accent); }
+.day-btn.is-today small:first-child { color: var(--accent); }
+.schedule-note { font-size: .84rem; }
+@media (max-width: 440px) { .day-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

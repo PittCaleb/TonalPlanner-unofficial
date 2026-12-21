@@ -142,6 +142,23 @@
   </div>
 </dialog>
 
+<dialog class="tw-dialog tw-dialog-mid" id="schedule-dialog" aria-labelledby="schedule-title" aria-describedby="schedule-text">
+  <div class="tw-dialog-head">
+    <h2 id="schedule-title">Sent to Tonal</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  <div class="tw-dialog-body">
+    <p id="schedule-text"></p>
+    <p class="schedule-ask">Put it on your Tonal calendar? Pick a day:</p>
+    <div class="day-picker" id="schedule-days" role="group" aria-label="Day to schedule it"></div>
+    <p class="schedule-note muted" id="schedule-note" hidden></p>
+    <div class="alert alert-error" id="schedule-error" role="alert" hidden></div>
+  </div>
+  <div class="tw-dialog-actions">
+    <button class="btn btn-ghost btn-small" type="button" data-close>Not now</button>
+  </div>
+</dialog>
+
 <dialog class="tw-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
   <form method="dialog">
     <div class="tw-dialog-head"><h2 id="confirm-title"></h2></div>
