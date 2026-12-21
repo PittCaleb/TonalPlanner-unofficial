@@ -27,7 +27,14 @@
             {{ parts | join(" · ") }}
           </p>
         </div>
-        <button class="btn btn-ghost btn-small no-print" type="button" id="plan-print">Print or save</button>
+        <div class="plan-actions no-print">
+          <div class="seg" role="group" aria-label="View">
+            <button type="button" class="seg-btn" data-plan-view="full" aria-pressed="true">Full</button>
+            <button type="button" class="seg-btn" data-plan-view="compact" aria-pressed="false">Compact</button>
+          </div>
+          <button class="btn btn-ghost btn-small" type="button" id="plan-image">Save image</button>
+          <button class="btn btn-ghost btn-small" type="button" id="plan-print">Print</button>
+        </div>
       </div>
 
       <div class="loading" id="plan-loading" role="status">
@@ -41,7 +48,7 @@
           <b>1RM</b> is the weight that matches your best estimated 1RM ever on that movement; <b>Last</b> matches your
           most recent session. Both are worked out for each set's reps and weight mode and scaled by Tonal's set
           percentage (warm-ups are 60%), the same way as the custom builder's suggested weights. Warm-ups, drop sets
-          and sets over 15 reps don't count toward either.
+          and sets over 15 reps don't count toward either. Back-to-back sets lifted the same way share a line.
           <span id="plan-key-light" hidden><span class="tag-inline plan-tag tag-light" id="plan-key-badge">Light</span>
           marks a working set Tonal programs below your usual weight on purpose; its big number is that lighter
           weight, with the full weight under it.</span>
