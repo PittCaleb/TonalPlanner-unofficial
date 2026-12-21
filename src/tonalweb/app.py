@@ -21,6 +21,7 @@ from . import __version__
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .librarydb import LibraryStore, default_library_db_path
+from .plan import plan_blocks
 from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
                       workout_detail)
 from .ratelimit import AttemptLimiter
@@ -383,6 +384,34 @@ def create_app(
         if not library_db:
             return {"workouts": [], "status": None}
         return {"workouts": library_db.browse(), "status": library_db.status()}
+
+    @app.get("/library/{workout_id}", response_class=HTMLResponse)
+    def library_workout_page(request: Request, workout_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        info = library_db.workout(workout_id) if library_db else None
+        if not info:
+            return render(request, "library_workout.html", status_code=404, session=session, workout=None,
+                          workout_id=workout_id)
+        return render(request, "library_workout.html", session=session, workout=info, workout_id=workout_id)
+
+    @app.get("/api/library/{workout_id}")
+    def library_workout_api(request: Request, workout_id: str):
+        """A library workout's blocks and sets for Plan Workout. Its sets come from Tonal the first time (one call)."""
+        info = library_db.workout(workout_id) if library_db else None
+
+        def load(client):
+            if not info:
+                return JSONResponse({"error": "not_found"}, status_code=404)
+            sets = library_db.sets_for(client, workout_id)
+            if sets is None:
+                return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+            wanted = {s.get("movementId") for s in sets if isinstance(s, dict)}
+            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            fresh = library_db.workout(workout_id) or info   # the sets fetch can fill in its title and time
+            return {"workout": fresh, "blocks": plan_blocks(sets, movements)}
+        return catalog_json(request, load)
 
     @app.get("/strength", response_class=HTMLResponse)
     def strength_page(request: Request):
