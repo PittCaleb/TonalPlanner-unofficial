@@ -24,6 +24,11 @@
   function normalize(draft) {
     if (!draft || typeof draft !== "object" || !Array.isArray(draft.blocks)) return emptyDraft();
     var clean = { v: 1, title: typeof draft.title === "string" ? draft.title.slice(0, 80) : "", blocks: [] };
+    // Editing one of your own customs (from its plan page): saving can replace it on Tonal.
+    var ed = draft.editing;
+    if (ed && typeof ed.id === "string" && ed.id && typeof ed.title === "string") {
+      clean.editing = { id: ed.id, title: ed.title.slice(0, 80) };
+    }
     draft.blocks.forEach(function (b) {
       if (!b || typeof b !== "object") return;
       var block = { id: typeof b.id === "string" ? b.id : uid(), sets: clampSets(b.sets), items: [] };

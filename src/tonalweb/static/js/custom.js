@@ -20,6 +20,8 @@
     addBlock: document.getElementById("add-block"),
     clear: document.getElementById("clear-custom"),
     send: document.getElementById("send-custom"),
+    sendNew: document.getElementById("send-new"),
+    editingNote: document.getElementById("editing-note"),
     sendHint: document.getElementById("send-hint"),
     sendResult: document.getElementById("send-result"),
     error: document.getElementById("catalog-error"),
@@ -579,8 +581,18 @@
 
   function renderSend() {
     var why = sending ? "Sending…" : sendBlocker();
+    var editing = draft.editing;
     els.send.disabled = sending || !!why;
-    els.send.textContent = sending ? "Sending…" : "Send to Tonal";
+    els.send.textContent = sending ? "Saving…" : editing ? "Save changes" : "Send to Tonal";
+    if (els.sendNew) {
+      els.sendNew.hidden = !editing;
+      els.sendNew.disabled = sending || !!why;
+    }
+    if (els.editingNote) {
+      els.editingNote.hidden = !editing;
+      els.editingNote.textContent = editing ? "Editing your custom \u201c" + editing.title + "\u201d. Save changes " +
+        "replaces it on Tonal; Save as new custom keeps it and adds this as another." : "";
+    }
     els.sendHint.textContent = why === "Sending…" ? "" : why;
     if (currentTitle()) els.title.removeAttribute("aria-invalid");
   }
@@ -595,9 +607,10 @@
     els.sendResult.hidden = false;
   }
 
-  function payload() {
+  function payload(replaceId) {
     return {
       title: currentTitle(),
+      replaceId: replaceId || undefined,
       blocks: draft.blocks.map(function (b) {
         return {
           sets: b.sets,
@@ -611,7 +624,9 @@
     };
   }
 
-  els.send.addEventListener("click", function () {
+  // Send: a new custom on Tonal, or (when editing one of yours) "Save changes" over it, which asks first because it
+  // can't be undone.
+  function startSend(replace) {
     if (sending) return;
     var title = currentTitle();
     if (!title) {
@@ -621,16 +636,32 @@
     }
     if (sendBlocker()) return renderSend();
     draft.title = els.title.value;   // don't lose a name typed in the last 250 ms
+    var editing = replace ? draft.editing : null;
+    if (editing) {
+      var replaceBody = JSON.stringify(payload(editing.id));
+      return askConfirm({
+        title: "Replace it on Tonal?",
+        text: ["Your custom ", { name: editing.title }, " on Tonal will be replaced by this version" +
+               (title !== editing.title ? ", named " : "."), title !== editing.title ? { name: title } : "",
+               title !== editing.title ? "." : "", "\n",
+               "It keeps its place on your calendar. This can't be undone."],
+        ok: "Save changes", danger: true
+      }).then(function (yes) { if (yes) send(replaceBody); });
+    }
     var body = JSON.stringify(payload());
     var again = lastSent === body;
     askConfirm({
-      title: again ? "Send it again?" : "Send to Tonal?",
+      title: again ? "Send it again?" : draft.editing ? "Save as a new custom?" : "Send to Tonal?",
       text: again
         ? ["You already sent this exact custom. Sending ", { name: title }, " again makes a second copy on Tonal."]
-        : [{ name: title }, " will be saved to your Custom Workouts on Tonal."],
-      ok: again ? "Send a copy" : "Send to Tonal"
+        : [{ name: title }, " will be saved to your Custom Workouts on Tonal" +
+           (draft.editing ? ", next to the one you started from." : ".")],
+      ok: again ? "Send a copy" : draft.editing ? "Save as new" : "Send to Tonal"
     }).then(function (yes) { if (yes) send(body); });
-  });
+  }
+
+  els.send.addEventListener("click", function () { startSend(true); });
+  if (els.sendNew) els.sendNew.addEventListener("click", function () { startSend(false); });
 
   function send(body) {
     if (sending) return;
@@ -652,6 +683,27 @@
       })
       .then(function (data) {
         lastSent = body;
+        if (data.updated) {
+          // Saved over your custom: anywhere it's already on your calendar keeps it; offer another day too.
+          draft.editing = { id: data.id, title: data.title };
+          commit();
+          showResult("ok", ["Saved changes to ", { name: data.title }, " on Tonal (" + data.sets + " sets)."],
+            "You may need to refresh the Tonal app to see them.");
+          var Su = window.TonalWebSchedule;
+          var again = Su ? Su.ask({ workoutId: data.id, title: data.title, updated: true }) : Promise.resolve(null);
+          return again.then(function (day) {
+            if (day) {
+              showResult("ok", ["Saved changes to ", { name: data.title }, " and put it on your calendar for " +
+                Su.dayLabel(day) + "."], "You may need to refresh the Tonal app to see them.");
+            }
+            return askConfirm({
+            title: "Start a new custom?",
+            text: ["Start a new custom, or keep ", { name: data.title }, " here to change it again?"],
+            ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+            });
+          }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
+        }
+        if (draft.editing) { delete draft.editing; commit(); }   // the copy is a custom of its own now
         showResult("ok", ["Sent ", { name: data.title }, " to Tonal (" + data.sets + " sets). " +
           "Find it in your Custom Workouts on Tonal."],
           "You may need to refresh the Tonal app for it to appear.");
@@ -1060,7 +1112,9 @@
     try { notice = JSON.parse(raw); } catch (e) { return; }
     var head = make("p", "");
     head.appendChild(make("b", "", notice.title || "The workout"));
-    head.appendChild(document.createTextNode(" is in the builder. Change anything you like, then send it to Tonal as your own custom."));
+    head.appendChild(document.createTextNode(notice.own
+      ? " is in the builder. Change anything you like, then save your changes over it, or save it as a new custom."
+      : " is in the builder. Change anything you like, then send it to Tonal as your own custom."));
     box.appendChild(head);
     if (Array.isArray(notice.lines) && notice.lines.length) {
       var list = make("ul");

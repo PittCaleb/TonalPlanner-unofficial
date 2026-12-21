@@ -21,6 +21,14 @@
         <input type="search" id="f-search" placeholder="Workout, program, coach or movement" autocomplete="off">
       </label>
       <label class="filter">
+        <span>Show</span>
+        <select id="f-src">
+          <option value="tonal">Tonal's workouts</option>
+          <option value="mine">Your customs</option>
+          <option value="all">Both</option>
+        </select>
+      </label>
+      <label class="filter">
         <span>Released</span>
         <select id="f-window">
           <option value="all">Any time</option>
@@ -95,8 +103,9 @@
       </div>
     </div>
     <p class="fine-print" id="library-fine">
-      A copy of Tonal's catalog, shared by everyone who uses TonalWeb and refreshed once a day. Which workouts you've
-      done comes from your history in your open tabs; it isn't saved on our server.
+      A copy of Tonal's catalog, shared by everyone who uses TonalWeb and refreshed once a day. Your customs are read
+      from Tonal when you show them and aren't saved on our server. Which workouts you've done comes from your history
+      in your open tabs; it isn't saved on our server either.
     </p>
   </div>
 </section>

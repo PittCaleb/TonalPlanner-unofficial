@@ -1,4 +1,5 @@
-// Library: every workout on Tonal, from TonalWeb's saved copy, marked with the ones you've done.
+// Library: every workout on Tonal, from TonalWeb's saved copy, marked with the ones you've done. "Show" can add your
+// own custom workouts, read from Tonal the first time they're asked for (they're yours, so never saved here).
 (function () {
   "use strict";
 
@@ -28,6 +29,7 @@
   };
   var filters = {
     q: document.getElementById("f-search"),
+    src: document.getElementById("f-src"),
     w: document.getElementById("f-window"),
     done: document.getElementById("f-done"),
     program: document.getElementById("f-program"),
@@ -35,10 +37,13 @@
     level: document.getElementById("f-level"),
     type: document.getElementById("f-type")
   };
-  var DEFAULTS = { q: "", w: "all", done: "", program: "", coach: "", level: "", type: "" };
+  var DEFAULTS = { q: "", src: "tonal", w: "all", done: "", program: "", coach: "", level: "", type: "" };
   var TEXT_COLUMNS = { program: true, title: true, coach: true, type: true };
 
-  var workouts = null;          // the library
+  var library = null;           // Tonal's workouts
+  var customs = null;           // yours, once loaded
+  var customsState = "idle";    // idle, loading, ready, failed
+  var workouts = null;          // what the Show filter includes
   var movementNames = {};       // movement id -> name, from your history's movement list
   var done = {};                // workout id -> {count, last}
   var donePrograms = {};        // program id -> true
@@ -111,6 +116,35 @@
     if (key === "program") return programKey(w);
     if (key === "done") return doneCount(w);
     return w[key];
+  }
+
+  // The rows the Show filter asks for; loads your customs the first time they're wanted.
+  function pickSource() {
+    var src = filters.src.value;
+    if (src !== "tonal" && customsState === "idle") loadCustoms();
+    var mine = src !== "tonal" && customs ? customs : [];
+    workouts = (src === "mine" ? [] : library || []).concat(mine);
+  }
+
+  function loadCustoms() {
+    customsState = "loading";
+    fetch("/api/customs", { credentials: "same-origin" }).then(function (response) {
+      if (response.status === 401) { window.location.href = "/login"; throw new Error("Signed out"); }
+      if (!response.ok) throw new Error("Your customs couldn't be read from Tonal just now. Try again in a minute.");
+      return response.json();
+    }).then(function (result) {
+      customs = result.workouts || [];
+      customsState = "ready";
+    }).catch(function (error) {
+      customsState = "failed";
+      els.error.textContent = error.message;
+      els.error.hidden = false;
+    }).then(function () {
+      pickSource();
+      populateOptions();
+      populateMovements();
+      render(false);
+    });
   }
 
   function matches(w) {
@@ -237,7 +271,8 @@
   }
 
   function render(resetPaging) {
-    if (!workouts) return;
+    if (!library) return;
+    pickSource();
     if (resetPaging) shown = PAGE;
     renderPicks();
     var rows = workouts.filter(matches).sort(compare);
@@ -260,7 +295,7 @@
       cell(tr, program, "col-wrap");
       var title = document.createElement("span");
       var titleLink = document.createElement("a");
-      titleLink.href = "/library/" + encodeURIComponent(w.id);
+      titleLink.href = (w.custom ? "/customs/" : "/library/") + encodeURIComponent(w.id);
       titleLink.title = "Plan this workout";
       titleLink.textContent = w.title || (w.program && w.week ? "Week " + w.week + ", Day " + (w.day || "?") : "Workout");
       title.appendChild(titleLink);
@@ -296,7 +331,9 @@
       th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
     });
     var doneShown = rows.filter(doneCount).length;
-    els.summary.textContent = "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) +
+    var loadingMine = filters.src.value !== "tonal" && customsState === "loading";
+    els.summary.textContent = (loadingMine ? "Reading your customs from Tonal… " : "") +
+      "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) +
       " workouts. " + (historyReady ? "You've done " + H.fmtNumber(doneShown) + " of them." : "Checking which you've done…");
     writeUrl();
   }
@@ -319,6 +356,8 @@
   var searchTimer = null;
   filters.q.addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { render(true); }, 150); });
   Object.keys(filters).forEach(function (name) { if (name !== "q") filters[name].addEventListener("change", function () { render(true); }); });
+  // Your customs bring their own types and movements to the other filters.
+  filters.src.addEventListener("change", function () { pickSource(); populateOptions(); populateMovements(); render(true); });
   els.move.addEventListener("change", pickMovement);
   els.move.addEventListener("keydown", function (event) {
     if (event.key === "Enter") { event.preventDefault(); pickMovement(); }
@@ -338,11 +377,12 @@
     if (!response.ok) throw new Error("The library couldn't be loaded (" + response.status + ").");
     return response.json();
   }).then(function (result) {
-    workouts = result.workouts || [];
-    if (!workouts.length) {
+    library = result.workouts || [];
+    if (!library.length && filters.src.value === "tonal") {
       els.summary.textContent = "The library hasn't been downloaded yet. It fills in after the next sign-in.";
       return;
     }
+    pickSource();
     populateOptions();
     populateMovements();
     els.body.hidden = false;
@@ -366,7 +406,7 @@
       if (w.programId) donePrograms[w.programId] = true;
     });
     historyReady = true;
-    if (workouts) workouts.forEach(function (w) { delete w._search; });
+    (library || []).concat(customs || []).forEach(function (w) { delete w._search; });
     populateMovements();
     render(false);
   }).catch(function () {
