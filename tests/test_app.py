@@ -933,6 +933,7 @@ def test_custom_page_renders_the_builder_shell(client):
     assert page.status_code == 200
     assert 'id="custom-app"' in page.text
     assert 'id="picker-list"' in page.text
+    assert 'id="weights-dialog"' in page.text  # what the suggested weights mean, opened by each card's info button
     assert "/static/js/custom.js" in page.text
     assert page.headers["cache-control"] == "no-store"
 

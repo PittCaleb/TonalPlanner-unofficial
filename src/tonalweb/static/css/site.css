@@ -1027,7 +1027,17 @@ a.filter-link { text-decoration: none; }
 .c-item-name { font-weight: 700; }
 .c-item-sum { color: var(--muted); font-size: .9rem; }
 .c-item-modes { color: var(--accent); }
-.c-item-weights { flex-basis: 100%; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.c-item-main { min-width: 0; }
+.c-item-main .c-item-toggle { width: 100%; }
+.c-item-weights {
+  display: block; padding: 0 6px 6px; margin-top: -6px; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.info-btn {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; padding: 0; vertical-align: -3px;
+  border: 1.5px solid currentColor; border-radius: 50%; background: transparent; color: var(--muted);
+  font: italic 800 .7rem/1 Georgia, serif; cursor: pointer;
+}
+.info-btn:hover, .info-btn:focus-visible { color: var(--accent); }
 .c-weight-label { font-weight: 800; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
 .c-weight-value { color: var(--text); font-weight: 700; }
 .c-weight-set { font-variant-numeric: tabular-nums; }

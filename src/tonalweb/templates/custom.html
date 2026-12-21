@@ -37,11 +37,7 @@
       <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
       <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.<br>
       <button class="link-btn" type="button" data-open-modes>What do the modes do?</button> TonalWeb can also put a
-      drop set on just the last set of a movement, which Tonal's app can't.<br>
-      <strong>Weights</strong> under a movement are what to dial in to match your <strong>1RM</strong> (your best set
-      ever) or your <strong>Last</strong> time (the best set of your most recent workout with it), for each set's reps
-      and weight mode. They use the same math as Weight to match on the movement's page. Tonal still picks its own
-      weight on the machine.
+      drop set on just the last set of a movement, which Tonal's app can't.
     </p>
     <div class="alert alert-error" id="catalog-error" hidden></div>
     <div class="alert" id="send-result" role="status" aria-live="polite" hidden></div>
@@ -124,6 +120,25 @@
         same reps as the first set. It doesn't count toward the block's sets. Warm-ups go first in a block, so the
         other movements wait for them.</dd>
     </dl>
+  </div>
+</dialog>
+
+<dialog class="tw-dialog" id="weights-dialog" aria-labelledby="weights-title">
+  <div class="tw-dialog-head">
+    <h2 id="weights-title">Suggested weights</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  <div class="tw-dialog-body modes-guide">
+    <p>A guide to the weight we predict you'd need to match your <strong>1RM</strong> or your <strong>Last</strong>
+      working set for this movement, with the weight mode you've picked.</p>
+    <ul>
+      <li><strong>1RM</strong>: your best working set ever. <strong>Last</strong>: your best set in the most recent
+        workout with this movement.</li>
+      <li>Each set gets its own number when the reps differ. The warm-up is 60% of set 1.</li>
+      <li>Warm-ups and drop sets aren't used to pick the starting set.</li>
+      <li>It's Tonal's own math for reps and weight modes, the same as Weight to match on the movement's page. Tonal
+        still picks its own weight on the machine, which often starts from a more recent working set.</li>
+    </ul>
   </div>
 </dialog>
 
