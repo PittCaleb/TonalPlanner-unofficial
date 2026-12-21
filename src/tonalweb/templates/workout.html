@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ (workout.name or "Workout") if workout else "Workout" }} · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/workout.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/workout.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 {% macro num(value, digits=0) -%}
   {%- if value is none or value == 0 -%}—{%- elif digits -%}{{ "{:,.{}f}".format(value, digits) }}{%- else -%}{{ "{:,}".format(value | round | int) }}{%- endif -%}
 {%- endmacro %}
-{% set mode_names = {"W": "Warm-up", "D": "Drop set", "B": "Burnout", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains", "R": "Recovery mode: not counted in strength trends"} %}
+{% set mode_names = {"W": "Warm-up", "D": "Drop set", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains", "R": "Recovery mode: not counted in strength trends"} %}
 
 <section class="section section-tight">
   <div class="wrap wrap-wide" id="workout-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
@@ -85,7 +85,6 @@
         <span><span class="mode mode-e">E</span>Eccentric</span>
         <span><span class="mode mode-c">C</span>Chains</span>
         <span><span class="mode mode-d">D</span>Drop set</span>
-          <span><span class="mode mode-b">B</span>Burnout</span>
         <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
         <span><span class="mode mode-r">R</span>Recovery mode (not counted in strength trends)</span>
       </p>
@@ -126,7 +125,7 @@
                   <tr class="{{ 'set-warmup' if 'W' in s.modes }}">
                     <td>{{ s.number }}</td>
                     <td class="col-num">{{ s.reps }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% elif s.targetSeconds and not s.reps %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% endif %}</td>
-                    <td class="col-num">{{ num(s.maxWeight, 1) }}{% if s.extra %}<span class="muted"> +{{ "%.1f" | format(s.extra) }}</span>{% endif %}</td>
+                    <td class="col-num">{{ num(s.baseWeight or [s.maxWeight - s.extra, 0] | max, 1) }}</td>
                     <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
                     <td class="col-num">{{ num(s.volume) }}</td>
                     <td class="col-num">{{ num(s.oneRepMax, 1) }}</td>

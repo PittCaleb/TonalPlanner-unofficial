@@ -276,6 +276,6 @@ def test_drop_sets_do_not_count_toward_the_1rm_or_prs_but_burnouts_do():
     assert workout_detail(first, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 67.7
 
 
-def test_set_summary_marks_drop_sets_and_burnouts():
+def test_set_summary_marks_drop_sets_but_not_burnouts():
     performed = performed_sets([{"repCount": 20, "dropSet": True, "burnout": True}])[0]
-    assert set_summary(performed)[2] == ["D", "B"]
+    assert set_summary(performed)[2] == ["D"]

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ movement.name if movement else "Movement" }} · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/weight-grid.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/movement.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
+  <script src="{{ asset('/js/movement.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 
@@ -151,7 +151,6 @@
           <span><span class="mode mode-e">E</span>Eccentric</span>
           <span><span class="mode mode-c">C</span>Chains</span>
           <span><span class="mode mode-d">D</span>Drop set</span>
-          <span><span class="mode mode-b">B</span>Burnout</span>
           <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
           <span><span class="mode mode-r">R</span>Recovery mode (not counted in strength trends)</span>
           <span class="muted">Hover a set for exact weight.</span>

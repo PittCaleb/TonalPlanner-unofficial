@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Total lifted · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/volume.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/volume.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Movement history · TonalWeb (unofficial){% endblock %}
 {% block head %}
-  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
-  <script src="{{ url_for('static', path='/js/movements.js') }}" defer></script>
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/movements.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 

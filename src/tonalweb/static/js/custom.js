@@ -60,6 +60,7 @@
 
   var modesDialog = document.getElementById("modes-dialog");
   var confirmDialog = document.getElementById("confirm-dialog");
+  var weightsDialog = document.getElementById("weights-dialog");
   var confirmResolve = null;
 
   function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
@@ -88,7 +89,7 @@
     confirmResolve = null;
   });
 
-  [modesDialog, confirmDialog].forEach(function (dialog) {
+  [modesDialog, confirmDialog, weightsDialog].forEach(function (dialog) {
     dialog.addEventListener("click", function (event) {
       if (event.target.closest("[data-close]")) return dialog.close();
       var r = dialog.getBoundingClientRect();   // a click on the backdrop lands on the dialog itself, outside its box
@@ -99,6 +100,7 @@
 
   document.addEventListener("click", function (event) {
     if (event.target.closest("[data-open-modes]")) openModes();
+    if (event.target.closest("[data-open-weights]") && !weightsDialog.open) weightsDialog.showModal();
   });
 
   // ---- Helpers ----
@@ -299,6 +301,10 @@
       line.appendChild(part);
     });
     line.appendChild(document.createTextNode(" lbs"));
+    var info = button("info-btn", "i", null, null, "What do these weights mean?");
+    info.setAttribute("data-open-weights", "");
+    info.title = "What do these weights mean?";
+    line.appendChild(info);
     return line;
   }
 
@@ -451,9 +457,12 @@
     if (modes) sum.appendChild(make("span", "c-item-modes", " · " + modes));
     toggle.appendChild(sum);
     toggle.appendChild(make("span", "c-item-edit-hint", open[item.id] ? "Done ▴" : "Edit ▾"));
+    // The weights sit under the toggle, not inside it, so their info button can be clicked on its own.
+    var main = make("div", "c-item-main");
+    main.appendChild(toggle);
     var weights = weightsLine(item);
-    if (weights) toggle.appendChild(weights);
-    row.appendChild(toggle);
+    if (weights) main.appendChild(weights);
+    row.appendChild(main);
     row.appendChild(iconCells(movementOf(item)));
 
     var link = make("a", "c-item-link", "↗");

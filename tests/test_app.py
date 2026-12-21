@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -424,7 +425,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="13"' in page.text
+    assert 'data-version="15"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -433,11 +434,11 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 13
+    assert data["version"] == 15
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
-    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 90.0, 112.0,
+    assert bench["sessions"] == [["2026-12-01", "10:00", "w-1", 2, 18, 1520, 80.0, 112.0,
                                   [[10, 80.0, [], 0.0, 105.5, 0.0], [8, 90.0, ["E"], 15.0, 112.0, 0.0]], False, False]]
     row = next(m for m in data["movements"] if m["id"] == "m-row")
     assert row["sessions"] == []
@@ -552,7 +553,7 @@ def test_workouts_page_renders_the_table_shell(client):
     sign_in(client)
     page = client.get("/workouts").text
     assert 'id="workouts-table"' in page
-    assert 'data-version="13"' in page
+    assert 'data-version="15"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):
@@ -568,7 +569,10 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert 'href="/coaches/c-1"' in text
     assert "Arm angle: Low" in text
     assert 'class="mode mode-e"' in text
-    assert "+15.0" in text
+    # An Eccentric set shows the weight dialed in (75), not its heaviest with the mode's extra (90); the badge says
+    # which mode was on.
+    assert '<td class="col-num">75.0</td>' in text
+    assert "+15.0" not in text
 
 
 def test_unknown_workout_is_a_404(client):
@@ -929,6 +933,7 @@ def test_custom_page_renders_the_builder_shell(client):
     assert page.status_code == 200
     assert 'id="custom-app"' in page.text
     assert 'id="picker-list"' in page.text
+    assert 'id="weights-dialog"' in page.text  # what the suggested weights mean, opened by each card's info button
     assert "/static/js/custom.js" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -1138,3 +1143,10 @@ def test_custom_page_title_is_plain(client):
     page = client.get("/custom").text
     title = page[page.index("<title>"):page.index("</title>")]
     assert "<dialog" not in title and "Custom workout" in title
+
+
+def test_static_links_carry_a_version_and_static_files_revalidate(client):
+    page = client.get("/").text
+    assert re.search(r'/static/css/[\w.-]+\.css\?v=[0-9a-f]+"', page)
+    response = client.get("/static/js/site.js")
+    assert response.headers["cache-control"] == "no-cache"

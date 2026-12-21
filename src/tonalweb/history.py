@@ -13,14 +13,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 13
+DATA_VERSION = 15
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
                    "recovery"]
 
-# Set modes, in the order their badges are shown: (set field, badge code).
-SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("burnout", "B"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
+# Set modes, in the order their badges are shown: (set field, badge code). Burnout is left out (Caleb's call): the
+# flag only says it was switched on, and the weight rarely drops (2 of 102 burnout sets sampled), so a badge on
+# every such set is noise. Burnout sets count toward 1RM and PRs like any working set.
+SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
 
 
 def _number(value: Any) -> float:
@@ -197,6 +199,17 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return list(merged.values())
 
 
+def dialed_weight(performed: Dict[str, Any]) -> float:
+    """The weight dialed in for a set, as Tonal shows it: not counting what Eccentric, Chains or Smart Flex put on
+    top. Rows without a base weight fall back to the heaviest weight less that extra."""
+    return performed["baseWeight"] or max(0.0, performed["maxWeight"] - performed["extra"])
+
+
+def heaviest(sets: List[Dict[str, Any]]) -> float:
+    """A movement's heaviest weight in a workout: the most dialed in for any set."""
+    return round(max((dialed_weight(s) for s in sets), default=0.0), 1)
+
+
 def set_summary(performed: Dict[str, Any]) -> list:
     """One performed set as [reps, weight, mode codes, extra weight, 1RM, base weight]: the weight is
     the set's heaviest, the extra weight is what eccentric, chains or Smart Flex added on top, the 1RM
@@ -336,7 +349,7 @@ def build_movement_history(
             workout_volume += volume
             sessions_by_movement.setdefault(movement_id, []).append([
                 date, time, activity.get("id"), len(sets), reps, round(volume),
-                round(max((s["maxWeight"] for s in sets), default=0.0), 1), round(best, 1),
+                heaviest(sets), round(best, 1),
                 [set_summary(s) for s in sets], is_pr, recovery,
             ])
 
@@ -406,7 +419,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
             sets=sets,
             volume=round(volume),
             reps=sum(s["reps"] for s in sets),
-            maxWeight=round(max((s["maxWeight"] for s in sets), default=0.0), 1),
+            maxWeight=heaviest(sets),
             best1rm=round(working_1rm(sets), 1),
             sideBySide=any(s["sides"] > 1 for s in sets),
         )
