@@ -1198,4 +1198,7 @@ a.up-card:hover { text-decoration: none; border-color: rgba(200, 240, 49, .45); 
 .day-btn.is-busy { opacity: 1; border-color: var(--accent); }
 .day-btn.is-today small:first-child { color: var(--accent); }
 .schedule-note { font-size: .84rem; }
+.schedule-status { margin: 4px 0 0; font-size: .9rem; font-weight: 700; color: var(--ok); }
+.workout-schedule { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+.workout-schedule .schedule-status { margin: 0; }
 @media (max-width: 440px) { .day-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

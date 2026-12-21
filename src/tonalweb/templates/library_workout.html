@@ -4,6 +4,7 @@
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
   <script src="{{ asset('/js/plan.js') }}" defer></script>
+  <script src="{{ asset('/js/schedule.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 
@@ -26,6 +27,7 @@
             {%- if workout.type %}{% set _ = parts.append(workout.type) %}{% endif -%}
             {{ parts | join(" · ") }}
           </p>
+          <p class="schedule-status no-print" id="schedule-status" role="status" hidden></p>
         </div>
         <div class="plan-actions no-print">
           <div class="seg" role="group" aria-label="View">
@@ -35,6 +37,8 @@
           <button class="btn btn-ghost btn-small" type="button" id="plan-image">Save image</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-copy" hidden>Copy image</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-print">Print</button>
+          <button class="btn btn-primary btn-small" type="button" data-schedule-workout="{{ workout_id }}"
+                  data-schedule-title="{{ workout.title or 'This workout' }}" data-schedule-status="schedule-status">Schedule</button>
         </div>
       </div>
 

@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/workout.js') }}" defer></script>
+  <script src="{{ asset('/js/schedule.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 {% macro num(value, digits=0) -%}
@@ -30,6 +31,14 @@
         {% if workout.targetArea %}<li class="tag">{{ workout.targetArea }}</li>{% endif %}
         {% if workout.level %}<li class="tag">{{ workout.level }}</li>{% endif %}
       </ul>
+      {% if workout.workoutId %}
+        <p class="workout-schedule">
+          <button class="btn btn-ghost btn-small" type="button" data-schedule-workout="{{ workout.workoutId }}"
+                  data-schedule-title="{{ workout.name or 'This workout' }}" data-schedule-status="schedule-status"
+                  title="Put this workout on your Tonal calendar to do it again">Schedule again</button>
+          <span class="schedule-status" id="schedule-status" role="status" hidden></span>
+        </p>
+      {% endif %}
       <p class="workout-byline" id="workout-byline"{% if not (workout.program or workout.coach) %} hidden{% endif %}>
         {%- if workout.program %}<span>Program <a href="{% if workout.programId %}/programs/{{ workout.programId | urlencode }}{% else %}/workouts?program={{ workout.program | urlencode }}{% endif %}" title="Your progress through {{ workout.program }}">{{ workout.program }}</a></span>{% endif %}
         {%- if workout.program and workout.coach %} &middot; {% endif %}
