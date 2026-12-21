@@ -260,6 +260,22 @@ def test_warm_up_sets_do_not_count_toward_the_session_1rm():
     assert workout_detail(activity, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 0
 
 
+def test_drop_sets_do_not_count_toward_the_1rm_or_prs_but_burnouts_do():
+    def activity(day, rows):
+        return {"id": day, "beginTime": f"2026-03-{day}T12:00:00Z", "timezone": "UTC",
+                "workoutSetActivity": [dict(movementId="a", setId=f"{day}-{i}", **r) for i, r in enumerate(rows)]}
+    first = activity("02", [{"repCount": 8, "oneRepMax": 67.7, "totalVolume": 432},
+                            {"repCount": 20, "dropSet": True, "oneRepMax": 93.4, "totalVolume": 900}])
+    second = activity("09", [{"repCount": 6, "oneRepMax": 74.2, "totalVolume": 378},
+                             {"repCount": 7, "burnout": True, "oneRepMax": 76.8, "totalVolume": 420}])
+    history = build_movement_history([first, second], [{"id": "a", "name": "Alpha"}], [])
+    cols = history["sessionColumns"]
+    sessions = history["movements"][0]["sessions"]
+    assert [s[cols.index("best1rm")] for s in sessions] == [67.7, 76.8]
+    assert [s[cols.index("pr")] for s in sessions] == [False, True]  # the drop set's 93.4 no longer blocks the PR
+    assert workout_detail(first, [{"id": "a", "name": "Alpha"}])["blocks"][0]["movements"][0]["best1rm"] == 67.7
+
+
 def test_set_summary_marks_drop_sets_and_burnouts():
     performed = performed_sets([{"repCount": 20, "dropSet": True, "burnout": True}])[0]
     assert set_summary(performed)[2] == ["D", "B"]

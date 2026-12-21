@@ -16,9 +16,9 @@
   ];
   var MODE_CODES = ["SF", "C", "E"];
   // Sets of more than this many reps (often taken to failure) overstate the 1RM, so they don't start the grid.
-  // Neither do warm-ups, drop sets or burnouts: drop sets and burnouts lower the weight partway through, so
-  // Tonal's 1RM for them isn't meaningful.
-  var SKIPPED_MODES = ["W", "D", "B"];
+  // Neither do warm-ups or drop sets: a drop set lowers the weight partway through, so Tonal's 1RM for it isn't
+  // meaningful. Burnouts count, as they do for Best 1RM and PRs (Caleb's call).
+  var SKIPPED_MODES = ["W", "D"];
   var MAX_SOURCE_REPS = 15;
 
   // The weight (whole pounds, as Tonal shows it) that gives this 1RM at this rep count and mode.
@@ -56,7 +56,7 @@
     return weight * REP_FACTOR[10];
   }
 
-  // Sets as objects; warm-ups, drop sets, burnouts, sets without a 1RM and sets of more than 15 reps are left out.
+  // Sets as objects; warm-ups, drop sets, sets without a 1RM and sets of more than 15 reps are left out.
   // repsOf turns a set's logged reps into the reps the grid's rows count (per arm for alternating movements).
   function workingSets(session, repsOf) {
     return (session.setList || []).map(function (s) {

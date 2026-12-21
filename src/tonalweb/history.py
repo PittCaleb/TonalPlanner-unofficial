@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 12
+DATA_VERSION = 13
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -126,9 +126,15 @@ def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
 RECOVERY = "R"
 
 
+# Sets left out of a movement's best 1RM (and so its PRs): a warm-up is light on purpose, and a drop set lowers the
+# weight partway through while Tonal still scores all its reps at the starting weight, which inflates its 1RM.
+# Burnouts count (Caleb's call): only the last reps of a burnout are lighter.
+NOT_FOR_1RM = ("W", "D")
+
+
 def working_1rm(sets: List[Dict[str, Any]]) -> float:
-    """Best estimated 1RM from working sets: a warm-up set is light on purpose and says nothing about strength."""
-    return max((s["oneRepMax"] for s in sets if "W" not in s["modes"]), default=0.0)
+    """Best estimated 1RM from working sets: warm-ups and drop sets say nothing reliable about strength."""
+    return max((s["oneRepMax"] for s in sets if not any(m in s["modes"] for m in NOT_FOR_1RM)), default=0.0)
 
 
 def is_recovery(activity: Dict[str, Any]) -> bool:
