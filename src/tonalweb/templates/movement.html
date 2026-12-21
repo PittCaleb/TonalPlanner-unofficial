@@ -33,6 +33,7 @@
             {% if not movement.countReps %}<li class="tag">Timed</li>{% endif %}
             {% for t in movement.trainingTypes %}<li class="tag tag-quiet">{{ t }}</li>{% endfor %}
           </ul>
+          <p class="movement-find"><a href="/library?m={{ movement.id | urlencode }}">Find workouts with this movement &rarr;</a></p>
         {% endif %}
       </div>
     </div>

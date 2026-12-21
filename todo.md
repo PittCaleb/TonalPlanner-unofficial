@@ -11,26 +11,12 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   server storage, which is a new decision.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
   attachment changes from one movement to the next in a block, so machine changes stand out.
-- **Workout library and "Plan Workout"** (the big one: the thing Caleb wanted most from this project). Tonal
-  picks the "wrong" weights about 20% of the time, so today Caleb goes through each workout's moves and reps and
-  writes down his own guesses before he starts. The goal is to have that for every workout. Started 2026-12-21.
-  - a. **A permanent shared copy of Tonal's catalog.** Every guided workout (with its sets), program, coach and
-    movement, saved for all users. Nothing about any user is stored. Records never expire: when one is refreshed,
-    the newer copy replaces it, and one Tonal no longer lists is marked retired rather than deleted.
-  - b. **Refresh once a day, using the first sign-in of the day.** No server cron and no stored tokens: the first
-    user who signs in each day lends their session to a background check that fetches only what's new or changed.
-    The first full download is slow and gentle (about one request a second), done once.
-  - c. **Storage: SQLite** (decided 2026-12-21). One file, so moving it to the server is a copy.
-  - d. **Move the data, don't re-download it.** The first download happens on Caleb's laptop; when TonalWeb moves to
-    the Lightsail server, copy the data over instead of calling Tonal again.
-  - e. **Workout library page.** Browse and search the library.
-  - f. **Find workouts by movements.** Pick two or more movements and list the programs and workouts that include
-    all of them (e.g. to find a workout you remember by three of its moves).
-  - g. **Plan Workout.** A "Plan Workout" button on any workout: a terse, saveable (printable) readout of its blocks,
-    movements, reps and weight mode, with a 1RM projection and a Last Lift projection for each set, using the same
-    formulas as the custom builder's suggested weights.
-  - h. **What to plan.** Ways to pick the workout to plan:
-    - type the name of the program or workout you're doing next;
+- **Workout library and "Plan Workout": what's left.** The catalog, daily refresh, library page and Plan Workout
+  are built.
+  - **Find workouts by movements: program workouts.** The library's movement picker only knows a program workout's
+    movements once its sets are saved (Tonal lists them only with the sets), so most program workouts don't show up
+    yet. Filling them in means one call per program workout (about 4,000).
+  - **What to plan.** Ways to pick the workout to plan:
     - what's on your Tonal calendar;
     - your enrolled program's next workout, if Tonal exposes it;
     - search your own custom workouts.

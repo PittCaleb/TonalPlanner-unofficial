@@ -51,7 +51,17 @@
       <label class="filter"><span>Coach</span><select id="f-coach"><option value="">Any</option></select></label>
       <label class="filter"><span>Level</span><select id="f-level"><option value="">Any</option></select></label>
       <label class="filter"><span>Type</span><select id="f-type"><option value="">Any</option></select></label>
+      <label class="filter filter-search">
+        <span>Has movements</span>
+        <input type="text" id="f-move" list="f-move-list" placeholder="Add a movement" autocomplete="off" disabled>
+        <datalist id="f-move-list"></datalist>
+      </label>
       <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
+    </div>
+    <div class="move-picks" id="move-picks" hidden>
+      <span class="move-picks-label">Workouts with all of:</span>
+      <span id="move-chips"></span>
+      <p class="move-picks-note muted" id="move-note"></p>
     </div>
 
     <div class="loading" id="library-loading" role="status">
