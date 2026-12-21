@@ -1028,6 +1028,10 @@ a.filter-link { text-decoration: none; }
 .c-item-name { font-weight: 700; }
 .c-item-sum { color: var(--muted); font-size: .9rem; }
 .c-item-modes { color: var(--accent); }
+.c-item-weights { flex-basis: 100%; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.c-weight-label { font-weight: 800; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.c-weight-value { color: var(--text); font-weight: 700; }
+.c-weight-set { font-variant-numeric: tabular-nums; }
 .c-item-edit-hint { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .c-item-toggle:hover .c-item-edit-hint, .c-item.is-open .c-item-edit-hint { color: var(--accent); }
 .custom-note strong { color: var(--text); }

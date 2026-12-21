@@ -50,6 +50,11 @@
   var targetBlockId = "";      // "" means the last block
   var sending = false;
   var lastSent = null;         // what was last sent from this page, to warn before sending the same thing twice
+  var W = window.TonalWebWeightGrid, H = window.TonalWebHistory;
+  var liftHistory = null;         // movement id -> its history entry, once the shared history has loaded
+  var historyState = "idle";   // idle, loading, done or failed
+  var historyColumns = [];
+  var liftCache = {};          // movement id -> { best, last } starting sets for the suggested weights
 
   // ---- Dialogs: the modes guide and our own confirm (instead of the browser's) ----
 
@@ -230,6 +235,89 @@
 
   function disabledModes(item) { var m = movementOf(item); return (m && m.disabledModes) || []; }
 
+  // ---- Suggested weights: Weight to match's math, for each set's reps and weight mode ----
+
+  // The same history every other page uses (shared across tabs), loaded once there's a movement to weigh.
+  function loadHistory() {
+    if (historyState !== "idle" || !W || !H || !C.count(draft)) return;
+    historyState = "loading";
+    H.load(app.getAttribute("data-user"), false, app.getAttribute("data-version")).then(function (data) {
+      liftHistory = {};
+      historyColumns = data.sessionColumns;
+      (data.movements || []).forEach(function (m) { liftHistory[m.id] = m; });
+      historyState = "done";
+    }, function () {
+      historyState = "failed";
+    }).then(render);
+  }
+
+  // The 1RM and Last starting sets, as on the movement page: working sets only, reps per arm when alternating.
+  function liftsOf(item) {
+    var m = movementOf(item);
+    if (!liftHistory || !m || isTimed(item) || m.onMachine === false) return null;
+    if (!(item.movementId in liftCache)) {
+      var entry = liftHistory[item.movementId];
+      var alternating = !!m.isAlternating;
+      liftCache[item.movementId] = entry && entry.sessions.length
+        ? W.sources(H.sessionsOf(entry, historyColumns), function (set) { return alternating ? Math.round(set.reps / 2) : set.reps; })
+        : { best: null, last: null };
+    }
+    return liftCache[item.movementId];
+  }
+
+  function modeCode(item) { return item.flex ? "SF" : item.chains ? "C" : item.eccentric ? "E" : ""; }
+
+  // [{ key, label, sets: [weight per set], warmUp }] for 1RM and Last, or [] when there's nothing to go on.
+  function suggestions(item) {
+    var lifts = liftsOf(item);
+    if (!lifts || !lifts.best) return [];
+    var code = modeCode(item);
+    return [["best", "1RM"], ["last", "Last"]].filter(function (s) { return lifts[s[0]]; }).map(function (s) {
+      var set = lifts[s[0]];
+      var sets = item.targets.map(function (reps) { return W.weightAtReps(set.oneRepMax, reps, code); });
+      return { key: s[0], label: s[1], set: set, sets: sets, warmUp: Math.round(sets[0] * 0.6) };
+    });
+  }
+
+  function sourceTitle(s) {
+    return (s.key === "best" ? "Your best set ever" : "Your last time") + ": estimated 1RM " + H.fmtNumber(s.set.oneRepMax, 1) +
+      " on " + H.fmtDate(s.set.session.date);
+  }
+
+  // "1RM 31 / 33 / 35 · Last 26 / 28 / 30 lbs" under the movement's name; one number when every set has the same reps.
+  function weightsLine(item) {
+    var list = suggestions(item);
+    if (!list.length) return null;
+    var same = item.targets.every(function (n) { return n === item.targets[0]; });
+    var line = make("span", "c-item-weights");
+    list.forEach(function (s, i) {
+      if (i) line.appendChild(document.createTextNode(" · "));
+      var part = make("span", "c-weight");
+      part.title = sourceTitle(s);
+      part.appendChild(make("span", "c-weight-label", s.label + " "));
+      part.appendChild(make("span", "c-weight-value", same ? String(s.sets[0]) : s.sets.join(" / ")));
+      line.appendChild(part);
+    });
+    line.appendChild(document.createTextNode(" lbs"));
+    return line;
+  }
+
+  // "1RM 31 · Last 26 lbs" for one set (index), or for the warm-up (index "warmUp").
+  function weightsFor(list, index) {
+    if (!list.length) return null;
+    return make("span", "c-weight-set muted small", list.map(function (s) {
+      return s.label + " " + (index === "warmUp" ? s.warmUp : s.sets[index]);
+    }).join(" · ") + " lbs");
+  }
+
+  function noWeightsNote(item) {
+    var m = movementOf(item);
+    if (!m || isTimed(item) || m.onMachine === false) return null;
+    if (historyState === "loading" || historyState === "idle") return "Loading your history for suggested weights…";
+    if (historyState === "failed") return "Couldn't load your history, so there are no suggested weights just now.";
+    return "No working sets of this movement yet, so there's no suggested weight.";
+  }
+
   // ---- Rendering ----
 
   function stepper(label, value, decAction, incAction, data, s, valueText) {
@@ -262,6 +350,7 @@
 
   function editor(item) {
     var s = scale(item), m = movementOf(item), timed = isTimed(item);
+    var weights = suggestions(item);
     var box = make("div", "c-edit");
     box.id = "edit-" + item.id;
 
@@ -277,6 +366,7 @@
     var same = t.every(function (n) { return n === t[0]; });
     all.appendChild(stepper("All sets", same ? t[0] : null, "all-dec", "all-inc", { item: item.id }, same ? s : null,
       same ? t[0] + " " + unit(item) : "Mixed"));
+    if (same && weights.length) all.appendChild(weightsFor(weights, 0));
     var toggle = button("link-btn", eachSet[item.id] ? "Hide each set ▴" : "Each set ▾", "each", { item: item.id });
     toggle.setAttribute("aria-expanded", eachSet[item.id] ? "true" : "false");
     toggle.setAttribute("data-key", "each:" + item.id);
@@ -289,6 +379,7 @@
         var li = make("li", "c-edit-row");
         li.appendChild(make("span", "c-edit-label", "Set " + (i + 1)));
         li.appendChild(stepper("Set " + (i + 1), n, "set-dec", "set-inc", { item: item.id, set: i }, s, n + " " + unit(item)));
+        if (weights.length) li.appendChild(weightsFor(weights, i));
         list.appendChild(li);
       });
       box.appendChild(list);
@@ -303,7 +394,12 @@
     check.setAttribute("data-key", "warmup:" + item.id);
     warm.appendChild(check);
     warm.appendChild(make("span", "", "Add a warm-up set"));
+    if (item.warmUp && weights.length) warm.appendChild(weightsFor(weights, "warmUp"));
     box.appendChild(warm);
+    if (!weights.length) {
+      var why = noWeightsNote(item);
+      if (why) box.appendChild(make("p", "muted small", why));
+    }
 
     var modesHead = make("h4", "c-edit-head", "Weight modes (only one active at a time)");
     var explain = button("link-btn", "What do these do?", null, null);
@@ -355,6 +451,8 @@
     if (modes) sum.appendChild(make("span", "c-item-modes", " · " + modes));
     toggle.appendChild(sum);
     toggle.appendChild(make("span", "c-item-edit-hint", open[item.id] ? "Done ▴" : "Edit ▾"));
+    var weights = weightsLine(item);
+    if (weights) toggle.appendChild(weights);
     row.appendChild(toggle);
     row.appendChild(iconCells(movementOf(item)));
 
@@ -877,6 +975,7 @@
   C.onChange(function (d) {
     draft = d;
     if (!drag) render();
+    loadHistory();
   });
 
   fetch("/api/movement-catalog", { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -903,5 +1002,6 @@
     .finally(function () {
       ready = true;
       render();
+      loadHistory();
     });
 })();

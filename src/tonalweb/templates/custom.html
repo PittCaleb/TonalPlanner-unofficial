@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Custom workout · TonalWeb (unofficial){% endblock %}
 {% block head %}
+  <script src="{{ url_for('static', path='/js/history-data.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/js/weight-grid.js') }}" defer></script>
   <script src="{{ url_for('static', path='/js/custom.js') }}" defer></script>
 
 {% endblock %}
 {% block content %}
 
 <section class="section section-tight">
-  <div class="wrap wrap-wide" id="custom-app">
+  <div class="wrap wrap-wide" id="custom-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}">
     <div class="dash-head">
       <div>
         <p class="section-kicker">Custom workout builder</p>
@@ -35,7 +37,11 @@
       <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
       <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.<br>
       <button class="link-btn" type="button" data-open-modes>What do the modes do?</button> TonalWeb can also put a
-      drop set on just the last set of a movement, which Tonal's app can't.
+      drop set on just the last set of a movement, which Tonal's app can't.<br>
+      <strong>Weights</strong> under a movement are what to dial in to match your <strong>1RM</strong> (your best set
+      ever) or your <strong>Last</strong> time (the best set of your most recent workout with it), for each set's reps
+      and weight mode. They use the same math as Weight to match on the movement's page. Tonal still picks its own
+      weight on the machine.
     </p>
     <div class="alert alert-error" id="catalog-error" hidden></div>
     <div class="alert" id="send-result" role="status" aria-live="polite" hidden></div>
