@@ -1112,6 +1112,10 @@ a.filter-link { text-decoration: none; }
 .plan-source { display: block; margin-top: 2px; font-size: .78rem; }
 .plan-tag { margin-left: 0; margin-right: 4px; }
 .plan-weight { font-weight: 800; font-size: 1rem; }
+.plan-tag.tag-light { color: #1a1200; background: #f5b83d; border-color: #f5b83d; cursor: help; }
+.plan-weight-light { display: inline-flex; flex-direction: column; align-items: flex-end; cursor: help; }
+.plan-weight-light > span { color: #f5b83d; }
+.plan-full { font-size: .72rem; font-weight: 600; color: var(--muted); }
 @media print {
   .site-nav, .site-footer, .no-print, .banner-unofficial, .plan-key { display: none !important; }
   body { background: #fff; color: #000; }
@@ -1119,5 +1123,7 @@ a.filter-link { text-decoration: none; }
   .data-table th, .data-table td { color: #000 !important; background: none !important; padding: 4px 6px; }
   .data-table thead th { position: static; }
   .plan-move a { color: #000; }
+  .plan-tag.tag-light { background: none; border: 1px solid #000; color: #000; }
+  .plan-weight-light > span, .plan-full { color: #000; }
   .plan-block { break-inside: avoid; }
 }

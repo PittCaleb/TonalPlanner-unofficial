@@ -42,9 +42,31 @@
     });
   }
 
-  function weightFor(source, set) {
+  // The weight that matches this source at the set's reps and mode; scaled by Tonal's set percentage unless full.
+  function weightFor(source, set, full) {
     if (!source || !set.reps) return null;
-    return Math.round(W.weightAtReps(source.oneRepMax, set.reps, set.mode) * set.pct / 100);
+    var weight = W.weightAtReps(source.oneRepMax, set.reps, set.mode);
+    return Math.round(full ? weight : weight * set.pct / 100);
+  }
+
+  // A working set Tonal programs below (or above) 100% on purpose: a lighter set, not a wrong suggestion.
+  function isLight(set) { return !set.warmUp && set.pct !== 100; }
+
+  function lightTitle(set) {
+    return "Tonal programs this set at " + set.pct + "% of your working weight on purpose, so it suggests a " +
+      (set.pct < 100 ? "lighter" : "heavier") + " weight than usual. The big number is the " + set.pct +
+      "% weight; \u201cfull\u201d is the weight that matches your 1RM or Last at these reps.";
+  }
+
+  function weightCell(tr, source, set) {
+    var weight = weightFor(source, set);
+    if (weight === null) return cell(tr, "—", "col-num plan-weight");
+    if (!isLight(set)) return cell(tr, String(weight), "col-num plan-weight");
+    var box = make("span", "plan-weight-light");
+    box.appendChild(make("span", null, String(weight)));
+    box.appendChild(make("small", "plan-full", "full " + weightFor(source, set, true)));
+    box.title = lightTitle(set);
+    return cell(tr, box, "col-num plan-weight");
   }
 
   function setLabel(set, working) {
@@ -64,8 +86,12 @@
     if (set.mode) tags.push(MODE_NAMES[set.mode]);
     if (set.dropSet) tags.push("Drop set");
     if (set.burnout) tags.push("Burnout");
-    if (set.pct !== 100 && !set.warmUp) tags.push(set.pct + "%");
-    if (!tags.length) return document.createTextNode(set.warmUp ? "60%" : "Standard");
+    if (isLight(set)) {
+      var light = make("span", "tag-inline plan-tag tag-light", (set.pct < 100 ? "Light " : "Heavy ") + set.pct + "%");
+      light.title = lightTitle(set);
+      frag.appendChild(light);
+    }
+    if (!tags.length && !isLight(set)) return document.createTextNode(set.warmUp ? "60%" : "Standard");
     tags.forEach(function (t) { frag.appendChild(make("span", "tag-inline plan-tag", t)); });
     return frag;
   }
@@ -110,9 +136,8 @@
           cell(tr, setLabel(set, working));
           cell(tr, repsText(set, movement), "col-text");
           cell(tr, modeTags(set));
-          var best = weightFor(lifts && lifts.best, set), last = weightFor(lifts && lifts.last, set);
-          cell(tr, best === null ? "—" : String(best), "col-num plan-weight");
-          cell(tr, last === null ? "—" : String(last), "col-num plan-weight");
+          weightCell(tr, lifts && lifts.best, set);
+          weightCell(tr, lifts && lifts.last, set);
           tbody.appendChild(tr);
         });
       });
