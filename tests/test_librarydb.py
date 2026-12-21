@@ -1,0 +1,147 @@
+import pytest
+from pytonal_unofficial import TonalApiError, TonalAuthError
+
+from tonalweb.librarydb import LibraryStore, default_library_db_path, main
+
+
+class FakeClient:
+    def __init__(self, workouts=None, programs=None, details=None, sets_error=None):
+        self.workouts = workouts if workouts is not None else [
+            {"id": "w1", "title": "Pull II", "coachId": "c1", "level": "ADVANCED", "duration": 2281, "type": "Linear",
+             "primaryTrainingTypeName": "Strength", "publishedAt": "2023-02-08", "movementIds": ["m1", "m2"]},
+            {"id": "w2", "title": "Legs", "coachId": "c1", "publishedAt": "2023-03-01", "movementIds": ["m1"]},
+        ]
+        self.programs = programs if programs is not None else [
+            {"id": "p1", "name": "Built to Last", "coachId": "c1", "level": "BEGINNER", "weeks": 4,
+             "workoutsPerWeek": 3, "publishedAt": "2026-01-01"},
+        ]
+        self.details = details or {
+            "p1": {"programWorkouts": [{"workoutId": "pw1", "programWeek": 1, "programDay": 1, "workoutTitle": "Day 1"}]},
+            "pw1": {"title": "Day 1", "programId": "p1", "programWeek": 1, "programDay": 1, "publishedAt": "2026-01-01",
+                    "sets": [{"movementId": "m1", "repetition": 10}, {"movementId": "m3", "repetition": 8}]},
+            "w1": {"title": "Pull II", "publishedAt": "2023-02-08", "sets": [{"movementId": "m1"}, {"movementId": "m2"}]},
+            "w2": {"title": "Legs", "publishedAt": "2023-03-01", "sets": [{"movementId": "m1"}]},
+        }
+        self.sets_error = sets_error
+        self.calls = []
+        self.closed = False
+
+    def get_library_workouts(self):
+        self.calls.append("workouts")
+        return self.workouts
+
+    def get_programs(self):
+        self.calls.append("programs")
+        return self.programs
+
+    def get_coaches(self):
+        self.calls.append("coaches")
+        return [{"id": "c1", "firstName": "Pat", "lastName": "Lee"}]
+
+    def get_program(self, program_id):
+        self.calls.append(f"program:{program_id}")
+        return self.details[program_id]
+
+    def get_library_workout(self, workout_id):
+        self.calls.append(f"workout:{workout_id}")
+        if self.sets_error:
+            raise self.sets_error
+        if workout_id not in self.details:
+            raise TonalApiError(404, "GET", "/v6/workouts/x", "")
+        return self.details[workout_id]
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def store(tmp_path):
+    return LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+
+
+def test_sync_map_saves_lists_and_program_sessions(store):
+    client = FakeClient()
+    counts = store.sync_map(client)
+    assert counts == {"workouts": 2, "programs": 1, "programsMapped": 1, "coaches": 1}
+    status = store.status()
+    assert status["standalone"] == 2 and status["programSessions"] == 1 and status["programsMapped"] == 1
+    assert status["withSets"] == 0 and status["coaches"] == 1
+
+
+def test_programs_are_only_remapped_when_republished(store):
+    client = FakeClient()
+    store.sync_map(client)
+    client.calls.clear()
+    store.sync_map(client)
+    assert "program:p1" not in client.calls
+    client.programs[0]["publishedAt"] = "2026-02-01"
+    store.sync_map(client)
+    assert "program:p1" in client.calls
+
+
+def test_records_tonal_drops_are_retired_not_deleted(store):
+    client = FakeClient()
+    store.sync_map(client)
+    client.workouts = client.workouts[:1]
+    store.sync_map(client)
+    status = store.status()
+    assert status["standalone"] == 1 and status["retired"] == 1
+
+
+def test_an_empty_or_failed_list_retires_nothing(store):
+    client = FakeClient()
+    store.sync_map(client)
+    client.workouts = []
+    store.sync_map(client)
+    assert store.status()["retired"] == 0
+
+
+def test_trickle_fetches_sets_program_sessions_first_and_finds_by_movement(store):
+    client = FakeClient()
+    store.sync_map(client)
+    client.calls.clear()
+    assert store.trickle_sets(client) == 3
+    assert client.calls[0] == "workout:pw1"
+    assert store.status()["withSets"] == 3
+    client.calls.clear()
+    assert store.trickle_sets(client) == 0 and client.calls == []
+    found = store.workouts_with_movements(["m1", "m3"])
+    assert [(w["id"], w["program"], w["week"]) for w in found] == [("pw1", "Built to Last", 1)]
+    assert {w["id"] for w in store.workouts_with_movements(["m1"])} == {"w1", "w2", "pw1"}
+    assert store.workouts_with_movements([]) == []
+
+
+def test_trickle_limit_and_auth_error(store):
+    client = FakeClient()
+    store.sync_map(client)
+    assert store.trickle_sets(client, limit=1) == 1
+    with pytest.raises(TonalAuthError):
+        store.trickle_sets(FakeClient(sets_error=TonalAuthError("expired")))
+
+
+def test_daily_sync_runs_once_a_day(store):
+    client = FakeClient()
+    assert store.daily_sync(lambda: client) is True
+    store._thread.join(5)
+    assert client.closed and store.status()["withSets"] == 3
+    assert store.daily_sync(lambda: FakeClient()) is False
+    assert store.status()["lastSync"]
+
+
+def test_daily_sync_survives_an_expired_session(store):
+    client = FakeClient(sets_error=TonalAuthError("expired"))
+    assert store.daily_sync(lambda: client) is True
+    store._thread.join(5)
+    assert client.closed and store._sync_lock.acquire(blocking=False)
+
+
+def test_default_path_and_cli(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("TONALWEB_DATA_DIR", "off")
+    assert default_library_db_path() is None
+    monkeypatch.setenv("TONALWEB_DATA_DIR", str(tmp_path))
+    assert default_library_db_path() == tmp_path / "library.sqlite3"
+    main([])
+    assert "No saved library yet." in capsys.readouterr().out
+    LibraryStore(tmp_path / "library.sqlite3")
+    main(["--path", str(tmp_path / "library.sqlite3")])
+    assert "standalone" in capsys.readouterr().out
