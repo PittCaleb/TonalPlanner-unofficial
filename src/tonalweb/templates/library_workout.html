@@ -40,6 +40,10 @@
           <button class="btn btn-ghost btn-small" type="button" id="plan-print">Print</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-edit" disabled
                   title="Copy this workout into your custom builder to change it and save it as your own">Edit</button>
+          {% if workout.custom %}
+          <button class="btn btn-danger btn-small" type="button" id="plan-delete" disabled
+                  title="Permanently delete this custom from your Tonal account">Delete</button>
+          {% endif %}
           {% if not workout.dailyLift %}
           <button class="btn btn-primary btn-small" type="button" data-schedule-workout="{{ workout_id }}"
                   data-schedule-title="{{ workout.title or 'This workout' }}" data-schedule-status="schedule-status">Schedule</button>

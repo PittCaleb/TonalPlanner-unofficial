@@ -531,6 +531,46 @@ def create_app(
             return {"workout": info, "blocks": plan_blocks(sets, movements)}
         return catalog_json(request, load)
 
+    @app.post("/api/customs/{workout_id}/delete")
+    async def delete_custom(request: Request, workout_id: str):
+        """Permanently deletes one of the user's customs from Tonal (their workout history keeps what they did)."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"error": "bad_origin"}, status_code=403)
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "json_only"}, status_code=415)
+        if not send_limiter.allow(session.user_id):
+            return JSONResponse({"error": "too_many", "message": "That's a lot of changes in a few minutes. "
+                                 "Wait a bit and try again."}, status_code=429)
+        client = client_for(session)
+        try:
+            # Only a custom in this user's own list (read fresh), never anything else by ID.
+            forget_customs(session.user_id)
+            if not any(c["id"] == workout_id for c in customs_for(client, session.user_id)):
+                return JSONResponse({"error": "not_found", "message": "That custom isn't in your Custom Workouts "
+                                     "on Tonal."}, status_code=404)
+            client.delete_custom_workout(workout_id)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except TonalApiError as error:
+            logger.warning("Tonal refused to delete a custom: %s", error.status)
+            return JSONResponse({"error": "tonal_refused", "message": "Tonal didn't delete it (" + str(error.status) +
+                                 "). It's still in your Custom Workouts."}, status_code=502)
+        except requests.RequestException as error:
+            logger.warning("Custom delete could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't reach Tonal. Check your "
+                                 "Custom Workouts on Tonal before trying again."}, status_code=502)
+        finally:
+            forget_customs(session.user_id)
+            client.close()
+        logger.info("Custom workout deleted")
+        return {"status": "deleted"}
+
     @app.get("/library/{workout_id}", response_class=HTMLResponse)
     def library_workout_page(request: Request, workout_id: str):
         session = current_session(request)

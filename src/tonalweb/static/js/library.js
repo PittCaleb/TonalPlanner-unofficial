@@ -372,6 +372,19 @@
 
   readUrl();
 
+  // Back from deleting a custom: say it's gone.
+  try {
+    var notice = window.sessionStorage.getItem("tw-library-notice");
+    window.sessionStorage.removeItem("tw-library-notice");
+    if (notice) {
+      var box = document.createElement("div");
+      box.className = "alert alert-ok";
+      box.setAttribute("role", "status");
+      box.textContent = notice;
+      els.summary.parentNode.insertBefore(box, els.summary);
+    }
+  } catch (e) { /* storage off */ }
+
   fetch("/api/library", { credentials: "same-origin" }).then(function (response) {
     if (response.status === 401) { window.location.href = "/login"; throw new Error("Signed out"); }
     if (!response.ok) throw new Error("The library couldn't be loaded (" + response.status + ").");

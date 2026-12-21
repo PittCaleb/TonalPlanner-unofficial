@@ -28,7 +28,8 @@
     copy: document.getElementById("plan-copy"),
     views: document.querySelectorAll("[data-plan-view]"),
     key: document.getElementById("plan-key"),
-    edit: document.getElementById("plan-edit")
+    edit: document.getElementById("plan-edit"),
+    del: document.getElementById("plan-delete")
   };
 
   function make(tag, className, text) {
@@ -572,6 +573,89 @@
 
   if (els.edit) els.edit.addEventListener("click", editPlan);
 
+  // ---- Delete (your own customs): asks first, then removes it from Tonal and goes back to your customs ----
+
+  var deleteDialog = null;
+
+  function askDelete(title) {
+    if (!deleteDialog) {
+      deleteDialog = make("dialog", "tw-dialog tw-dialog-danger");
+      deleteDialog.setAttribute("aria-labelledby", "plan-delete-title");
+      var head = make("div", "tw-dialog-head");
+      var h2 = make("h2", "", "Delete it from Tonal?");
+      h2.id = "plan-delete-title";
+      head.appendChild(h2);
+      var body = make("div", "tw-dialog-body");
+      var text = make("p");
+      text.id = "plan-delete-text";
+      var error = make("div", "alert alert-error");
+      error.id = "plan-delete-error";
+      error.hidden = true;
+      body.append(text, error);
+      var actions = make("div", "tw-dialog-actions");
+      var keep = make("button", "btn btn-ghost btn-small", "Keep it");
+      keep.type = "button";
+      keep.id = "plan-delete-keep";
+      var go = make("button", "btn btn-danger btn-small", "Delete");
+      go.type = "button";
+      go.id = "plan-delete-ok";
+      actions.append(keep, go);
+      deleteDialog.append(head, body, actions);
+      document.body.appendChild(deleteDialog);
+      keep.addEventListener("click", function () { deleteDialog.close(); });
+      go.addEventListener("click", function () { doDelete(); });
+      deleteDialog.addEventListener("cancel", function (event) {   // no Esc while it's deleting
+        if (deleteDialog.classList.contains("is-busy")) event.preventDefault();
+      });
+    }
+    var text = document.getElementById("plan-delete-text");
+    text.replaceChildren(document.createTextNode("This permanently removes "), make("strong", "dialog-name", title),
+      document.createTextNode(" from your Custom Workouts on Tonal. It can't be undone. Workouts you've already " +
+        "done with it stay in your history."));
+    document.getElementById("plan-delete-error").hidden = true;
+    deleteDialog.showModal();
+    document.getElementById("plan-delete-keep").focus();
+  }
+
+  function doDelete() {
+    var w = plan && plan.workout;
+    if (!w || !w.id) return;
+    var ok = document.getElementById("plan-delete-ok"), keep = document.getElementById("plan-delete-keep");
+    var error = document.getElementById("plan-delete-error");
+    deleteDialog.classList.add("is-busy");
+    ok.disabled = keep.disabled = true;
+    ok.textContent = "Deleting…";
+    error.hidden = true;
+    fetch("/api/customs/" + encodeURIComponent(w.id) + "/delete", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}"
+    }).then(function (response) {
+      if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) throw new Error(data.message || "It couldn't be deleted just now. Try again in a minute.");
+        // The builder shouldn't offer to save over a custom that's gone.
+        var C = window.TonalWebCustom;
+        if (C) {
+          var current = C.load();
+          if (current.editing && current.editing.id === w.id) { delete current.editing; C.save(current); }
+        }
+        try { window.sessionStorage.setItem("tw-library-notice", "Deleted \u201c" + (w.title || "your custom") + "\u201d from Tonal."); }
+        catch (e) { /* the notice is a nicety */ }
+        window.location.href = "/library?src=mine";
+      });
+    }).catch(function (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      deleteDialog.classList.remove("is-busy");
+      ok.disabled = keep.disabled = false;
+      ok.textContent = "Delete";
+    });
+  }
+
+  if (els.del) els.del.addEventListener("click", function () {
+    if (plan && plan.workout) askDelete(plan.workout.title || "this custom");
+  });
+
   // ---- Putting it together ----
 
   var plan = null, history = null, current = null;
@@ -629,6 +713,7 @@
       if (!plan.blocks.length) throw new Error("Tonal has no sets for this workout.");
       els.body.hidden = false;
       if (els.edit && window.TonalWebCustom) els.edit.disabled = false;
+      if (els.del && plan.workout && plan.workout.custom) els.del.disabled = false;
       draw();
     }).catch(function (error) {
       els.error.textContent = error.message;
