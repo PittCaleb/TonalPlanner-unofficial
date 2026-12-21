@@ -1173,6 +1173,8 @@ def test_library_page_and_api(tmp_path):
     assert workouts["w1"]["released"] == "2026-03-06" and workouts["w1"]["program"] == "Lift"
     assert workouts["w2"]["released"] == "2023-02-08" and workouts["w2"]["level"] == "Advanced"
     assert workouts["w2"]["movements"] == ["m1"]
+    assert c.get("/api/library-movement-counts").json() == {"counts": {"m1": {"workouts": 1, "programs": 0}}}
+    assert 'data-sort="library"' in c.get("/movements").text
 
 
 def test_library_workout_page_and_plan(tmp_path, monkeypatch):

@@ -187,6 +187,17 @@ def test_program_records_give_their_workouts_movements_and_details(store):
     assert info["duration"] == 2477 and info["level"] == "Beginner" and info["type"] == "Strength"
 
 
+def test_movement_counts_cover_current_workouts_and_their_programs(store):
+    store.sync_map(FakeClient())
+    counts = store.movement_counts()
+    expected = {w["id"] for w in store.workouts_with_movements(["m1"])}
+    assert counts["m1"]["workouts"] == len(expected)
+    assert counts["m3"] == {"workouts": 1, "programs": 1}
+    with store._connect() as db:
+        db.execute("UPDATE workouts SET retired_at = 'x' WHERE id = 'pw1'")
+    assert "m3" not in store.movement_counts()
+
+
 def test_programs_mapped_before_details_were_kept_are_remapped_once(tmp_path):
     path = tmp_path / "library.sqlite3"
     store = LibraryStore(path, sleep=lambda s: None)

@@ -385,6 +385,13 @@ def create_app(
             return {"workouts": [], "status": None}
         return {"workouts": library_db.browse(), "status": library_db.status()}
 
+    @app.get("/api/library-movement-counts")
+    def library_movement_counts_api(request: Request):
+        """How many library workouts (and programs) use each movement, from the saved copy: no Tonal calls."""
+        if not current_session(request):
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        return {"counts": library_db.movement_counts() if library_db else {}}
+
     @app.get("/library/{workout_id}", response_class=HTMLResponse)
     def library_workout_page(request: Request, workout_id: str):
         session = current_session(request)

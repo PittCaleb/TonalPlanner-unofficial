@@ -533,6 +533,7 @@ a.filter-link { text-decoration: none; }
 /* Programs */
 .share-value.is-done { color: var(--accent); font-weight: 700; }
 #programs-table .col-name { white-space: normal; min-width: 160px; max-width: 220px; }
+#movements-table td.col-name { white-space: normal; min-width: 170px; max-width: 250px; }
 #programs-table .share { min-width: 0; }
 #programs-table .share-bar { width: 72px; }
 .delta-up { color: var(--ok); font-weight: 700; }

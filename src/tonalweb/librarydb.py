@@ -502,6 +502,22 @@ class LibraryStore:
             })
         return out
 
+    def movement_counts(self) -> Dict[str, Dict[str, int]]:
+        """For each movement, how many current library workouts use it and how many programs those are in.
+
+        Counts the same workouts the library page lists: program sessions one by one, as well as single workouts.
+        """
+        with self._connect() as db:
+            rows = db.execute("""
+                SELECT m.movement_id, COUNT(DISTINCT w.id) AS workouts, COUNT(DISTINCT w.program_id) AS programs
+                FROM workout_movements m
+                JOIN workouts w ON w.id = m.workout_id
+                LEFT JOIN programs p ON p.id = w.program_id
+                WHERE w.retired_at IS NULL AND (w.program_id IS NULL OR p.retired_at IS NULL)
+                GROUP BY m.movement_id
+            """).fetchall()
+        return {r["movement_id"]: {"workouts": r["workouts"], "programs": r["programs"]} for r in rows}
+
     def workouts_with_movements(self, movement_ids: Iterable[str]) -> List[Dict[str, Any]]:
         """Current workouts that include every one of these movements, with their program if any."""
         wanted = sorted({m for m in movement_ids if m})

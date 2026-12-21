@@ -17,9 +17,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
     - what's on your Tonal calendar;
     - your enrolled program's next workout, if Tonal exposes it;
     - search your own custom workouts.
-- **Movements page: how many workouts use each movement.** A sortable column on the movements list with the
-  count of library programs and workouts that include the movement. Clicking the count opens the library with
-  that movement already picked in "Has movements".
 - **Timed sets: a seconds-to-reps chart.** Tonal stores no rep goal for timed sets on strength movements
   (`durationBasedRepGoal` is 0 on every one seen), and what you actually did isn't what Tonal wanted. Caleb will
   note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per

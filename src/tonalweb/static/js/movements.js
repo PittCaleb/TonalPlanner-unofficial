@@ -33,6 +33,7 @@
   var TEXT_COLUMNS = { name: true, bodyRegion: true, pushPull: true, armAngle: true, muscles: true };
 
   var data = null;
+  var libraryCounts = {};
   var sort = { key: "count", dir: "desc" };
 
   // ---- URL state, so the back button from a movement page keeps your filters ----
@@ -99,7 +100,8 @@
     var row = {
       id: movement.id, name: movement.name, bodyRegion: movement.bodyRegion, pushPull: movement.pushPull,
       armAngle: movement.armAngle, muscles: movement.muscleGroups.join(", "), movement: movement,
-      count: 0, volume: 0, max1rm: 0, last1rm: null, lastDate: null
+      count: 0, volume: 0, max1rm: 0, last1rm: null, lastDate: null,
+      library: libraryCounts[movement.id] ? libraryCounts[movement.id].workouts : null
     };
     movement.sessions.forEach(function (s) {
       if (start && s[iDate] < start) return;
@@ -159,6 +161,20 @@
     }
   }
 
+  // Library workouts that use the movement; the link opens the library with it picked in "Has movements".
+  function libraryCell(tr, row) {
+    var td = cell(tr, "", "col-num");
+    var counts = libraryCounts[row.id];
+    if (!counts) { td.textContent = "—"; return; }
+    var link = document.createElement("a");
+    link.href = "/library?m=" + encodeURIComponent(row.id);
+    link.textContent = H.fmtNumber(counts.workouts);
+    link.title = H.fmtNumber(counts.workouts) + (counts.workouts === 1 ? " workout" : " workouts") +
+      (counts.programs ? ", in " + H.fmtNumber(counts.programs) + (counts.programs === 1 ? " program" : " programs") : "") +
+      " · open in the library";
+    td.appendChild(link);
+  }
+
   function render() {
     if (!data) return;
     var start = H.windowStart(filters.w.value);
@@ -170,6 +186,7 @@
       tr.className = "row-link";
       tr.setAttribute("data-href", "/movements/" + encodeURIComponent(row.id));
       var nameCell = document.createElement("td");
+      nameCell.className = "col-name";
       var link = document.createElement("a");
       link.href = "/movements/" + encodeURIComponent(row.id);
       link.textContent = row.name;
@@ -184,6 +201,7 @@
       cell(tr, row.max1rm ? H.fmtNumber(row.max1rm, 1) : "—", "col-num");
       lastCell(tr, row);
       cell(tr, row.lastDate ? H.fmtDate(row.lastDate) : "—", "col-num");
+      libraryCell(tr, row);
       fragment.appendChild(tr);
     });
     els.body.replaceChildren(fragment);
@@ -236,6 +254,15 @@
     render();
   });
 
+  // The counts come from TonalWeb's saved copy of the library (no Tonal calls), so one fetch per page is enough.
+  function loadLibraryCounts() {
+    fetch("/api/library-movement-counts", { credentials: "same-origin" }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).then(function (body) {
+      if (body && body.counts) { libraryCounts = body.counts; render(); }
+    }).catch(function () { /* the column just stays blank */ });
+  }
+
   function start(force) {
     els.loading.hidden = false;
     els.error.hidden = true;
@@ -260,5 +287,6 @@
   els.reload.addEventListener("click", function () { start(true); });
   setupHeaders();
   readUrl();
+  loadLibraryCounts();
   start(false);
 })();
