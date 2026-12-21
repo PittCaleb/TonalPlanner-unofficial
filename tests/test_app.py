@@ -125,8 +125,25 @@ class FakeTonalClient:
         return [{"id": "c-1", "name": "Kim Lee", "trainingStyle": "Driven", "about": "Strong & steady.",
                  "instagramHandle": "kimlee"}, {"id": "c-2", "firstName": "Sam", "lastName": "Ray", "isGuest": True}, "junk"]
 
+    customs = None   # a test's list of customs (else just "my-own")
+
     def get_custom_workouts(self, offset=0, limit=100):
+        FakeTonalClient.customs_calls += 1
+        if FakeTonalClient.customs is not None:
+            return FakeTonalClient.customs[offset:offset + limit]
         return [{"id": "my-own"}] if offset == 0 else []
+
+    def get_custom_workout(self, workout_id):
+        for c in FakeTonalClient.customs or []:
+            if c["id"] == workout_id:
+                return c
+        raise TonalApiError(404, "GET", "/x", "not found")
+
+    def update_custom_workout(self, workout_id, sets, title=None):
+        if not any(c["id"] == workout_id for c in FakeTonalClient.customs or []):
+            raise ValueError(f"No custom workout {workout_id} on this account.")
+        FakeTonalClient.updated.append((workout_id, title, sets))
+        return {"id": workout_id}
 
     def get_workout_detail(self, activity_id):
         if activity_id == "missing":
@@ -184,6 +201,8 @@ class FakeTonalClient:
 
     created: list = []
     create_error = None
+    updated: list = []
+    customs_calls = 0
 
     def create_custom_workout(self, title, sets):
         if FakeTonalClient.create_error:
@@ -227,6 +246,9 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.activity_pages = []
     FakeTonalClient.created = []
     FakeTonalClient.create_error = None
+    FakeTonalClient.updated = []
+    FakeTonalClient.customs = None
+    FakeTonalClient.customs_calls = 0
     FakeTonalClient.scheduled = []
     FakeTonalClient.schedule_error = None
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
@@ -1039,7 +1061,7 @@ def test_send_custom_builds_the_rows_and_saves_them_to_tonal(client, fake_tonal)
     sign_in(client)
     response = client.post("/api/custom/send", json=custom_draft())
     assert response.status_code == 200
-    assert response.json() == {"id": "w-new", "title": "Push day", "sets": 4}
+    assert response.json() == {"id": "w-new", "title": "Push day", "sets": 4, "updated": False}
     (title, sets), = fake_tonal.created
     assert title == "Push day"
     assert [(s["round"], s["prescribedReps"], s["warmUp"], s["weightPercentage"]) for s in sets] == [
@@ -1398,3 +1420,63 @@ def test_plan_pages_offer_edit(tmp_path):
     sign_in(c)
     page = c.get("/library/w1").text
     assert 'id="plan-edit"' in page and 'data-plan-api="/api/library/w1"' in page and "data-schedule-workout" in page
+
+
+MY_CUSTOM = {"id": "c-1", "userId": "user-1", "title": "Leg Day", "duration": 1500, "createdAt": "2026-12-20T10:00:00Z",
+             "targetArea": "LOWER BODY", "movementIds": ["m-bench"], "type": "Custom",
+             "sets": [{"movementId": "m-bench", "blockNumber": 1, "round": 1, "prescribedReps": 10}]}
+
+
+def test_customs_list_as_library_rows_and_reused_for_a_while(client, fake_tonal):
+    assert client.get("/api/customs").status_code == 401
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM, {"id": "c-2", "title": "Old", "movementIds": None}]
+    rows = client.get("/api/customs").json()["workouts"]
+    assert [r["id"] for r in rows] == ["c-1", "c-2"]
+    assert rows[0]["custom"] and rows[0]["type"] == "Custom"
+    assert rows[0]["released"] == "2026-12-20" and rows[0]["movements"] == ["m-bench"] and rows[1]["movements"] == []
+    calls = fake_tonal.customs_calls
+    client.get("/api/customs")
+    assert fake_tonal.customs_calls == calls   # kept in memory
+
+
+def test_custom_plan_page_is_only_for_your_own_customs(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM, dict(MY_CUSTOM, id="c-other", userId="someone-else")]
+    page = client.get("/customs/c-1").text
+    assert 'data-plan-api="/api/customs/c-1"' in page and 'id="plan-edit"' in page and "data-schedule-workout" in page
+    plan = client.get("/api/customs/c-1").json()
+    assert plan["workout"]["title"] == "Leg Day" and plan["workout"]["custom"] and plan["workout"]["id"] == "c-1"
+    assert plan["blocks"][0]["movements"][0]["sets"][0]["reps"] == 10
+    assert client.get("/api/customs/c-other").status_code == 404
+    assert client.get("/api/customs/nope").status_code == 404
+
+
+def test_save_changes_replaces_your_custom_and_refreshes_the_list(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM]
+    client.get("/api/customs")
+    calls = fake_tonal.customs_calls
+    response = client.post("/api/custom/send", json=dict(custom_draft(), replaceId="c-1"))
+    assert response.status_code == 200
+    assert response.json() == {"id": "c-1", "title": "Push day", "sets": 4, "updated": True}
+    (workout_id, title, sets), = fake_tonal.updated
+    assert (workout_id, title, len(sets)) == ("c-1", "Push day", 4) and fake_tonal.created == []
+    client.get("/api/customs")
+    assert fake_tonal.customs_calls == calls + 1   # forgotten after saving
+    gone = client.post("/api/custom/send", json=dict(custom_draft(), replaceId="c-gone"))
+    assert gone.status_code == 400 and "isn't in your Custom Workouts" in gone.json()["message"]
+    for bad in [7, ""]:
+        assert client.post("/api/custom/send", json=dict(custom_draft(), replaceId=bad)).status_code == 400
+    assert len(fake_tonal.updated) == 1
+
+
+def test_up_next_custom_cards_link_to_their_plan(client, fake_tonal):
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM]
+    fake_tonal.calendar = {"dailySchedules": [{"date": "2026-12-21", "tiles": [
+        {"type": "CUSTOM_WORKOUT", "workoutId": "c-1", "title": "Leg Day"},
+        {"type": "CUSTOM_WORKOUT", "workoutId": "c-deleted", "title": "Gone"}]}]}
+    cards = client.get("/api/up-next?today=2026-12-21").json()["workouts"]
+    assert cards[0]["href"] == "/customs/c-1?from=dashboard" and cards[0]["movements"] == ["Bench Press"]
+    assert cards[0]["inLibrary"] is False and "href" not in cards[1]

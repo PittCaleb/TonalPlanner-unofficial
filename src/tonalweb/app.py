@@ -8,7 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import requests
@@ -451,6 +451,86 @@ def create_app(
             return {"workout": daily_lift_info(record), "blocks": plan_blocks(sets, movements)}
         return catalog_json(request, load)
 
+    # ---- Your custom workouts: read from Tonal (they're yours alone, so never saved in the shared library) ----
+    customs_cache: Dict[str, Any] = {}
+    customs_lock = threading.Lock()
+
+    def customs_for(client: TonalClient, user_id: str) -> List[Dict[str, Any]]:
+        """Every custom workout of this user, kept in memory for a few minutes (one request per 100 customs)."""
+        now = time.monotonic()
+        with customs_lock:
+            hit = customs_cache.get(user_id)
+            if hit and now - hit[0] < CUSTOMS_SECONDS:
+                return hit[1]
+        customs = [c for c in all_custom_workouts(client) if isinstance(c, dict) and c.get("id")]
+        with customs_lock:
+            customs_cache[user_id] = (now, customs)
+        return customs
+
+    def forget_customs(user_id: str) -> None:
+        with customs_lock:
+            customs_cache.pop(user_id, None)
+
+    def custom_row(c: Dict[str, Any]) -> Dict[str, Any]:
+        """A custom, shaped like a library row."""
+        return {"id": c["id"], "title": c.get("title") or "Custom", "program": None, "programId": None,
+                "week": None, "day": None, "coachId": None, "coach": None, "level": None, "type": "Custom",
+                "duration": c.get("duration"), "released": str(c.get("createdAt") or "")[:10] or None,
+                "targetArea": c.get("targetArea"), "custom": True,
+                "movements": [m for m in c.get("movementIds") or [] if isinstance(m, str)]}
+
+    @app.get("/api/customs")
+    def customs_api(request: Request):
+        """The user's custom workouts as library rows, for the Library's "Your customs"."""
+        session = current_session(request)
+
+        def load(client):
+            try:
+                customs = customs_for(client, session.user_id if session else "")
+            except (requests.RequestException, TonalApiError) as error:
+                logger.warning("Customs could not be read: %s", type(error).__name__)
+                return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+            return {"workouts": [custom_row(c) for c in customs]}
+        return catalog_json(request, load)
+
+    @app.get("/customs/{workout_id}", response_class=HTMLResponse)
+    def custom_plan_page(request: Request, workout_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        placeholder = {"title": "Your custom", "coach": "Your custom", "custom": True}
+        return render(request, "library_workout.html", session=session, workout=placeholder, workout_id=workout_id,
+                      back=plan_back_link(request.query_params.get("from"), None),
+                      plan_api="/api/customs/" + quote(workout_id, safe=""))
+
+    @app.get("/api/customs/{workout_id}")
+    def custom_plan_api(request: Request, workout_id: str):
+        """One of the user's customs with its sets, shaped like a library workout for Plan Workout (one request)."""
+        session = current_session(request)
+
+        def load(client):
+            try:
+                record = client.get_custom_workout(workout_id)
+            except TonalApiError as error:
+                if error.status in (400, 403, 404):
+                    return JSONResponse({"error": "not_found"}, status_code=404)
+                logger.warning("Custom could not be read: %s", error.status)
+                return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+            except requests.RequestException as error:
+                logger.warning("Custom could not be read: %s", type(error).__name__)
+                return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+            if not isinstance(record, dict) or record.get("userId") != (session.user_id if session else None):
+                return JSONResponse({"error": "not_found"}, status_code=404)
+            sets = [s for s in record.get("sets") or [] if isinstance(s, dict)]
+            wanted = {s.get("movementId") for s in sets}
+            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            info = {"id": record.get("id"), "title": record.get("title") or "Custom", "program": None,
+                    "programId": None, "week": None, "day": None, "coach": "Your custom", "level": None,
+                    "duration": record.get("duration"), "type": None, "targetArea": record.get("targetArea"),
+                    "custom": True}
+            return {"workout": info, "blocks": plan_blocks(sets, movements)}
+        return catalog_json(request, load)
+
     @app.get("/library/{workout_id}", response_class=HTMLResponse)
     def library_workout_page(request: Request, workout_id: str):
         session = current_session(request)
@@ -634,11 +714,26 @@ def create_app(
                             "targetArea": info["targetArea"],
                             "movementIds": [m for m in record.get("movementIds") or [] if isinstance(m, str)],
                             "href": "/daily-lift/" + quote(item["workoutId"], safe="") + "?from=dashboard"}
+            if any(item["custom"] for item in planned):
+                try:
+                    mine = {c["id"]: c for c in customs_for(client, session.user_id if session else "")}
+                except (requests.RequestException, TonalApiError) as error:
+                    logger.warning("Up next could not read customs: %s", type(error).__name__)
+                    mine = {}
+                for item in planned:
+                    c = mine.get(item["workoutId"]) if item["custom"] else None
+                    if c:
+                        row = custom_row(c)
+                        details[item["workoutId"]] = {
+                            "coach": None, "level": None, "type": "Custom", "description": None, "week": None,
+                            "day": None, "program": None, "duration": row["duration"], "targetArea": row["targetArea"],
+                            "movementIds": row["movements"],
+                            "href": "/customs/" + quote(item["workoutId"], safe="") + "?from=dashboard"}
             wanted = {m for d in details.values() for m in d["movementIds"]}
             names = {m["id"]: m.get("name") for m in catalog.get(client) if m.get("id") in wanted} if wanted else {}
             for item in planned:
                 info = details.get(item["workoutId"])
-                item["inLibrary"] = bool(info) and not item["dailyLift"]
+                item["inLibrary"] = bool(info) and not item["dailyLift"] and not item["custom"]
                 if info:
                     item["href"] = info.get("href") or "/library/" + quote(item["workoutId"], safe="") + "?from=dashboard"
                     item.update({k: info[k] for k in ("coach", "level", "type", "description", "week", "day")})
@@ -679,7 +774,7 @@ def create_app(
 
     @app.post("/api/custom/send")
     async def send_custom(request: Request):
-        """Saves the builder's draft to the user's Tonal account as a new custom workout."""
+        """Saves the builder's draft to the user's Tonal account: a new custom, or over one of theirs (replaceId)."""
         session = current_session(request)
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
@@ -695,6 +790,7 @@ def create_app(
             return JSONResponse({"error": "bad_draft", "message": "That custom couldn't be read."}, status_code=400)
 
         client = client_for(session)
+        replace_id = None
         try:
             title = clean_title(draft.get("title") if isinstance(draft, dict) else None)
             blocks = draft_blocks(draft, catalog.get(client))
@@ -702,8 +798,20 @@ def create_app(
             if not send_limiter.allow(session.user_id):
                 return JSONResponse({"error": "too_many", "message": "That's a lot of sends in a few minutes. "
                                      "Wait a bit and try again."}, status_code=429)
-            created = client.create_custom_workout(title, sets)
-        except (DraftError, ValueError) as error:
+            replace_id = draft.get("replaceId") if isinstance(draft, dict) else None
+            if replace_id is not None and (not isinstance(replace_id, str) or not replace_id.strip()):
+                raise DraftError("That custom couldn't be read. Reload the page and try again.")
+            if replace_id:
+                # Keeps its ID, so it stays on the calendar. pytonal checks it's one of this user's customs.
+                client.update_custom_workout(replace_id, sets, title=title)
+                created = {"id": replace_id}
+            else:
+                created = client.create_custom_workout(title, sets)
+            forget_customs(session.user_id)
+        except ValueError as error:
+            if replace_id and not isinstance(error, DraftError) and "No custom workout" in str(error):
+                return JSONResponse({"error": "not_yours", "message": "That custom isn't in your Custom Workouts "
+                                     "on Tonal any more. Save it as a new custom instead."}, status_code=400)
             return JSONResponse({"error": "bad_draft", "message": str(error)}, status_code=400)
         except TonalAuthError:
             response = JSONResponse({"error": "signed_out"}, status_code=401)
@@ -723,7 +831,7 @@ def create_app(
 
         workout_id = created.get("id") if isinstance(created, dict) else None
         logger.info("Custom workout sent: %d sets", len(sets))
-        return {"id": workout_id, "title": title, "sets": len(sets)}
+        return {"id": workout_id, "title": title, "sets": len(sets), "updated": bool(replace_id)}
 
     @app.post("/api/calendar/schedule")
     async def schedule_on_calendar(request: Request):
@@ -878,6 +986,7 @@ SCHEDULE_DAYS_AHEAD = 6   # after sending a custom: today and the next 6 days
 
 
 DAILY_LIFT_SECONDS = 600   # how long a Daily Lift read from Tonal is reused
+CUSTOMS_SECONDS = 300      # how long a user's list of customs is reused (forgotten when they send one)
 
 
 def plan_back_link(source: Optional[str], workout: Optional[Dict[str, Any]]) -> Dict[str, str]:

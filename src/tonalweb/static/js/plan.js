@@ -496,18 +496,24 @@
         items++;
       });
     });
-    var title = ("Custom: " + ((plan.workout && plan.workout.title) || "Workout")).slice(0, MAX_TITLE);
+    var w = plan.workout || {};
+    // Your own custom keeps its name and can be saved over; anything else becomes "Custom: <name>".
+    if (w.custom && w.id) {
+      var own = (w.title || "Custom").slice(0, MAX_TITLE);
+      return { draft: { v: 1, title: own, editing: { id: w.id, title: own }, blocks: blocks }, notes: notes };
+    }
+    var title = ("Custom: " + (w.title || "Workout")).slice(0, MAX_TITLE);
     return { draft: { v: 1, title: title, blocks: blocks }, notes: notes };
   }
 
-  function noticeFor(title, notes) {
+  function noticeFor(title, notes, own) {
     var lines = [];
     if (notes.split) lines.push("Where a block's movements had different numbers of sets, they're in separate blocks here.");
     if (notes.modes) lines.push("Spotter, Burnout and drop sets that Tonal uses on only some sets are on for every set here; a weight mode follows most of the sets.");
     if (notes.mixed) lines.push("Movements that mixed timed and counted sets use whichever most of their sets do.");
     if (notes.light) lines.push("Tonal's lighter sets (like Light 85%) come in at full weight: go lighter on the machine for those.");
     if (notes.trimmed) lines.push("It was longer than the builder allows, so the extra sets or movements were left off.");
-    return { title: title, lines: lines };
+    return { title: title, lines: lines, own: !!own };
   }
 
   var editDialog = null;
@@ -557,7 +563,8 @@
       if (!yes) return;
       C.save(made.draft);
       try {
-        window.sessionStorage.setItem("tw-custom-notice", JSON.stringify(noticeFor(made.draft.title, made.notes)));
+        window.sessionStorage.setItem("tw-custom-notice",
+          JSON.stringify(noticeFor(made.draft.title, made.notes, !!made.draft.editing)));
       } catch (e) { /* the notice is a nicety */ }
       window.location.href = "/custom";
     });
@@ -590,8 +597,8 @@
     }
     var w = plan.workout || {};
     if (w.title) { els.title.textContent = w.title; document.title = w.title + " · Plan · TonalWeb (unofficial)"; }
-    // The Daily Lift page is drawn before Tonal is asked about it, so its details arrive here.
-    if (w.dailyLift && els.meta) els.meta.textContent = [w.coach, w.level, w.type].filter(Boolean).join(" · ");
+    // The Daily Lift and custom pages are drawn before Tonal is asked about them, so their details arrive here.
+    if ((w.dailyLift || w.custom) && els.meta) els.meta.textContent = [w.coach, w.level, w.type].filter(Boolean).join(" · ");
     els.made.textContent = "Weights in lbs. Planned " + H.fmtDate(new Date().toISOString().slice(0, 10)) +
       (w.duration ? " · about " + Math.round(w.duration / 60) + " minutes" : "") + ".";
   }
