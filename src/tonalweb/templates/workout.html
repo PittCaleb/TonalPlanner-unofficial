@@ -8,7 +8,7 @@
 {% macro num(value, digits=0) -%}
   {%- if value is none or value == 0 -%}—{%- elif digits -%}{{ "{:,.{}f}".format(value, digits) }}{%- else -%}{{ "{:,}".format(value | round | int) }}{%- endif -%}
 {%- endmacro %}
-{% set mode_names = {"W": "Warm-up", "D": "Drop set", "B": "Burnout", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains", "R": "Recovery mode: not counted in strength trends"} %}
+{% set mode_names = {"W": "Warm-up", "D": "Drop set", "SF": "Smart Flex", "E": "Eccentric", "C": "Chains", "R": "Recovery mode: not counted in strength trends"} %}
 
 <section class="section section-tight">
   <div class="wrap wrap-wide" id="workout-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}"
@@ -85,7 +85,6 @@
         <span><span class="mode mode-e">E</span>Eccentric</span>
         <span><span class="mode mode-c">C</span>Chains</span>
         <span><span class="mode mode-d">D</span>Drop set</span>
-          <span><span class="mode mode-b">B</span>Burnout</span>
         <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
         <span><span class="mode mode-r">R</span>Recovery mode (not counted in strength trends)</span>
       </p>

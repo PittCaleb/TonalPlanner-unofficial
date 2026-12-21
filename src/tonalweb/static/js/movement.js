@@ -256,7 +256,7 @@
 
   // ---- Sessions table ----
 
-  var MODE_NAMES = { W: "Warm-up", D: "Drop set", B: "Burnout", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
+  var MODE_NAMES = { W: "Warm-up", D: "Drop set", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
 
   // The weight dialed in (not the heaviest, which adds what Eccentric, Chains or Smart Flex put on top). Older
   // history rows without a base weight fall back to the heaviest weight less that extra.

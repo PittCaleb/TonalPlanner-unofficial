@@ -425,7 +425,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="14"' in page.text
+    assert 'data-version="15"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -434,7 +434,7 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 14
+    assert data["version"] == 15
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
@@ -553,7 +553,7 @@ def test_workouts_page_renders_the_table_shell(client):
     sign_in(client)
     page = client.get("/workouts").text
     assert 'id="workouts-table"' in page
-    assert 'data-version="14"' in page
+    assert 'data-version="15"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):

@@ -319,7 +319,6 @@ p { margin: 0 0 1em; }
 .mode-e { color: #ff9a82; border-color: rgba(255, 107, 74, .6); background: rgba(255, 107, 74, .12); }
 .mode-c { color: #8cc4ff; border-color: rgba(106, 168, 255, .6); background: rgba(106, 168, 255, .12); }
 .mode-d { color: #d6b8ff; border-color: rgba(180, 140, 255, .55); background: rgba(180, 140, 255, .12); }
-.mode-b { color: #ffc98a; border-color: rgba(255, 181, 71, .55); background: rgba(255, 181, 71, .12); }
 .mode-w { color: var(--muted); border-color: var(--line); }
 /* Recovery mode: deliberately weak, since these sets don't count toward strength */
 .mode-r { color: #7d8794; border-color: #3a414d; border-style: dashed; background: transparent; opacity: .8; }

@@ -13,14 +13,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 14
+DATA_VERSION = 15
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
                    "recovery"]
 
-# Set modes, in the order their badges are shown: (set field, badge code).
-SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("burnout", "B"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
+# Set modes, in the order their badges are shown: (set field, badge code). Burnout is left out (Caleb's call): the
+# flag only says it was switched on, and the weight rarely drops (2 of 102 burnout sets sampled), so a badge on
+# every such set is noise. Burnout sets count toward 1RM and PRs like any working set.
+SET_MODES = [("warmUp", "W"), ("dropSet", "D"), ("flex", "SF"), ("eccentric", "E"), ("chains", "C")]
 
 
 def _number(value: Any) -> float:
