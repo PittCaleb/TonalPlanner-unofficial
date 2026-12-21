@@ -4,6 +4,7 @@
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/calendar.js') }}" defer></script>
   <script src="{{ asset('/js/strength-score.js') }}" defer></script>
+  <script src="{{ asset('/js/up-next.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 
@@ -71,6 +72,12 @@
       <div class="score-tile-regions" id="tile-regions"></div>
       <div class="score-tile-side"><span class="score-delta" id="tile-delta"></span><small id="tile-rank"></small></div>
     </a>
+
+    <div class="up-next" id="up-next" hidden>
+      <h2 class="dash-sub">Up next</h2>
+      <p class="muted up-next-hint">The next workouts on your Tonal calendar. Click one to plan its weights.</p>
+      <div class="up-next-grid" id="up-next-grid"></div>
+    </div>
 
     <h2 class="dash-sub">Your past 12 months</h2>
     <div data-heatmap="compact" data-user="{{ session.user_id }}" data-version="{{ data_version }}">

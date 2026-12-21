@@ -74,6 +74,15 @@ class FakeTonalClient:
         from datetime import date as _date
         return [{"date": _date.today().isoformat(), "totalVolume": 9000, "totalWorkouts": 1}]
 
+    calendar = {"dailySchedules": []}
+    calendar_calls: list = []
+
+    def get_calendar(self, start, end, **_):
+        FakeTonalClient.calendar_calls.append((start, end))
+        if isinstance(FakeTonalClient.calendar, Exception):
+            raise FakeTonalClient.calendar
+        return FakeTonalClient.calendar
+
     def get_movement_catalog(self):
         FakeTonalClient.catalog_calls += 1
         return [
@@ -188,6 +197,8 @@ def fake_tonal(monkeypatch):
     monkeypatch.setenv("TONALWEB_DATA_DIR", "off")
     monkeypatch.setenv("TONALWEB_CACHE_DIR", "off")
     FakeTonalClient.instances = []
+    FakeTonalClient.calendar = {"dailySchedules": []}
+    FakeTonalClient.calendar_calls = []
     FakeTonalClient.login_error = None
     FakeTonalClient.stats_error = None
     FakeTonalClient.history_error = None
@@ -1201,3 +1212,42 @@ def test_library_workout_page_and_plan(tmp_path, monkeypatch):
     assert plan["blocks"][0]["movements"][0]["sets"][0]["reps"] == 10
     monkeypatch.setattr(store, "sets_for", lambda client, workout_id: None)
     assert c.get("/api/library/w1").status_code == 502
+
+
+def test_up_next_lists_planned_workouts_with_library_details(tmp_path):
+    import json
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store.claim_today()
+    with store._connect() as db:
+        db.execute("INSERT INTO coaches (id, name, first_seen_at, seen_at) VALUES ('c1', 'Pat', 'x', 'x')")
+        db.execute("INSERT INTO programs (id, name, coach_id, record, first_seen_at, seen_at) VALUES "
+                   "('p1', 'Hybrid HIIT', 'c1', ?, 'x', 'x')", (json.dumps({"description": "Lift, then sweat."}),))
+        db.execute("INSERT INTO workouts (id, title, program_id, week, day, duration, record, first_seen_at, seen_at) "
+                   "VALUES ('w2', 'W02', 'p1', 1, 2, 2768, ?, 'x', 'x')",
+                   (json.dumps({"movementIds": ["m-row", "m-bench"], "targetArea": "LOWER BODY", "description": ""}),))
+        db.execute("INSERT INTO workout_movements VALUES ('w2', 'm-bench'), ('w2', 'm-row')")
+    FakeTonalClient.calendar = {"dailySchedules": [
+        {"date": "2026-12-20", "tiles": [{"type": "PROGRAM_WORKOUT", "workoutId": "old", "title": "Workout 1"}]},
+        {"date": "2026-12-21", "tiles": [
+            {"type": "PROGRAM_WORKOUT_SUMMARY", "workoutId": "done", "completed": True},
+            {"type": "PROGRAM_WORKOUT", "workoutId": "w2", "title": "Workout 2", "duration": 2700,
+             "programWorkoutsData": {"programName": "Hybrid HIIT", "programId": "p1"}},
+            {"type": "DAILY_LIFT_WORKOUT", "workoutId": "lift", "title": "Daily Lift"}]},
+        {"date": "2026-12-22", "recommendationType": "RECOVERY", "tiles": [{"type": "WORKOUT", "workoutId": "rec"}]},
+        {"date": "2026-12-23", "tiles": [{"type": "CUSTOM_WORKOUT", "workoutId": "mine", "title": "My Core"}]},
+    ]}
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    assert c.get("/api/up-next").status_code == 401
+    sign_in(c)
+    assert 'id="up-next"' in c.get("/dashboard").text
+    workouts = c.get("/api/up-next?today=2026-12-21").json()["workouts"]
+    assert [w["workoutId"] for w in workouts] == ["w2", "mine"]
+    first = workouts[0]
+    assert first["title"] == "Workout 2" and first["program"] == "Hybrid HIIT" and (first["week"], first["day"]) == (1, 2)
+    assert first["coach"] == "Pat" and first["duration"] == 2700 and first["description"] is None
+    assert first["movements"] == ["Bent Over Row", "Bench Press"] and first["inLibrary"]
+    assert workouts[1]["inLibrary"] is False and workouts[1]["custom"]
+    assert FakeTonalClient.calendar_calls[-1][0].isoformat() == "2026-12-21"
+    FakeTonalClient.calendar = requests.ConnectionError("down")
+    assert c.get("/api/up-next").status_code == 502

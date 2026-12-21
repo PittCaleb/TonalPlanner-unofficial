@@ -1159,3 +1159,25 @@ a.filter-link { text-decoration: none; }
 .move-picks-note { flex-basis: 100%; margin: 0; font-size: .85rem; }
 .movement-find { margin: 12px 0 0; font-size: .92rem; }
 .library-counts { margin: -8px 0 16px; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Dashboard: Up next (the next planned workouts on the Tonal calendar) */
+.up-next-hint { margin: 0 0 14px; font-size: .9rem; }
+.up-next-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.up-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  transition: border-color .15s, transform .15s;
+}
+a.up-card:hover { text-decoration: none; border-color: rgba(200, 240, 49, .45); transform: translateY(-2px); }
+.up-when { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.up-when span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+.up-program { font-size: .8rem; color: var(--muted); margin: 0; }
+.up-title { font-size: 1.08rem; margin: 0; line-height: 1.25; }
+.up-meta { font-size: .84rem; color: var(--muted); margin: 0; }
+.up-desc, .up-moves { font-size: .84rem; margin: 0; }
+.up-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: #cdd3da; }
+.up-moves { color: var(--muted); padding-top: 4px; }   /* at most 8 names, so no clamp */
+.up-moves b { color: var(--text); font-weight: 600; }
+@media (max-width: 960px) { .up-next-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .up-next-grid { grid-template-columns: 1fr; } }
