@@ -61,6 +61,9 @@
   var modesDialog = document.getElementById("modes-dialog");
   var confirmDialog = document.getElementById("confirm-dialog");
   var weightsDialog = document.getElementById("weights-dialog");
+  var scheduleDialog = document.getElementById("schedule-dialog");
+  var scheduleResolve = null;
+  var SCHEDULE_DAYS = 7;   // today and the next 6 days
   var confirmResolve = null;
 
   function openModes() { if (!modesDialog.open) modesDialog.showModal(); }
@@ -89,8 +92,91 @@
     confirmResolve = null;
   });
 
-  [modesDialog, confirmDialog, weightsDialog].forEach(function (dialog) {
+  // ---- After sending: put the new custom on the Tonal calendar (or not) ----
+
+  function isoDay(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function dayLabel(iso) {
+    var p = iso.split("-").map(Number);
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+
+  // Resolves with the day it was put on (YYYY-MM-DD), or null if they closed it.
+  function askSchedule(workoutId, title) {
+    var text = document.getElementById("schedule-text");
+    text.replaceChildren(make("strong", "dialog-name", title), document.createTextNode(" is in your Custom Workouts on Tonal."));
+    var days = document.getElementById("schedule-days");
+    var note = document.getElementById("schedule-note");
+    var error = document.getElementById("schedule-error");
+    error.hidden = true;
+    // Tonal's calendar follows UTC dates, so late in the evening (US time) "today" is already behind it.
+    var utcToday = new Date().toISOString().slice(0, 10);
+    var now = new Date();
+    var buttons = [];
+    var late = false;
+    for (var i = 0; i < SCHEDULE_DAYS; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      var iso = isoDay(d);
+      var b = make("button", "day-btn" + (i === 0 ? " is-today" : ""));
+      b.type = "button";
+      b.setAttribute("data-day", iso);
+      b.setAttribute("aria-label", (i === 0 ? "Today, " : "") + dayLabel(iso));
+      b.appendChild(make("small", "", i === 0 ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })));
+      b.appendChild(make("b", "", String(d.getDate())));
+      b.appendChild(make("small", "", d.toLocaleDateString("en-US", { month: "short" })));
+      if (iso < utcToday) { b.disabled = true; late = true; b.title = "Tonal's calendar has already moved on to tomorrow."; }
+      buttons.push(b);
+    }
+    days.replaceChildren.apply(days, buttons);
+    note.hidden = !late;
+    note.textContent = late ? "Tonal's calendar runs on UTC time, so this late in the day it has already moved on to tomorrow." : "";
+    scheduleDialog.showModal();
+    (buttons.filter(function (b) { return !b.disabled; })[0] || buttons[0]).focus();
+
+    days.onclick = function (event) {
+      var picked = event.target.closest(".day-btn");
+      if (!picked || picked.disabled || scheduleDialog.classList.contains("is-busy")) return;
+      var day = picked.getAttribute("data-day");
+      scheduleDialog.classList.add("is-busy");
+      buttons.forEach(function (b) { b.dataset.wasDisabled = b.disabled ? "1" : ""; b.disabled = true; });
+      picked.classList.add("is-busy");
+      error.hidden = true;
+      fetch("/api/calendar/schedule", { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ workoutId: workoutId, date: day }) })
+        .then(function (response) {
+          if (response.status === 401) { window.location.href = "/login"; throw new Error("Your session ended."); }
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok) throw new Error(data.message || "It couldn't be put on your calendar. Try again in a minute.");
+            return data;
+          });
+        })
+        .then(function (data) { scheduleDialog.returnValue = data.date || day; scheduleDialog.close(); })
+        .catch(function (err) {
+          error.textContent = err.message;
+          error.hidden = false;
+          buttons.forEach(function (b) { b.disabled = b.dataset.wasDisabled === "1"; });
+        })
+        .finally(function () { scheduleDialog.classList.remove("is-busy"); picked.classList.remove("is-busy"); });
+    };
+    scheduleDialog.returnValue = "";
+    return new Promise(function (resolve) { scheduleResolve = resolve; });
+  }
+
+  scheduleDialog.addEventListener("close", function () {
+    var value = scheduleDialog.returnValue;
+    if (scheduleResolve) scheduleResolve(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+    scheduleResolve = null;
+  });
+  scheduleDialog.addEventListener("cancel", function (event) {   // Esc while it's saving would lose the answer
+    if (scheduleDialog.classList.contains("is-busy")) event.preventDefault();
+  });
+
+  [modesDialog, confirmDialog, weightsDialog, scheduleDialog].forEach(function (dialog) {
     dialog.addEventListener("click", function (event) {
+      if (dialog.classList.contains("is-busy")) return;
       if (event.target.closest("[data-close]")) return dialog.close();
       var r = dialog.getBoundingClientRect();   // a click on the backdrop lands on the dialog itself, outside its box
       if (event.target === dialog && (event.clientX < r.left || event.clientX > r.right ||
@@ -638,12 +724,22 @@
         showResult("ok", ["Sent ", { name: data.title }, " to Tonal (" + data.sets + " sets). " +
           "Find it in your Custom Workouts on Tonal."],
           "You may need to refresh the Tonal app for it to appear.");
-        // It's safe on Tonal now: offer a clean slate, but keeping it (to tweak and send again) is the default.
-        return askConfirm({
-          title: "Sent to Tonal",
-          text: [{ name: data.title }, " is in your Custom Workouts on Tonal.", "\n",
+        // Offer to put it on the calendar (one click on a day, or close), then a clean slate; keeping the custom
+        // (to tweak and send again) is the default.
+        var scheduled = data.id ? askSchedule(data.id, data.title) : Promise.resolve(null);
+        return scheduled.then(function (day) {
+          if (day) {
+            showResult("ok", ["Sent ", { name: data.title }, " to Tonal and put it on your calendar for " + dayLabel(day) + "."],
+              "You may need to refresh the Tonal app for it to appear.");
+          }
+          return askConfirm({
+            title: data.id ? "Start a new custom?" : "Sent to Tonal",
+            text: data.id
+              ? ["Start a new custom, or keep ", { name: data.title }, " to change it and send it again?"]
+              : [{ name: data.title }, " is in your Custom Workouts on Tonal.", "\n",
                  "Start a new custom, or keep this one to change it and send it again?"],
-          ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+            ok: "Start a new custom", cancel: "Keep editing", focusCancel: true
+          });
         }).then(function (fresh) { if (fresh) startOver("Started a new custom."); });
       })
       .catch(function (error) { showResult("error", error.message); })

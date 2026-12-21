@@ -646,6 +646,57 @@ def create_app(
         logger.info("Custom workout sent: %d sets", len(sets))
         return {"id": workout_id, "title": title, "sets": len(sets)}
 
+    @app.post("/api/calendar/schedule")
+    async def schedule_on_calendar(request: Request):
+        """Puts a workout (e.g. a custom just sent) on the user's Tonal calendar for one of the next few days."""
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"error": "bad_origin"}, status_code=403)
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "json_only"}, status_code=415)
+        try:
+            body = await request.json()
+            workout_id = str(body.get("workoutId") or "").strip()
+            day = date.fromisoformat(str(body.get("date") or ""))
+        except (ValueError, AttributeError):
+            return JSONResponse({"error": "bad_request", "message": "That day couldn't be read."}, status_code=400)
+        # The picker offers today and the next 6 days (in the user's own time zone): allow a day either side.
+        if not workout_id or len(workout_id) > 64 or not (
+                date.today() - timedelta(days=1) <= day <= date.today() + timedelta(days=SCHEDULE_DAYS_AHEAD + 1)):
+            return JSONResponse({"error": "bad_request", "message": "Pick one of the next 7 days."}, status_code=400)
+        if not send_limiter.allow(session.user_id):
+            return JSONResponse({"error": "too_many", "message": "That's a lot in a few minutes. "
+                                 "Wait a bit and try again."}, status_code=429)
+        client = client_for(session)
+        try:
+            result = client.schedule_workout(workout_id, day)
+        except ValueError:   # before Tonal's calendar day: Tonal's calendar follows UTC dates
+            return JSONResponse({"error": "too_early", "message": "Tonal's calendar has already moved past that "
+                                 "day (it follows UTC). Pick a later day."}, status_code=400)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except TonalApiError as error:
+            logger.warning("Tonal refused to schedule a workout: %s %s", error.status, (error.body or "")[:300])
+            return JSONResponse({"error": "tonal_refused", "message": "Tonal didn't put it on your calendar ("
+                                 + str(error.status) + ")."}, status_code=502)
+        except RuntimeError:
+            # Tonal accepted it, but pytonal's read-back (the scheduled-workouts list) didn't show it. That list
+            # comes back empty for some accounts even when the workout is on the calendar, so trust Tonal's yes.
+            logger.info("Scheduled a workout; Tonal accepted it but the read-back didn't list it")
+            return {"status": "scheduled", "date": day.isoformat()}
+        except requests.RequestException as error:
+            logger.warning("Scheduling a workout failed: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't reach Tonal to put it on "
+                                 "your calendar. Check Tonal before trying again."}, status_code=502)
+        finally:
+            client.close()
+        return {"status": result.get("status"), "date": result.get("date")}
+
     @app.get("/workouts/{activity_id}", response_class=HTMLResponse)
     def workout_page(request: Request, activity_id: str):
         session = current_session(request)
@@ -744,6 +795,7 @@ def optional_list(fetch, what: str, *args) -> list:
 MAX_PROGRAMS_PER_REQUEST = 100
 UP_NEXT_COUNT = 4      # planned workouts on the dashboard: about a week of a 4-a-week program
 UP_NEXT_DAYS = 21      # how far ahead to look for them
+SCHEDULE_DAYS_AHEAD = 6   # after sending a custom: today and the next 6 days
 
 
 def guided_workout_ids(activities: list, summaries: list, custom_ids: list) -> set:

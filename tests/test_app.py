@@ -188,6 +188,15 @@ class FakeTonalClient:
         FakeTonalClient.created.append((title, sets))
         return {"id": "w-new", "title": title}
 
+    scheduled: list = []
+    schedule_error = None
+
+    def schedule_workout(self, workout_id, day):
+        if FakeTonalClient.schedule_error:
+            raise FakeTonalClient.schedule_error
+        FakeTonalClient.scheduled.append((workout_id, day.isoformat()))
+        return {"status": "scheduled", "workoutId": workout_id, "date": day.isoformat(), "workoutSignupId": "s1"}
+
     def close(self):
         self.closed = True
 
@@ -214,6 +223,8 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.activity_pages = []
     FakeTonalClient.created = []
     FakeTonalClient.create_error = None
+    FakeTonalClient.scheduled = []
+    FakeTonalClient.schedule_error = None
     monkeypatch.setattr(app_module, "TonalClient", FakeTonalClient)
     return FakeTonalClient
 
@@ -1251,3 +1262,47 @@ def test_up_next_lists_planned_workouts_with_library_details(tmp_path):
     assert FakeTonalClient.calendar_calls[-1][0].isoformat() == "2026-12-21"
     FakeTonalClient.calendar = requests.ConnectionError("down")
     assert c.get("/api/up-next").status_code == 502
+
+
+def test_schedule_puts_a_workout_on_the_calendar_for_one_of_the_next_days(client, fake_tonal):
+    from datetime import date as _date, timedelta as _td
+    tomorrow = (_date.today() + _td(days=1)).isoformat()
+    assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": tomorrow}).status_code == 401
+    sign_in(client)
+    ok = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": tomorrow})
+    assert ok.status_code == 200 and ok.json() == {"status": "scheduled", "date": tomorrow}
+    assert fake_tonal.scheduled == [("w-new", tomorrow)]
+    far = (_date.today() + _td(days=30)).isoformat()
+    for body in [{"workoutId": "w-new", "date": far}, {"workoutId": "", "date": tomorrow},
+                 {"workoutId": "w-new", "date": "someday"}, ["nope"]]:
+        assert client.post("/api/calendar/schedule", json=body).status_code == 400
+    assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": tomorrow},
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/calendar/schedule", content="x",
+                       headers={"Content-Type": "text/plain"}).status_code == 415
+    assert len(fake_tonal.scheduled) == 1
+
+
+def test_schedule_reports_utc_days_refusals_and_outages(client, fake_tonal):
+    from datetime import date as _date
+    today = _date.today().isoformat()
+    sign_in(client)
+    fake_tonal.schedule_error = ValueError("Tonal's calendar starts at tomorrow")
+    early = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
+    assert early.status_code == 400 and "UTC" in early.json()["message"]
+    fake_tonal.schedule_error = TonalApiError(400, "POST", "/v6/workout-signups", "no")
+    assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today}).status_code == 502
+    fake_tonal.schedule_error = RuntimeError("not on the calendar")   # accepted, but the read-back missed it
+    unconfirmed = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
+    assert unconfirmed.status_code == 200 and unconfirmed.json() == {"status": "scheduled", "date": today}
+    fake_tonal.schedule_error = requests.ConnectionError("down")
+    down = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
+    assert down.status_code == 502 and "Check Tonal" in down.json()["message"]
+    fake_tonal.schedule_error = TonalAuthError("expired")
+    assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today}).status_code == 401
+
+
+def test_custom_page_has_the_schedule_dialog(client):
+    sign_in(client)
+    page = client.get("/custom").text
+    assert 'id="schedule-dialog"' in page and 'id="schedule-days"' in page and "Not now" in page
