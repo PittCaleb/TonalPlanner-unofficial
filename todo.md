@@ -5,8 +5,16 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 ## TonalWeb
 
 - **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
-- **Custom builder: per-movement notes.** A note on a movement in the builder. Each set row Tonal stores has a
-  `description` field (empty in every custom so far), which may be where a note would go; untested.
+- **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
+  account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
+  app shows that text **in place of the movement's name** in the workout's block list, and the header caption shows
+  "<text> - <movement name>" (cut short). So it works more like a custom name for that movement in that workout
+  than a note: short text, set on every set of the movement. Empty in every Tonal workout and custom seen so far.
+  Not yet checked: what the Tonal screen shows during the set itself.
+- **Custom moves (not needed for the MVP release).** Support Tonal's custom moves, which are probably what the set
+  `description` above is for: a movement shown under your own name. Find out how Tonal stores and shows them
+  (in the app and on the machine), then let the builder make, show and edit them, and have Plan mode show the
+  custom name with the real movement alongside.
 - **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
   server storage, which is a new decision.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
