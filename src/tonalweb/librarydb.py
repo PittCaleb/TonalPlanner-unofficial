@@ -9,11 +9,11 @@ How it's filled, gently, so Tonal isn't asked for much at once:
 * The map (`sync_map`): Tonal's list of standalone workouts and its list of programs (one call each),
   the coach list (one call), then each program's own record for its week-by-week workouts, only for
   programs that are new or have been republished. About 350 calls the first time, a handful after.
-* Sets (`trickle_sets`): a workout's blocks, movements, reps and modes come only from that workout's own
-  record, one call each, so they're fetched slowly in the background, one a second by default.
-* `daily_sync` runs both, at most once a day, using the session of the first person to sign in that day.
-  There's no server job and no stored token: when that session's token runs out, the trickle stops and
-  picks up again the next day.
+* Sets (`sets_for`): a workout's blocks, movements, reps and modes come only from that workout's own
+  record, one call each, so they're fetched only when someone opens that workout, then kept. (`trickle_sets`
+  can fetch them in bulk, slowly, but nothing runs it.)
+* `daily_sync` refreshes the map at most once a day, using the session of the first person to sign in that
+  day. There's no server job and no stored token.
 
 It's one SQLite file ($TONALWEB_DATA_DIR/library.sqlite3), so moving it to another server is a file copy.
 """
@@ -331,7 +331,8 @@ class LibraryStore:
         ok, record = self._get(lambda: client.get_library_workout(workout_id), f"workout {workout_id}")
         if not ok:
             return None
-        record = record if isinstance(record, dict) else {}
+        if not isinstance(record, dict):
+            return []   # Tonal has no such workout; nothing to save
         sets = record.get("sets") if isinstance(record.get("sets"), list) else []
         now = _now()
         with self._connect() as db:
@@ -359,6 +360,16 @@ class LibraryStore:
                     db.execute("INSERT OR IGNORE INTO workout_movements VALUES (?, ?)", (workout_id, movement_id))
         return sets
 
+    def sets_for(self, client, workout_id: str) -> Optional[List[Dict[str, Any]]]:
+        """A workout's sets: the saved copy if it's current, else fetched from Tonal now and saved."""
+        with self._connect() as db:
+            row = db.execute("""SELECT sets FROM workouts WHERE id = ? AND sets IS NOT NULL
+                                AND COALESCE(published_at, '') = COALESCE(sets_published_at, '')""",
+                             (workout_id,)).fetchone()
+        if row:
+            return json.loads(row["sets"])
+        return self.fetch_sets(client, workout_id)
+
     def trickle_sets(self, client, limit: Optional[int] = None) -> int:
         """Fetches sets for workouts that lack them, one per delay, until done, `limit` is hit or sign-in runs out."""
         fetched = 0
@@ -381,7 +392,7 @@ class LibraryStore:
             return True
 
     def has_unfinished_work(self) -> bool:
-        return bool(self._programs_to_map() or self._workouts_needing_sets(1))
+        return bool(self._programs_to_map())
 
     def daily_sync(self, make_client: Callable[[], Any]) -> bool:
         """Starts a sync in a background thread on a sign-in. Returns whether one started.
@@ -400,8 +411,6 @@ class LibraryStore:
             try:
                 counts = self.sync_map(client, lists=lists)
                 logger.info("Workout library map refreshed: %s", counts)
-                fetched = self.trickle_sets(client)
-                logger.info("Workout library: sets fetched for %d workouts", fetched)
             except TonalAuthError:
                 logger.info("Workout library sync stopped: the borrowed session ran out; it resumes tomorrow")
             except Exception:  # noqa: BLE001 - a background thread must never take the app down

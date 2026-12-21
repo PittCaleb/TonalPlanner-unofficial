@@ -91,9 +91,9 @@ Set `TONALWEB_DATA_DIR=off` to keep no log.
 
 The same folder holds `library.sqlite3`, a permanent copy of Tonal's workout library (every guided workout, program
 and coach) shared by all users. It holds nothing about any user. It refreshes at most once a day: the first person to
-sign in each day lends their session to a background job that reads Tonal's workout and program lists, maps any new
-or republished programs, then slowly fetches each workout's sets (one request a second) until it's done or the
-session runs out. A later sign-in that day resumes unfinished work (without reading the lists again) if no job is running. Records are never deleted; ones Tonal stops listing are marked retired. `tonalweb-library` shows
+sign in each day lends their session to a background job that reads Tonal's workout and program lists and maps any
+new or republished programs (one request a second). A later sign-in that day resumes the mapping if it was cut short.
+A workout's sets are fetched only when someone opens that workout, then kept. Records are never deleted; ones Tonal stops listing are marked retired. `tonalweb-library` shows
 how much is saved. It's a single SQLite file, so to move it to another server, stop TonalWeb and copy the file.
 `TONALWEB_DATA_DIR=off` turns it off too.
 

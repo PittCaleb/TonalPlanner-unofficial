@@ -119,32 +119,39 @@ def test_trickle_limit_and_auth_error(store):
         store.trickle_sets(FakeClient(sets_error=TonalAuthError("expired")))
 
 
-def test_daily_sync_runs_once_a_day(store):
+def test_daily_sync_maps_once_a_day_and_fetches_no_sets(store):
     client = FakeClient()
     assert store.daily_sync(lambda: client) is True
     store._thread.join(5)
-    assert client.closed and store.status()["withSets"] == 3
+    assert client.closed and store.status()["programsMapped"] == 1
+    assert store.status()["withSets"] == 0 and not any(c.startswith("workout:") for c in client.calls)
     assert store.daily_sync(lambda: FakeClient()) is False   # same day, nothing left to do
     assert store.status()["lastSync"]
 
 
-def test_a_later_sign_in_resumes_unfinished_work_without_the_lists(store):
-    first = FakeClient(sets_error=TonalAuthError("expired"))
+def test_a_later_sign_in_resumes_unfinished_mapping_without_the_lists(store):
+    first = FakeClient()
+    first.get_program = lambda program_id: (_ for _ in ()).throw(TonalAuthError("expired"))
     assert store.daily_sync(lambda: first) is True
     store._thread.join(5)
-    assert store.status()["withSets"] == 0
+    assert first.closed and store.status()["programsMapped"] == 0
     second = FakeClient()
     assert store.daily_sync(lambda: second) is True
     store._thread.join(5)
-    assert "workouts" not in second.calls and "programs" not in second.calls
-    assert store.status()["withSets"] == 3
+    assert second.calls == ["program:p1"]
+    assert store.status()["programsMapped"] == 1
 
 
-def test_daily_sync_survives_an_expired_session(store):
-    client = FakeClient(sets_error=TonalAuthError("expired"))
-    assert store.daily_sync(lambda: client) is True
-    store._thread.join(5)
-    assert client.closed and store._sync_lock.acquire(blocking=False)
+def test_sets_are_fetched_on_demand_then_kept(store):
+    client = FakeClient()
+    store.sync_map(client)
+    client.calls.clear()
+    assert store.sets_for(client, "pw1") == [{"movementId": "m1", "repetition": 10}, {"movementId": "m3", "repetition": 8}]
+    assert store.sets_for(client, "pw1")[0]["movementId"] == "m1"
+    assert client.calls == ["workout:pw1"]
+    assert store.sets_for(client, "nope") == []   # Tonal has no such workout, and it isn't saved
+    assert store.status()["workouts"] == 3
+    assert store.sets_for(FakeClient(sets_error=TonalApiError(500, "GET", "/x", "")), "w1") is None
 
 
 def test_default_path_and_cli(monkeypatch, tmp_path, capsys):
