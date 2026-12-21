@@ -62,6 +62,14 @@
     return a;
   }
 
+  // A session's own page in the library: its blocks, movements and suggested weights (Plan Workout).
+  function planLink(s, text) {
+    if (!s.workoutId) return text;
+    var a = make("a", "", text);
+    a.href = "/library/" + encodeURIComponent(s.workoutId);
+    return a;
+  }
+
   function sessionName(s) { return "Week " + (s.week || "?") + ", day " + (s.day || "?"); }
 
   // Tonal titles program sessions with codes like "WO6 (W2D3)"; the history already reads them as weeks and days.
@@ -98,7 +106,9 @@
     var next = sessions.find(function (s) { return !done[s.workoutId]; });
     if (next) {
       els.next.appendChild(make("span", "section-kicker", "Next up"));
-      els.next.appendChild(make("b", "", sessionName(next)));
+      var nextName = make("b");
+      nextName.append(planLink(next, sessionName(next)));
+      els.next.appendChild(nextName);
       els.next.appendChild(make("span", "muted", " · " + (sessions.length - doneCount) + " session" +
         (sessions.length - doneCount === 1 ? "" : "s") + " left"));
     } else {
@@ -130,6 +140,10 @@
           box = make("a", "session is-done", runs.length > 1 ? runs.length + "×" : "");
           box.href = "/workouts/" + encodeURIComponent(runs[0].id);
           box.title = sessionName(s) + ": done " + runs.map(function (r) { return H.fmtDate(r.date); }).join(", ");
+        } else if (s.workoutId) {
+          box = make("a", "session");
+          box.href = "/library/" + encodeURIComponent(s.workoutId);
+          box.title = sessionName(s) + ": not done · open its plan";
         } else {
           box = make("span", "session");
           box.title = sessionName(s) + ": not done";
@@ -150,8 +164,9 @@
     sessions.forEach(function (s) {
       var runs = done[s.workoutId] || [];
       var tr = make("tr", runs.length ? "" : "row-muted");
-      cell(tr, runs.length && !titled ? workoutLink(runs[0], sessionName(s)) : sessionName(s));
-      if (titled) cell(tr, runs.length ? workoutLink(runs[0], sessionTitle(s, runs)) : sessionTitle(s, runs));
+      // The name opens the session's plan in the library; the dates under Done open your own workouts.
+      cell(tr, planLink(s, sessionName(s)));
+      if (titled) cell(tr, planLink(s, sessionTitle(s, runs)));
       var dates = make("span", "date-list");
       if (!runs.length) dates.textContent = "Not done";
       runs.slice().reverse().forEach(function (w, i) {

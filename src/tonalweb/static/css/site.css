@@ -526,6 +526,7 @@ a.filter-link { text-decoration: none; }
 }
 .session.is-done { background: var(--accent); border-color: var(--accent); color: #11140a; }
 .session.is-done:hover, .session.is-done:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-color: var(--accent); outline: none; }
 .program-about { margin-top: 12px; font-size: .88rem; }
 .program-about summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .program-about p { color: #cdd3da; margin: 8px 0 0; }
