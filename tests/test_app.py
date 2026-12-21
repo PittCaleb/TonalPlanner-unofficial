@@ -1170,3 +1170,29 @@ def test_library_page_and_api(tmp_path):
     assert workouts["w1"]["released"] == "2026-03-06" and workouts["w1"]["program"] == "Lift"
     assert workouts["w2"]["released"] == "2023-02-08" and workouts["w2"]["level"] == "Advanced"
     assert workouts["w2"]["movements"] == ["m1"]
+
+
+def test_library_workout_page_and_plan(tmp_path, monkeypatch):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store.claim_today()
+    with store._connect() as db:
+        db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
+    fetched = []
+
+    def sets_for(client, workout_id):
+        fetched.append(workout_id)
+        return [{"movementId": "m1", "blockNumber": 1, "round": 2, "prescribedReps": 10}]
+    monkeypatch.setattr(store, "sets_for", sets_for)
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    assert c.get("/library/w1").status_code == 303
+    assert c.get("/api/library/w1").status_code == 401
+    sign_in(c)
+    assert "Plan Workout" in c.get("/library/w1").text
+    assert c.get("/library/nope").status_code == 404
+    assert c.get("/api/library/nope").status_code == 404
+    plan = c.get("/api/library/w1").json()
+    assert plan["workout"]["title"] == "Push" and fetched == ["w1"]
+    assert plan["blocks"][0]["movements"][0]["sets"][0]["reps"] == 10
+    monkeypatch.setattr(store, "sets_for", lambda client, workout_id: None)
+    assert c.get("/api/library/w1").status_code == 502

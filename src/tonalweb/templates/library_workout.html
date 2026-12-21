@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ (workout.title if workout and workout.title else "Workout") }} · Plan · TonalWeb (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
+  <script src="{{ asset('/js/plan.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section section-tight">
+  <div class="wrap" id="plan-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}" data-workout="{{ workout_id }}">
+    <p class="crumbs no-print"><a href="/library">&larr; Library</a></p>
+    {% if not workout %}
+      <h1 class="dash-title">Workout not found</h1>
+      <p class="muted">TonalWeb's copy of the Tonal library doesn't have this workout.</p>
+    {% else %}
+      <div class="dash-head">
+        <div>
+          <p class="section-kicker">Plan Workout</p>
+          <h1 class="dash-title" id="plan-title">{{ workout.title or ("Week %s, Day %s" % (workout.week, workout.day) if workout.week else "Workout") }}</h1>
+          <p class="muted" id="plan-meta">
+            {%- set parts = [] -%}
+            {%- if workout.program %}{% set _ = parts.append(workout.program ~ (" · Week %s, Day %s" % (workout.week, workout.day) if workout.week else "")) %}{% endif -%}
+            {%- if workout.coach %}{% set _ = parts.append(workout.coach) %}{% endif -%}
+            {%- if workout.level %}{% set _ = parts.append(workout.level) %}{% endif -%}
+            {%- if workout.type %}{% set _ = parts.append(workout.type) %}{% endif -%}
+            {{ parts | join(" · ") }}
+          </p>
+        </div>
+        <button class="btn btn-ghost btn-small no-print" type="button" id="plan-print">Print or save</button>
+      </div>
+
+      <div class="loading" id="plan-loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Loading the workout and your history&hellip;</span>
+      </div>
+      <div class="alert alert-error" id="plan-error" hidden></div>
+
+      <div id="plan-body" hidden>
+        <p class="plan-key muted small" id="plan-key">
+          <b>1RM</b> is the weight that matches your best estimated 1RM ever on that movement; <b>Last</b> matches your
+          most recent session. Both are worked out for each set's reps and weight mode and scaled by Tonal's set
+          percentage (warm-ups are 60%), the same way as the custom builder's suggested weights. Warm-ups, drop sets
+          and sets over 15 reps don't count toward either.
+          <span id="plan-key-light" hidden><span class="tag-inline plan-tag tag-light" id="plan-key-badge">Light</span>
+          marks a working set Tonal programs below your usual weight on purpose; its big number is that lighter
+          weight, with the full weight under it.</span>
+        </p>
+        <div id="plan-blocks"></div>
+        <p class="fine-print" id="plan-made"></p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

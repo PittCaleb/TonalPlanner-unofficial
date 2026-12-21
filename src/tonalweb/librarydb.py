@@ -432,6 +432,26 @@ class LibraryStore:
 
     # ---- Reading ----
 
+    def workout(self, workout_id: str) -> Optional[Dict[str, Any]]:
+        """One workout's names and details (no sets), or None if the library doesn't have it."""
+        with self._connect() as db:
+            row = db.execute("""
+                SELECT w.id, w.title, w.program_id, p.name AS program, w.week, w.day,
+                       COALESCE(w.coach_id, p.coach_id) AS coach_id, c.name AS coach,
+                       COALESCE(w.level, p.level) AS level, w.duration, w.retired_at,
+                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS type
+                FROM workouts w
+                LEFT JOIN programs p ON p.id = w.program_id
+                LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
+                WHERE w.id = ?
+            """, (workout_id,)).fetchone()
+        if not row:
+            return None
+        return {"id": row["id"], "title": row["title"], "programId": row["program_id"], "program": row["program"],
+                "week": row["week"], "day": row["day"], "coachId": row["coach_id"], "coach": row["coach"],
+                "level": (row["level"] or "").title() or None, "duration": row["duration"], "type": row["type"],
+                "retired": bool(row["retired_at"])}
+
     def browse(self) -> List[Dict[str, Any]]:
         """Every current workout, compactly, for the library page.
 

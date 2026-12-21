@@ -190,7 +190,11 @@
       }
       cell(tr, program, "col-wrap");
       var title = document.createElement("span");
-      title.textContent = w.title || (w.program && w.week ? "Week " + w.week + ", Day " + (w.day || "?") : "Workout");
+      var titleLink = document.createElement("a");
+      titleLink.href = "/library/" + encodeURIComponent(w.id);
+      titleLink.title = "Plan this workout";
+      titleLink.textContent = w.title || (w.program && w.week ? "Week " + w.week + ", Day " + (w.day || "?") : "Workout");
+      title.appendChild(titleLink);
       if (w.level) {
         var level = document.createElement("span");
         level.className = "tag-inline";
