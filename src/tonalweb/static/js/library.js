@@ -190,7 +190,7 @@
       }
       cell(tr, program, "col-wrap");
       var title = document.createElement("span");
-      title.textContent = w.title || "Workout";
+      title.textContent = w.title || (w.program && w.week ? "Week " + w.week + ", Day " + (w.day || "?") : "Workout");
       if (w.level) {
         var level = document.createElement("span");
         level.className = "tag-inline";
