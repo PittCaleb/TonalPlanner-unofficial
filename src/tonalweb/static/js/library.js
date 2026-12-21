@@ -233,13 +233,7 @@
       fragment.appendChild(chip);
     });
     els.chips.replaceChildren(fragment);
-    if (picked.length && workouts) {
-      var sessions = workouts.filter(function (w) { return w.programId; });
-      var known = sessions.filter(function (w) { return w.movements.length; }).length;
-      els.moveNote.textContent = "Tonal lists a program workout's movements only with its sets, so program workouts " +
-        "show up here once their sets are saved: " + H.fmtNumber(known) + " of " + H.fmtNumber(sessions.length) +
-        " so far. Yoga, mobility and other workouts without movements aren't included.";
-    }
+    els.moveNote.textContent = "Yoga, mobility and other workouts that Tonal lists without movements aren't included.";
   }
 
   function render(resetPaging) {

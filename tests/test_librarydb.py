@@ -16,7 +16,9 @@ class FakeClient:
              "workoutsPerWeek": 3, "publishedAt": "2026-01-01"},
         ]
         self.details = details or {
-            "p1": {"programWorkouts": [{"workoutId": "pw1", "programWeek": 1, "programDay": 1, "workoutTitle": "Day 1"}]},
+            "p1": {"programWorkouts": [{"workoutId": "pw1", "programWeek": 1, "programDay": 1, "workoutTitle": "Day 1"}],
+                   "workouts": [{"id": "pw1", "level": "BEGINNER", "duration": 2477, "type": "Linear",
+                                 "primaryTrainingTypeName": "Strength", "movementIds": ["m1", "m3"]}]},
             "pw1": {"title": "Day 1", "programId": "p1", "programWeek": 1, "programDay": 1, "publishedAt": "2026-01-01",
                     "sets": [{"movementId": "m1", "repetition": 10}, {"movementId": "m3", "repetition": 8}]},
             "w1": {"title": "Pull II", "publishedAt": "2023-02-08", "sets": [{"movementId": "m1"}, {"movementId": "m2"}]},
@@ -176,3 +178,22 @@ def test_a_day_is_a_us_eastern_day(monkeypatch):
             return datetime(2026, 12, 22, 4, 30, tzinfo=librarydb.timezone.utc).astimezone(tz)
     monkeypatch.setattr(librarydb, "datetime", Late)
     assert librarydb._today() == "2026-12-21"
+
+
+def test_program_records_give_their_workouts_movements_and_details(store):
+    store.sync_map(FakeClient())
+    assert [w["id"] for w in store.workouts_with_movements(["m3"])] == ["pw1"]
+    info = store.workout("pw1")
+    assert info["duration"] == 2477 and info["level"] == "Beginner" and info["type"] == "Strength"
+
+
+def test_programs_mapped_before_details_were_kept_are_remapped_once(tmp_path):
+    path = tmp_path / "library.sqlite3"
+    store = LibraryStore(path, sleep=lambda s: None)
+    store.sync_map(FakeClient())
+    with store._connect() as db:
+        db.execute("DELETE FROM meta WHERE key = 'program_workout_details'")   # as an older copy would be
+    assert LibraryStore(path).has_unfinished_work()
+    again = LibraryStore(path, sleep=lambda s: None)
+    again.sync_map(FakeClient(), lists=False)
+    assert not LibraryStore(path).has_unfinished_work()

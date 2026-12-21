@@ -13,9 +13,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Workout library and "Plan Workout": what's left.** The catalog, daily refresh, library page and Plan Workout
   are built.
-  - **Find workouts by movements: program workouts.** The library's movement picker only knows a program workout's
-    movements once its sets are saved (Tonal lists them only with the sets), so most program workouts don't show up
-    yet. Filling them in means one call per program workout (about 4,000).
   - **What to plan.** Ways to pick the workout to plan:
     - what's on your Tonal calendar;
     - your enrolled program's next workout, if Tonal exposes it;
