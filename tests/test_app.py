@@ -861,7 +861,7 @@ def test_nav_order_current_page_and_folding_menu(client, fake_tonal):
     page = client.get("/balance").text
     bar = page[page.index('<div class="nav-links">'):page.index('<details class="nav-menu"')]
     labels = re.findall(r'>([A-Za-z]+)</a>', bar)
-    assert labels == ["Movements", "Workouts", "Strength", "Calendar", "Programs", "Volume", "Balance", "Coaches"]
+    assert labels == ["Movements", "Workouts", "Strength", "Calendar", "Programs", "Library", "Volume", "Balance", "Coaches"]
     assert bar.count('class="nav-primary"') == 3                  # these three stay in the bar at medium widths
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-cta"')]
     assert re.findall(r'>([A-Za-z]+)</a>', menu) == labels         # the menu holds the same links
@@ -1150,3 +1150,23 @@ def test_static_links_carry_a_version_and_static_files_revalidate(client):
     assert re.search(r'/static/css/[\w.-]+\.css\?v=[0-9a-f]+"', page)
     response = client.get("/static/js/site.js")
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_library_page_and_api(tmp_path):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store.claim_today()   # so signing in doesn't start a sync against the fake client
+    with store._connect() as db:
+        db.execute("INSERT INTO programs (id, name, published_at, first_seen_at, seen_at) VALUES ('p1', 'Lift', '2026-03-06T14:30:02Z', 'x', 'x')")
+        db.execute("INSERT INTO workouts (id, title, program_id, week, day, first_seen_at, seen_at) VALUES ('w1', 'Day 1', 'p1', 1, 1, 'x', 'x')")
+        db.execute("INSERT INTO workouts (id, title, level, published_at, listed, first_seen_at, seen_at) VALUES ('w2', 'Solo', 'ADVANCED', '2023-02-08T00:00:00Z', 1, 'x', 'x')")
+        db.execute("INSERT INTO workout_movements VALUES ('w2', 'm1')")
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    assert c.get("/api/library").status_code == 401
+    assert c.get("/library").status_code == 303
+    sign_in(c)
+    assert "Every workout on Tonal" in c.get("/library").text
+    workouts = {w["id"]: w for w in c.get("/api/library").json()["workouts"]}
+    assert workouts["w1"]["released"] == "2026-03-06" and workouts["w1"]["program"] == "Lift"
+    assert workouts["w2"]["released"] == "2023-02-08" and workouts["w2"]["level"] == "Advanced"
+    assert workouts["w2"]["movements"] == ["m1"]

@@ -164,3 +164,15 @@ def test_default_path_and_cli(monkeypatch, tmp_path, capsys):
     LibraryStore(tmp_path / "library.sqlite3")
     main(["--path", str(tmp_path / "library.sqlite3")])
     assert "standalone" in capsys.readouterr().out
+
+
+def test_a_day_is_a_us_eastern_day(monkeypatch):
+    from datetime import datetime
+    import tonalweb.librarydb as librarydb
+
+    class Late(datetime):
+        @classmethod
+        def now(cls, tz=None):   # 11:30 p.m. Eastern is already the next day in UTC
+            return datetime(2026, 12, 22, 4, 30, tzinfo=librarydb.timezone.utc).astimezone(tz)
+    monkeypatch.setattr(librarydb, "datetime", Late)
+    assert librarydb._today() == "2026-12-21"

@@ -25,6 +25,7 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
@@ -104,8 +105,12 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
+# Tonal and its members are American, so a "day" for the daily refresh is a US Eastern day.
+EASTERN = ZoneInfo("America/New_York")
+
+
 def _today() -> str:
-    return datetime.now(timezone.utc).date().isoformat()
+    return datetime.now(EASTERN).date().isoformat()
 
 
 def _text(value: Any) -> Optional[str]:
@@ -382,7 +387,7 @@ class LibraryStore:
     # ---- Once a day, on the first sign-in ----
 
     def claim_today(self) -> bool:
-        """True for the first caller each day (UTC); it then runs that day's sync."""
+        """True for the first caller each day (US Eastern); it then runs that day's sync."""
         today = _today()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -426,6 +431,37 @@ class LibraryStore:
         return True
 
     # ---- Reading ----
+
+    def browse(self) -> List[Dict[str, Any]]:
+        """Every current workout, compactly, for the library page.
+
+        `released` is when Tonal put it out: the program's release date for a program session (its sessions
+        all arrive together), else the workout's own.
+        """
+        with self._connect() as db:
+            rows = db.execute("""
+                SELECT w.id, w.title, w.program_id, p.name AS program, p.published_at AS program_published,
+                       w.week, w.day, COALESCE(w.coach_id, p.coach_id) AS coach_id, c.name AS coach,
+                       COALESCE(w.level, p.level) AS level, w.duration, w.type,
+                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS training_type,
+                       w.published_at,
+                       (SELECT GROUP_CONCAT(movement_id) FROM workout_movements m WHERE m.workout_id = w.id) AS movements
+                FROM workouts w
+                LEFT JOIN programs p ON p.id = w.program_id
+                LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
+                WHERE w.retired_at IS NULL AND (w.program_id IS NULL OR p.retired_at IS NULL)
+            """).fetchall()
+        out = []
+        for r in rows:
+            released = r["program_published"] if r["program_id"] else r["published_at"]
+            out.append({
+                "id": r["id"], "title": r["title"], "programId": r["program_id"], "program": r["program"],
+                "week": r["week"], "day": r["day"], "coachId": r["coach_id"], "coach": r["coach"],
+                "level": (r["level"] or "").title() or None, "duration": r["duration"],
+                "type": r["training_type"] or None, "released": (released or "")[:10] or None,
+                "movements": r["movements"].split(",") if r["movements"] else [],
+            })
+        return out
 
     def workouts_with_movements(self, movement_ids: Iterable[str]) -> List[Dict[str, Any]]:
         """Current workouts that include every one of these movements, with their program if any."""

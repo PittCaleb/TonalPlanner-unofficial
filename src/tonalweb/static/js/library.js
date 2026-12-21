@@ -1,0 +1,294 @@
+// Library: every workout on Tonal, from TonalWeb's saved copy, marked with the ones you've done.
+(function () {
+  "use strict";
+
+  var H = window.TonalWebHistory;
+  var app = document.getElementById("library-app");
+  if (!app || !H) return;
+
+  var PAGE = 300;
+  var userId = app.getAttribute("data-user");
+  var dataVersion = app.getAttribute("data-version");
+  var els = {
+    summary: document.getElementById("library-summary"),
+    loading: document.getElementById("library-loading"),
+    error: document.getElementById("library-error"),
+    body: document.getElementById("library-body"),
+    table: document.getElementById("library-table"),
+    rows: document.querySelector("#library-table tbody"),
+    empty: document.getElementById("table-empty"),
+    more: document.getElementById("show-more"),
+    clear: document.getElementById("f-clear"),
+    programNames: document.getElementById("f-program-names")
+  };
+  var filters = {
+    q: document.getElementById("f-search"),
+    w: document.getElementById("f-window"),
+    done: document.getElementById("f-done"),
+    program: document.getElementById("f-program"),
+    coach: document.getElementById("f-coach"),
+    level: document.getElementById("f-level"),
+    type: document.getElementById("f-type")
+  };
+  var DEFAULTS = { q: "", w: "all", done: "", program: "", coach: "", level: "", type: "" };
+  var TEXT_COLUMNS = { program: true, title: true, coach: true, type: true };
+
+  var workouts = null;          // the library
+  var movementNames = {};       // movement id -> name, from your history's movement list
+  var done = {};                // workout id -> {count, last}
+  var donePrograms = {};        // program id -> true
+  var historyReady = false;
+  var sort = { key: "released", dir: "desc" };
+  var shown = PAGE;
+
+  function readUrl() {
+    var params = new URLSearchParams(window.location.search);
+    Object.keys(filters).forEach(function (name) { if (params.has(name)) filters[name].value = params.get(name); });
+    if (params.has("sort")) sort.key = params.get("sort");
+    if (params.get("dir") === "asc" || params.get("dir") === "desc") sort.dir = params.get("dir");
+  }
+
+  function writeUrl() {
+    var params = new URLSearchParams();
+    Object.keys(filters).forEach(function (name) {
+      var value = filters[name].value;
+      if (value && value !== DEFAULTS[name]) params.set(name, value);
+    });
+    if (sort.key !== "released" || sort.dir !== "desc") { params.set("sort", sort.key); params.set("dir", sort.dir); }
+    var query = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+  }
+
+  function uniqueSorted(list) {
+    var seen = {};
+    list.forEach(function (v) { if (v) seen[v] = true; });
+    return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function fillSelect(select, values, keepFirst) {
+    while (select.options.length > keepFirst) select.remove(keepFirst);
+    values.forEach(function (value) {
+      var option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      select.appendChild(option);
+    });
+  }
+
+  function populateOptions() {
+    var pending = new URLSearchParams(window.location.search);
+    els.programNames.replaceChildren();
+    uniqueSorted(workouts.map(function (w) { return w.program; })).forEach(function (name) {
+      var option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      els.programNames.appendChild(option);
+    });
+    fillSelect(filters.coach, uniqueSorted(workouts.map(function (w) { return w.coach; })), 1);
+    fillSelect(filters.level, uniqueSorted(workouts.map(function (w) { return w.level; })), 1);
+    fillSelect(filters.type, uniqueSorted(workouts.map(function (w) { return w.type; })), 1);
+    ["program", "coach", "level", "type"].forEach(function (name) { if (pending.has(name)) filters[name].value = pending.get(name); });
+  }
+
+  function doneCount(w) { return (done[w.id] || {}).count || 0; }
+
+  // Program workouts sort by program, then week and day, so a program reads in order.
+  function programKey(w) {
+    if (!w.program) return "";
+    return w.program + " " + String(w.week || 0).padStart(3, "0") + String(w.day || 0).padStart(3, "0");
+  }
+
+  function value(w, key) {
+    if (key === "program") return programKey(w);
+    if (key === "done") return doneCount(w);
+    return w[key];
+  }
+
+  function matches(w) {
+    var start = H.windowStart(filters.w.value);
+    if (start && (!w.released || w.released < start)) return false;
+    if (historyReady && filters.done.value === "yes" && !doneCount(w)) return false;
+    if (historyReady && filters.done.value === "no" && doneCount(w)) return false;
+    var program = filters.program.value;
+    if (program === ":single" && w.programId) return false;
+    if (program === ":done" && (!w.programId || (historyReady && !donePrograms[w.programId]))) return false;
+    if (program === ":not-done" && (!w.programId || (historyReady && donePrograms[w.programId]))) return false;
+    if (program && program.charAt(0) !== ":" && w.program !== program) return false;
+    if (filters.coach.value && w.coach !== filters.coach.value) return false;
+    if (filters.level.value && w.level !== filters.level.value) return false;
+    if (filters.type.value && w.type !== filters.type.value) return false;
+    var q = filters.q.value.trim().toLowerCase();
+    if (q) {
+      if (!w._search) {
+        w._search = [w.title, w.program, w.coach, w.type, w.level].concat(
+          w.movements.map(function (id) { return movementNames[id] || ""; })).join(" ").toLowerCase();
+      }
+      if (q.split(/\s+/).some(function (word) { return w._search.indexOf(word) < 0; })) return false;
+    }
+    return true;
+  }
+
+  function compare(a, b) {
+    var x = value(a, sort.key), y = value(b, sort.key);
+    var xEmpty = x === null || x === undefined || x === "", yEmpty = y === null || y === undefined || y === "";
+    var result;
+    if (xEmpty && yEmpty) result = 0;
+    else if (xEmpty) return 1;
+    else if (yEmpty) return -1;
+    else result = typeof x === "string" ? x.localeCompare(y) : x - y;
+    if (sort.dir === "desc") result = -result;
+    // Ties (say, one program's workouts, all released together) read in program order.
+    return result || programKey(a).localeCompare(programKey(b)) || (a.title || "").localeCompare(b.title || "");
+  }
+
+  function fmtDuration(seconds) {
+    if (!seconds) return "—";
+    return Math.round(seconds / 60) + "m";
+  }
+
+  function cell(tr, content, className) {
+    var td = document.createElement("td");
+    if (content instanceof Node) td.appendChild(content); else td.textContent = content;
+    if (className) td.className = className;
+    tr.appendChild(td);
+    return td;
+  }
+
+  function filterLink(name, text, filterValue) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "filter-link";
+    button.textContent = text;
+    button.title = "Show only " + filterValue;
+    button.addEventListener("click", function () {
+      filters[name].value = filterValue;
+      render(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    return button;
+  }
+
+  function render(resetPaging) {
+    if (!workouts) return;
+    if (resetPaging) shown = PAGE;
+    var rows = workouts.filter(matches).sort(compare);
+    var fragment = document.createDocumentFragment();
+    rows.slice(0, shown).forEach(function (w) {
+      var tr = document.createElement("tr");
+      cell(tr, w.released ? H.fmtDate(w.released) : "—");
+      var program = document.createDocumentFragment();
+      if (w.program) {
+        program.appendChild(filterLink("program", w.program, w.program));
+        if (w.week || w.day) {
+          var when = document.createElement("span");
+          when.className = "tag-inline";
+          when.textContent = "W" + (w.week || "?") + " · D" + (w.day || "?");
+          program.appendChild(when);
+        }
+      } else {
+        program.appendChild(document.createTextNode("—"));
+      }
+      cell(tr, program);
+      var title = document.createElement("span");
+      title.textContent = w.title || "Workout";
+      if (w.level) {
+        var level = document.createElement("span");
+        level.className = "tag-inline";
+        level.textContent = w.level;
+        title.appendChild(level);
+      }
+      cell(tr, title);
+      cell(tr, w.coach ? filterLink("coach", w.coach, w.coach) : "—");
+      cell(tr, w.type || "—");
+      cell(tr, fmtDuration(w.duration), "col-num");
+      var count = doneCount(w);
+      if (count) {
+        var badge = document.createElement("span");
+        badge.className = "tag-done";
+        badge.textContent = count > 1 ? "Done " + count + "×" : "Done";
+        badge.title = "Last done " + H.fmtDate(done[w.id].last);
+        cell(tr, badge, "col-num");
+      } else {
+        cell(tr, historyReady ? "—" : "…", "col-num");
+      }
+      fragment.appendChild(tr);
+    });
+    els.rows.replaceChildren(fragment);
+    els.empty.hidden = rows.length > 0;
+    els.more.hidden = rows.length <= shown;
+    els.more.textContent = "Show more (" + H.fmtNumber(rows.length - shown) + " left)";
+
+    els.table.querySelectorAll("th[data-sort]").forEach(function (th) {
+      var key = th.getAttribute("data-sort");
+      th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+    });
+    var doneShown = rows.filter(doneCount).length;
+    els.summary.textContent = H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) + " workouts shown" +
+      (historyReady ? "; you've done " + H.fmtNumber(doneShown) + " of them." : ". Checking which you've done…");
+    writeUrl();
+  }
+
+  els.table.querySelectorAll("th[data-sort]").forEach(function (th) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "sort-button";
+    while (th.firstChild) button.appendChild(th.firstChild);
+    th.appendChild(button);
+    button.addEventListener("click", function () {
+      var key = th.getAttribute("data-sort");
+      if (sort.key === key) sort.dir = sort.dir === "asc" ? "desc" : "asc";
+      else { sort.key = key; sort.dir = TEXT_COLUMNS[key] ? "asc" : "desc"; }
+      render(true);
+    });
+  });
+
+  els.more.addEventListener("click", function () { shown += PAGE; render(false); });
+  var searchTimer = null;
+  filters.q.addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { render(true); }, 150); });
+  Object.keys(filters).forEach(function (name) { if (name !== "q") filters[name].addEventListener("change", function () { render(true); }); });
+  els.clear.addEventListener("click", function () {
+    Object.keys(filters).forEach(function (name) { filters[name].value = DEFAULTS[name]; });
+    render(true);
+  });
+
+  readUrl();
+
+  fetch("/api/library", { credentials: "same-origin" }).then(function (response) {
+    if (response.status === 401) { window.location.href = "/login"; throw new Error("Signed out"); }
+    if (!response.ok) throw new Error("The library couldn't be loaded (" + response.status + ").");
+    return response.json();
+  }).then(function (result) {
+    workouts = result.workouts || [];
+    if (!workouts.length) {
+      els.summary.textContent = "The library hasn't been downloaded yet. It fills in after the next sign-in.";
+      return;
+    }
+    populateOptions();
+    els.body.hidden = false;
+    render(true);
+  }).catch(function (error) {
+    els.error.textContent = error.message;
+    els.error.hidden = false;
+  }).finally(function () {
+    els.loading.hidden = true;
+  });
+
+  // Your history marks what you've done; the library shows without it while it loads.
+  H.load(userId, false, dataVersion).then(function (history) {
+    (history.movements || []).forEach(function (m) { movementNames[m.id] = m.name; });
+    (history.workouts || []).forEach(function (w) {
+      if (w.workoutId) {
+        var entry = done[w.workoutId] || (done[w.workoutId] = { count: 0, last: "" });
+        entry.count += 1;
+        if (w.date > entry.last) entry.last = w.date;
+      }
+      if (w.programId) donePrograms[w.programId] = true;
+    });
+    historyReady = true;
+    if (workouts) workouts.forEach(function (w) { delete w._search; });
+    render(false);
+  }).catch(function () {
+    historyReady = true;
+    render(false);
+  });
+})();
