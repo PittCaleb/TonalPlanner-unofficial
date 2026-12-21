@@ -1158,5 +1158,4 @@ a.filter-link { text-decoration: none; }
 .move-chip:hover span, .move-chip:focus-visible span { opacity: 1; }
 .move-picks-note { flex-basis: 100%; margin: 0; font-size: .85rem; }
 .movement-find { margin: 12px 0 0; font-size: .92rem; }
-.filter-count { align-self: flex-end; margin: 0 0 9px auto; font-size: .9rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.filter-count[hidden] { display: none; }
+.library-counts { margin: -8px 0 16px; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }

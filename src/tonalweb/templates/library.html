@@ -12,7 +12,6 @@
       <div>
         <p class="section-kicker">Library</p>
         <h1 class="dash-title">Every workout on Tonal.</h1>
-        <p class="muted" id="library-summary">Loading the workout library&hellip;</p>
       </div>
     </div>
 
@@ -56,9 +55,9 @@
         <input type="text" id="f-move" list="f-move-list" placeholder="Add a movement" autocomplete="off" disabled>
         <datalist id="f-move-list"></datalist>
       </label>
-      <p class="filter-count" id="f-count" aria-live="polite" hidden></p>
       <button class="btn btn-ghost btn-small filter-clear" type="button" id="f-clear">Clear</button>
     </div>
+    <p class="library-counts" id="library-summary" aria-live="polite">Loading the workout library&hellip;</p>
     <div class="move-picks" id="move-picks" hidden>
       <span class="move-picks-label">Workouts with all of:</span>
       <span id="move-chips"></span>

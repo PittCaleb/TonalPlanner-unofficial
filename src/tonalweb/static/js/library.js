@@ -11,7 +11,6 @@
   var dataVersion = app.getAttribute("data-version");
   var els = {
     summary: document.getElementById("library-summary"),
-    count: document.getElementById("f-count"),
     loading: document.getElementById("library-loading"),
     error: document.getElementById("library-error"),
     body: document.getElementById("library-body"),
@@ -297,11 +296,8 @@
       th.setAttribute("aria-sort", key === sort.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
     });
     var doneShown = rows.filter(doneCount).length;
-    els.count.hidden = false;
-    els.count.textContent = "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) + " workouts";
-    els.summary.textContent = historyReady
-      ? "You've done " + H.fmtNumber(doneShown) + " of the " + H.fmtNumber(rows.length) + " shown."
-      : "Checking which you've done…";
+    els.summary.textContent = "Displaying " + H.fmtNumber(rows.length) + " of " + H.fmtNumber(workouts.length) +
+      " workouts. " + (historyReady ? "You've done " + H.fmtNumber(doneShown) + " of them." : "Checking which you've done…");
     writeUrl();
   }
 
