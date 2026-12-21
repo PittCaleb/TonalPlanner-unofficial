@@ -20,8 +20,7 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   - b. **Refresh once a day, using the first sign-in of the day.** No server cron and no stored tokens: the first
     user who signs in each day lends their session to a background check that fetches only what's new or changed.
     The first full download is slow and gentle (about one request a second), done once.
-  - c. **Storage.** SQLite file or the server's MySQL (decision pending). If MySQL, the README documents how to point
-    TonalWeb at a database in its config.
+  - c. **Storage: SQLite** (decided 2026-12-21). One file, so moving it to the server is a copy.
   - d. **Move the data, don't re-download it.** The first download happens on Caleb's laptop; when TonalWeb moves to
     the Lightsail server, copy the data over instead of calling Tonal again.
   - e. **Workout library page.** Browse and search the library.
@@ -35,6 +34,9 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
     - what's on your Tonal calendar;
     - your enrolled program's next workout, if Tonal exposes it;
     - search your own custom workouts.
+- **Consider moving the catalog to MySQL on the server.** Look more deeply at whether the workout library should
+  live in the Lightsail server's MySQL instead of SQLite once TonalWeb is deployed (e.g. to query it alongside other
+  databases there). If so, the README documents how to point TonalWeb at a database in its config.
 - **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
   your lifts against published worldwide statistical averages rather than against Tonal members.
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
