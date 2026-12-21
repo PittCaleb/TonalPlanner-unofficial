@@ -37,7 +37,7 @@
 
   function card(w) {
     var node = el(w.inLibrary ? "a" : "div", "up-card");
-    if (w.inLibrary) node.href = "/library/" + encodeURIComponent(w.workoutId);
+    if (w.inLibrary) node.href = "/library/" + encodeURIComponent(w.workoutId) + "?from=dashboard";
 
     var when = el("p", "up-when");
     when.appendChild(el("span", "", whenLabel(w.date)));

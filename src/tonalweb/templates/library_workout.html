@@ -10,7 +10,7 @@
 
 <section class="section section-tight">
   <div class="wrap" id="plan-app" data-user="{{ session.user_id }}" data-version="{{ data_version }}" data-workout="{{ workout_id }}">
-    <p class="crumbs no-print"><a href="/library">&larr; Library</a></p>
+    <p class="crumbs no-print"><a href="{{ back.href }}">&larr; {{ back.label }}</a></p>
     {% if not workout %}
       <h1 class="dash-title">Workout not found</h1>
       <p class="muted">TonalWeb's copy of the Tonal library doesn't have this workout.</p>

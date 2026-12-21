@@ -66,7 +66,7 @@
   function planLink(s, text) {
     if (!s.workoutId) return text;
     var a = make("a", "", text);
-    a.href = "/library/" + encodeURIComponent(s.workoutId);
+    a.href = "/library/" + encodeURIComponent(s.workoutId) + "?from=program";
     return a;
   }
 
@@ -142,7 +142,7 @@
           box.title = sessionName(s) + ": done " + runs.map(function (r) { return H.fmtDate(r.date); }).join(", ");
         } else if (s.workoutId) {
           box = make("a", "session");
-          box.href = "/library/" + encodeURIComponent(s.workoutId);
+          box.href = "/library/" + encodeURIComponent(s.workoutId) + "?from=program";
           box.title = sessionName(s) + ": not done · open its plan";
         } else {
           box = make("span", "session");
