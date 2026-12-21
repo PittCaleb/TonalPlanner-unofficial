@@ -26,6 +26,7 @@ class FakeTonalClient:
     feed_error = None
     library_error = None
     library_calls = 0
+    library_records = {}
     coaches_error = None
     daily_error = None
     daily_days = None
@@ -109,6 +110,8 @@ class FakeTonalClient:
         FakeTonalClient.library_calls += 1
         if FakeTonalClient.library_error:
             raise FakeTonalClient.library_error
+        if workout_id in FakeTonalClient.library_records:
+            return FakeTonalClient.library_records[workout_id]
         return {"id": workout_id, "title": "WO1 (W1D1)", "programId": "p-1", "coachId": "c-1"}
 
     def get_program(self, program_id):
@@ -215,6 +218,7 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.feed_error = None
     FakeTonalClient.library_error = None
     FakeTonalClient.library_calls = 0
+    FakeTonalClient.library_records = {}
     FakeTonalClient.coaches_error = None
     FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
@@ -1044,6 +1048,17 @@ def test_send_custom_builds_the_rows_and_saves_them_to_tonal(client, fake_tonal)
     assert [s["dropSet"] for s in sets] == [False, True, True, True]  # never on the warm-up
 
 
+def test_send_custom_runs_a_lift_for_time_when_asked(client, fake_tonal):
+    sign_in(client)
+    response = client.post("/api/custom/send", json=custom_draft(timed=True, targets=[30, 45, 60]))
+    assert response.status_code == 200
+    (title, sets), = fake_tonal.created
+    assert [(s.get("prescribedDuration"), s.get("prescribedReps")) for s in sets] == [
+        (30, None), (30, None), (45, None), (60, None)]
+    bad = client.post("/api/custom/send", json=custom_draft(timed=True, targets=[2, 30, 30]))
+    assert bad.status_code == 400 and "5 to 300 seconds" in bad.json()["message"]
+
+
 @pytest.mark.parametrize("title", ["", "   ", None, 7])
 def test_send_custom_needs_a_name(client, fake_tonal, title):
     sign_in(client)
@@ -1255,12 +1270,14 @@ def test_up_next_lists_planned_workouts_with_library_details(tmp_path):
     sign_in(c)
     assert 'id="up-next"' in c.get("/dashboard").text
     workouts = c.get("/api/up-next?today=2026-12-21").json()["workouts"]
-    assert [w["workoutId"] for w in workouts] == ["w2", "mine"]
+    assert [w["workoutId"] for w in workouts] == ["w2", "lift", "mine"]
+    assert workouts[1]["dailyLift"] and "href" not in workouts[1]   # not a Daily Lift by Tonal's record: no details
     first = workouts[0]
     assert first["title"] == "Workout 2" and first["program"] == "Hybrid HIIT" and (first["week"], first["day"]) == (1, 2)
     assert first["coach"] == "Pat" and first["duration"] == 2700 and first["description"] is None
     assert first["movements"] == ["Bent Over Row", "Bench Press"] and first["inLibrary"]
-    assert workouts[1]["inLibrary"] is False and workouts[1]["custom"]
+    assert first["href"] == "/library/w2?from=dashboard"
+    assert workouts[2]["inLibrary"] is False and workouts[2]["custom"] and "href" not in workouts[2]
     assert FakeTonalClient.calendar_calls[-1][0].isoformat() == "2026-12-21"
     FakeTonalClient.calendar = requests.ConnectionError("down")
     assert c.get("/api/up-next").status_code == 502
@@ -1330,3 +1347,54 @@ def test_plan_page_back_link_follows_where_you_came_from(tmp_path):
     assert 'href="/dashboard">&larr; Dashboard</a>' in c.get("/library/w1?from=dashboard").text
     for path in ["/library/w1", "/library/w1?from=elsewhere", "/library/w2?from=program"]:
         assert 'href="/library">&larr; Library</a>' in c.get(path).text
+
+
+DAILY_LIFT = {"id": "dl-1", "type": "DailyLift", "title": "Pat's Daily Lift", "level": "INTERMEDIATE",
+              "duration": 4048, "targetArea": "LOWER BODY", "shortDescription": "",
+              "movementIds": ["m-bench", "m-row"],
+              "sets": [{"movementId": "m-bench", "blockNumber": 1, "round": 1, "prescribedDuration": 30},
+                       {"movementId": "m-row", "blockNumber": 1, "round": 1, "prescribedReps": 12}]}
+
+
+def test_daily_lift_is_on_up_next_and_has_a_plan_page(tmp_path):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    FakeTonalClient.library_records = {"dl-1": DAILY_LIFT, "lib-x": {"id": "lib-x", "type": "Custom"}}
+    FakeTonalClient.calendar = {"dailySchedules": [
+        {"date": "2026-12-21", "recommendationType": "ACTIVE", "tiles": [
+            {"type": "DAILY_LIFT_WORKOUT", "workoutId": "dl-1", "title": "Pat's Daily Lift", "duration": 4048},
+            {"type": "WORKOUT", "workoutId": "rec"}]},
+        {"date": "2026-12-22", "tiles": [{"type": "DAILY_LIFT_WORKOUT", "workoutId": "dl-1"}]},
+    ]}
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    assert c.get("/api/daily-lift/dl-1").status_code == 401
+    sign_in(c)
+    workouts = c.get("/api/up-next?today=2026-12-21").json()["workouts"]
+    assert [w["workoutId"] for w in workouts] == ["dl-1"]   # today only; suggestions still skipped
+    card = workouts[0]
+    assert card["href"] == "/daily-lift/dl-1?from=dashboard" and card["type"] == "Daily Lift"
+    assert card["movements"] == ["Bench Press", "Bent Over Row"] and card["level"] == "Intermediate"
+
+    page = c.get("/daily-lift/dl-1?from=dashboard").text
+    assert 'data-plan-api="/api/daily-lift/dl-1"' in page and 'id="plan-edit"' in page
+    assert "data-schedule-workout" not in page and 'href="/dashboard">&larr; Dashboard' in page
+    calls = FakeTonalClient.library_calls
+    plan = c.get("/api/daily-lift/dl-1").json()
+    assert FakeTonalClient.library_calls == calls   # shared with Up next, not read again
+    assert plan["workout"]["title"] == "Pat's Daily Lift" and plan["workout"]["dailyLift"]
+    sets = [m["sets"][0] for m in plan["blocks"][0]["movements"]]
+    assert (sets[0]["seconds"], sets[0]["reps"]) == (30, None) and sets[1]["reps"] == 12
+    assert c.get("/api/daily-lift/lib-x").status_code == 404   # only a Daily Lift, nothing else
+    FakeTonalClient.library_error = requests.ConnectionError("down")
+    assert c.get("/api/daily-lift/dl-2").status_code == 502
+
+
+def test_plan_pages_offer_edit(tmp_path):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    with store._connect() as db:
+        db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    sign_in(c)
+    page = c.get("/library/w1").text
+    assert 'id="plan-edit"' in page and 'data-plan-api="/api/library/w1"' in page and "data-schedule-workout" in page

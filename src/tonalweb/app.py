@@ -394,6 +394,63 @@ def create_app(
             return JSONResponse({"error": "signed_out"}, status_code=401)
         return {"counts": library_db.movement_counts() if library_db else {}}
 
+    # ---- Daily Lift: Tonal's workout built for you each day ----
+    # Tonal rebuilds it every day under the same workout ID, so it's never saved in the library: it's read from Tonal
+    # when needed and kept in memory for a few minutes, so the dashboard and its plan page share one request.
+    daily_lifts: Dict[Any, Any] = {}
+    daily_lifts_lock = threading.Lock()
+
+    def daily_lift_record(client: TonalClient, user_id: str, workout_id: str) -> Optional[Dict[str, Any]]:
+        """Today's Daily Lift record (with its sets), or None if that ID isn't this user's Daily Lift."""
+        key = (user_id, workout_id)
+        now = time.monotonic()
+        with daily_lifts_lock:
+            for k in [k for k, (at, _) in daily_lifts.items() if now - at > DAILY_LIFT_SECONDS]:
+                del daily_lifts[k]
+            if key in daily_lifts:
+                return daily_lifts[key][1]
+        record = client.get_library_workout(workout_id)
+        if not isinstance(record, dict) or record.get("type") != "DailyLift":
+            return None
+        with daily_lifts_lock:
+            daily_lifts[key] = (now, record)
+        return record
+
+    def daily_lift_info(record: Dict[str, Any]) -> Dict[str, Any]:
+        return {"id": record.get("id"), "title": record.get("title") or "Daily Lift", "program": None,
+                "programId": None, "week": None, "day": None, "coach": "Built for you by Tonal",
+                "level": (record.get("level") or "").title() or None, "duration": record.get("duration"),
+                "type": "Daily Lift", "targetArea": record.get("targetArea"), "dailyLift": True}
+
+    @app.get("/daily-lift/{workout_id}", response_class=HTMLResponse)
+    def daily_lift_page(request: Request, workout_id: str):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        placeholder = {"title": "Daily Lift", "coach": "Built for you by Tonal", "type": "Daily Lift", "dailyLift": True}
+        return render(request, "library_workout.html", session=session, workout=placeholder, workout_id=workout_id,
+                      back=plan_back_link(request.query_params.get("from"), None),
+                      plan_api="/api/daily-lift/" + quote(workout_id, safe=""))
+
+    @app.get("/api/daily-lift/{workout_id}")
+    def daily_lift_api(request: Request, workout_id: str):
+        """Today's Daily Lift, shaped like a library workout for Plan Workout (one request, shared with Up next)."""
+        session = current_session(request)
+
+        def load(client):
+            try:
+                record = daily_lift_record(client, session.user_id if session else "", workout_id)
+            except (requests.RequestException, TonalApiError) as error:
+                logger.warning("Daily Lift could not be read: %s", type(error).__name__)
+                return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+            if record is None:
+                return JSONResponse({"error": "not_found"}, status_code=404)
+            sets = [s for s in record.get("sets") or [] if isinstance(s, dict)]
+            wanted = {s.get("movementId") for s in sets}
+            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            return {"workout": daily_lift_info(record), "blocks": plan_blocks(sets, movements)}
+        return catalog_json(request, load)
+
     @app.get("/library/{workout_id}", response_class=HTMLResponse)
     def library_workout_page(request: Request, workout_id: str):
         session = current_session(request)
@@ -551,6 +608,8 @@ def create_app(
         except ValueError:
             start = date.today()
 
+        session = current_session(request)
+
         def load(client):
             try:
                 calendar = client.get_calendar(start, start + timedelta(days=UP_NEXT_DAYS))
@@ -559,12 +618,29 @@ def create_app(
                 return JSONResponse({"error": "calendar"}, status_code=502)
             planned = planned_workouts(calendar, start.isoformat(), limit=UP_NEXT_COUNT)
             details = library_db.cards(p["workoutId"] for p in planned) if library_db else {}
+            for item in planned:
+                if item["dailyLift"]:
+                    try:
+                        record = daily_lift_record(client, session.user_id if session else "", item["workoutId"])
+                    except (requests.RequestException, TonalApiError) as error:
+                        logger.warning("Up next could not read the Daily Lift: %s", type(error).__name__)
+                        record = None
+                    if record:
+                        info = daily_lift_info(record)
+                        details[item["workoutId"]] = {
+                            "coach": info["coach"], "level": info["level"], "type": info["type"],
+                            "description": record.get("shortDescription") or record.get("description") or None,
+                            "week": None, "day": None, "program": None, "duration": info["duration"],
+                            "targetArea": info["targetArea"],
+                            "movementIds": [m for m in record.get("movementIds") or [] if isinstance(m, str)],
+                            "href": "/daily-lift/" + quote(item["workoutId"], safe="") + "?from=dashboard"}
             wanted = {m for d in details.values() for m in d["movementIds"]}
             names = {m["id"]: m.get("name") for m in catalog.get(client) if m.get("id") in wanted} if wanted else {}
             for item in planned:
                 info = details.get(item["workoutId"])
-                item["inLibrary"] = bool(info)
+                item["inLibrary"] = bool(info) and not item["dailyLift"]
                 if info:
+                    item["href"] = info.get("href") or "/library/" + quote(item["workoutId"], safe="") + "?from=dashboard"
                     item.update({k: info[k] for k in ("coach", "level", "type", "description", "week", "day")})
                     item["program"] = item["program"] or info["program"]
                     item["duration"] = item["duration"] or info["duration"]
@@ -799,6 +875,9 @@ MAX_PROGRAMS_PER_REQUEST = 100
 UP_NEXT_COUNT = 4      # planned workouts on the dashboard: about a week of a 4-a-week program
 UP_NEXT_DAYS = 21      # how far ahead to look for them
 SCHEDULE_DAYS_AHEAD = 6   # after sending a custom: today and the next 6 days
+
+
+DAILY_LIFT_SECONDS = 600   # how long a Daily Lift read from Tonal is reused
 
 
 def plan_back_link(source: Optional[str], workout: Optional[Dict[str, Any]]) -> Dict[str, str]:

@@ -18,15 +18,17 @@ def test_keeps_planned_workouts_from_today_in_date_order_up_to_the_limit():
     assert [w["workoutId"] for w in planned_workouts(calendar, "2026-12-21", limit=2)] == ["a", "b"]
 
 
-def test_skips_done_suggested_and_daily_lift_workouts():
+def test_skips_done_and_suggested_workouts_and_keeps_only_todays_daily_lift():
     calendar = {"dailySchedules": [
         day("2026-12-21", tile("done", completed=True), tile("summary", "CUSTOM_WORKOUT_SUMMARY"),
-            tile("lift", "DAILY_LIFT_WORKOUT"), {"type": "WORKOUT"}, "junk"),
-        day("2026-12-22", tile("suggested", "WORKOUT"), recommendationType="RECOVERY"),
+            tile("lift", "DAILY_LIFT_WORKOUT"), {"type": "WORKOUT"}, "junk", recommendationType="ACTIVE"),
+        day("2026-12-22", tile("suggested", "WORKOUT"), tile("lift", "DAILY_LIFT_WORKOUT"),
+            recommendationType="RECOVERY"),
         day("2026-12-23", tile("scheduled", "WORKOUT", duration="764")),
     ]}
     found = planned_workouts(calendar, "2026-12-21")
-    assert [w["workoutId"] for w in found] == ["scheduled"] and found[0]["duration"] == 764
+    assert [w["workoutId"] for w in found] == ["lift", "scheduled"] and found[1]["duration"] == 764
+    assert found[0]["dailyLift"] and not found[1]["dailyLift"]
 
 
 def test_handles_an_empty_or_odd_calendar():

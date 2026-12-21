@@ -69,7 +69,9 @@ def _exercise(item: Any, sets: int, by_id: Dict[str, Dict[str, Any]]) -> Dict[st
         raise DraftError(f"{name} isn't in Tonal's movement library any more. Remove it and try again.")
     name = movement.get("name") or name
 
-    timed = movement.get("countReps") is False
+    # A lift can run for time at the usual weight (item "timed"), as in Tonal's own workouts.
+    lift_for_time = movement.get("countReps") is not False and item.get("timed") is True
+    timed = movement.get("countReps") is False or lift_for_time
     low, high = SECONDS if timed else REPS
     targets = item.get("targets")
     if (not isinstance(targets, list) or len(targets) != sets
@@ -89,6 +91,8 @@ def _exercise(item: Any, sets: int, by_id: Dict[str, Dict[str, Any]]) -> Dict[st
     exercise: Dict[str, Any] = {"movement_id": movement["id"], "sets": sets,
                                 ("duration" if timed else "reps"): list(targets),
                                 "warm_up": item.get("warmUp") is True}
+    if lift_for_time:
+        exercise["timed"] = True
     exercise.update({PYTONAL_MODES.get(mode, mode): True for mode, on in modes.items() if on})
     if modes["dropSet"] and item.get("dropLast") is True and sets > 1:
         # Regular sets, then the drop set on the last one, as in Tonal's coach workouts (which also turn Spotter off

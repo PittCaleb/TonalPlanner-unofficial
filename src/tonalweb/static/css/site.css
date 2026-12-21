@@ -263,6 +263,9 @@ p { margin: 0 0 1em; }
 
 .alert { border-radius: var(--radius-sm); padding: 12px 14px; margin: 12px 0; font-weight: 600; font-size: .95rem; }
 .alert-error { background: rgba(255, 107, 107, .1); border: 1px solid rgba(255, 107, 107, .45); color: #ffc4c4; }
+.alert-note { background: rgba(200, 255, 61, .06); border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+.alert-note b { font-weight: 800; }
+.alert-note ul { margin: 6px 0 0 18px; padding: 0; }
 .alert-warn { background: rgba(255, 181, 71, .1); border: 1px solid rgba(255, 181, 71, .45); color: #ffdca8; }
 
 /* Dashboard */

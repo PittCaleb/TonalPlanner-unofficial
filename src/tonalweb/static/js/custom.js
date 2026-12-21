@@ -122,7 +122,9 @@
   }
 
   function movementOf(item) { return (catalog && catalog[item.movementId]) || null; }
-  function isTimed(item) { var m = movementOf(item); return !!m && m.countReps === false; }
+  // Timed: a movement Tonal always times (planks), or a lift you chose to do for time at your usual weight.
+  function alwaysTimed(item) { var m = movementOf(item); return !!m && m.countReps === false; }
+  function isTimed(item) { return alwaysTimed(item) || (!!item.timed && !!movementOf(item)); }
   function scale(item) { return isTimed(item) ? SECONDS : REPS; }
   function clamp(n, s) { return Math.max(s.min, Math.min(s.max, n)); }
 
@@ -362,8 +364,23 @@
 
     var type = make("div", "c-edit-row");
     type.appendChild(make("span", "c-edit-label", "Set type"));
-    type.appendChild(make("span", "c-edit-text", timed ? "Duration (timed movement)" :
-      m && m.isAlternating ? "Reps, counted per side" : "Reps"));
+    if (alwaysTimed(item) || !m) {
+      type.appendChild(make("span", "c-edit-text", timed ? "Duration (timed movement)" : "Reps"));
+    } else {
+      // A lift can run for reps or for time (at your usual weight), as Tonal's own workouts often do.
+      var seg = make("div", "seg");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", "Set type");
+      [[false, m.isAlternating ? "Reps per side" : "Reps"], [true, "Seconds"]].forEach(function (opt) {
+        var b = button("seg-btn", opt[1], "timed", { item: item.id });
+        b.setAttribute("data-timed", opt[0] ? "1" : "0");
+        b.setAttribute("aria-pressed", String(timed === opt[0]));
+        b.setAttribute("data-key", "timed:" + item.id + ":" + (opt[0] ? 1 : 0));
+        seg.appendChild(b);
+      });
+      type.appendChild(seg);
+      if (timed) type.appendChild(make("span", "muted small", "for time, at your usual weight"));
+    }
     box.appendChild(type);
 
     var all = make("div", "c-edit-row");
@@ -587,7 +604,7 @@
           items: b.items.map(function (it) {
             return { movementId: it.movementId, name: it.name, targets: it.targets, warmUp: !!it.warmUp,
                      flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains, spotter: !!it.spotter,
-                     burnout: !!it.burnout, dropSet: !!it.dropSet, dropLast: !!it.dropLast };
+                     burnout: !!it.burnout, dropSet: !!it.dropSet, dropLast: !!it.dropLast, timed: !!it.timed };
           })
         };
       })
@@ -702,6 +719,14 @@
       case "each":
         eachSet[item.id] = !eachSet[item.id];
         return render();
+      case "timed": {
+        var wantTimed = el.getAttribute("data-timed") === "1";
+        if (!!item.timed === wantTimed) return;
+        item.timed = wantTimed;
+        // Reps and seconds don't convert: start the sets from the usual default for the new kind.
+        item.targets = item.targets.map(function () { return scale(item).fallback; });
+        return commit(wantTimed ? item.name + " now runs for time." : item.name + " now counts reps.");
+      }
       case "remove":
         draft.blocks[found.block].items.splice(found.index, 1);
         return commit(item.name + " removed.");
@@ -1024,4 +1049,24 @@
       render();
       loadHistory();
     });
+  // Copied in from a plan page (Edit): say so once, with anything that changed on the way in.
+  (function showNotice() {
+    var box = document.getElementById("custom-notice");
+    var raw = null;
+    try { raw = window.sessionStorage.getItem("tw-custom-notice"); window.sessionStorage.removeItem("tw-custom-notice"); }
+    catch (e) { return; }
+    if (!box || !raw) return;
+    var notice;
+    try { notice = JSON.parse(raw); } catch (e) { return; }
+    var head = make("p", "");
+    head.appendChild(make("b", "", notice.title || "The workout"));
+    head.appendChild(document.createTextNode(" is in the builder. Change anything you like, then send it to Tonal as your own custom."));
+    box.appendChild(head);
+    if (Array.isArray(notice.lines) && notice.lines.length) {
+      var list = make("ul");
+      notice.lines.forEach(function (line) { list.appendChild(make("li", "", String(line))); });
+      box.appendChild(list);
+    }
+    box.hidden = false;
+  })();
 })();

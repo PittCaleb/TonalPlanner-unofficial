@@ -36,7 +36,8 @@
           targets: Array.isArray(it.targets) ? it.targets.filter(function (n) { return n > 0; }).map(Number) : null,
           warmUp: !!it.warmUp, flex: !!it.flex, eccentric: !!it.eccentric, chains: !!it.chains,
           spotter: !!it.spotter, burnout: !!it.burnout, dropSet: !!it.dropSet,
-          dropLast: !!it.dropLast  // drop set on the last set only (blocks of 2+ sets)
+          dropLast: !!it.dropLast,  // drop set on the last set only (blocks of 2+ sets)
+          timed: !!it.timed  // a lift done for time (seconds) rather than reps
         });
         // One weight mode at a time, as on Tonal: an older draft with several keeps the first.
         var item = block.items[block.items.length - 1], seen = false;

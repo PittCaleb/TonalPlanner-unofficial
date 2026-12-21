@@ -27,7 +27,8 @@
     image: document.getElementById("plan-image"),
     copy: document.getElementById("plan-copy"),
     views: document.querySelectorAll("[data-plan-view]"),
-    key: document.getElementById("plan-key")
+    key: document.getElementById("plan-key"),
+    edit: document.getElementById("plan-edit")
   };
 
   function make(tag, className, text) {
@@ -423,6 +424,147 @@
     });
   }
 
+  // ---- Edit: copy this workout into the custom builder, as "Custom: <name>" ----
+  // The builder is simpler than Tonal's own workouts, so a few things change on the way in (shown in the builder):
+  // every movement in a builder block has the same number of sets, so a Tonal block whose movements differ is split;
+  // a mode is on for all of a movement's sets (Spotter, Burnout and drop sets if Tonal uses them on any set, a weight
+  // mode if on most); Tonal's lighter or heavier sets (Light 85%) come in at full weight.
+
+  var WEIGHT_MODE_KEYS = { SF: "flex", E: "eccentric", C: "chains" };
+  var MAX_ITEMS = 60, MAX_TITLE = 80;
+  var REPS_RANGE = [1, 50], SECONDS_RANGE = [5, 300];
+
+  function within(n, range, fallback) {
+    n = Math.round(Number(n) || fallback);
+    return Math.max(range[0], Math.min(range[1], n));
+  }
+
+  function draftItem(C, m, notes) {
+    var work = m.sets.filter(function (set) { return !set.warmUp; });
+    if (!work.length) work = m.sets.slice(0, 1);
+    if (work.length > C.MAX_SETS) { work = work.slice(0, C.MAX_SETS); notes.trimmed = true; }
+    var timedSets = work.filter(function (set) { return set.seconds && !set.reps; }).length;
+    var timed = timedSets * 2 > work.length;
+    if (timedSets && timedSets !== work.length) notes.mixed = true;
+    var item = {
+      id: C.uid(), movementId: m.movementId, name: m.name, timed: timed,
+      targets: work.map(function (set) {
+        return timed ? within(set.seconds, SECONDS_RANGE, 30) : within(set.reps, REPS_RANGE, 10);
+      }),
+      warmUp: m.sets.some(function (set) { return set.warmUp; }),
+      flex: false, eccentric: false, chains: false, spotter: false, burnout: false, dropSet: false, dropLast: false
+    };
+    // Weight mode: the one most sets use, if more than half do.
+    var counts = {};
+    work.forEach(function (set) { if (WEIGHT_MODE_KEYS[set.mode]) counts[set.mode] = (counts[set.mode] || 0) + 1; });
+    Object.keys(counts).forEach(function (code) {
+      if (counts[code] * 2 > work.length) item[WEIGHT_MODE_KEYS[code]] = true;
+      if (counts[code] !== work.length) notes.modes = true;
+    });
+    ["spotter", "burnout"].forEach(function (mode) {
+      var on = work.filter(function (set) { return set[mode]; }).length;
+      item[mode] = on > 0;
+      if (on && on !== work.length) notes.modes = true;
+    });
+    var drops = work.map(function (set) { return set.dropSet; });
+    var dropCount = drops.filter(Boolean).length;
+    if (dropCount) {
+      item.dropSet = true;
+      var lastOnly = dropCount === 1 && drops[drops.length - 1] && work.length > 1;
+      item.dropLast = lastOnly;
+      if (dropCount !== work.length && !lastOnly) notes.modes = true;
+    }
+    if (work.some(function (set) { return set.pct && set.pct !== 100; })) notes.light = true;
+    return item;
+  }
+
+  function toDraft(plan) {
+    var C = window.TonalWebCustom;
+    var notes = {};
+    var blocks = [], items = 0;
+    plan.blocks.forEach(function (block) {
+      var current = null, made = 0;
+      block.movements.forEach(function (m) {
+        if (items >= MAX_ITEMS) { notes.trimmed = true; return; }
+        var item = draftItem(C, m, notes);
+        if (!current || current.sets !== item.targets.length) {
+          current = C.newBlock(item.targets.length);
+          blocks.push(current);
+          if (++made > 1) notes.split = true;
+        }
+        current.items.push(item);
+        items++;
+      });
+    });
+    var title = ("Custom: " + ((plan.workout && plan.workout.title) || "Workout")).slice(0, MAX_TITLE);
+    return { draft: { v: 1, title: title, blocks: blocks }, notes: notes };
+  }
+
+  function noticeFor(title, notes) {
+    var lines = [];
+    if (notes.split) lines.push("Where a block's movements had different numbers of sets, they're in separate blocks here.");
+    if (notes.modes) lines.push("Spotter, Burnout and drop sets that Tonal uses on only some sets are on for every set here; a weight mode follows most of the sets.");
+    if (notes.mixed) lines.push("Movements that mixed timed and counted sets use whichever most of their sets do.");
+    if (notes.light) lines.push("Tonal's lighter sets (like Light 85%) come in at full weight: go lighter on the machine for those.");
+    if (notes.trimmed) lines.push("It was longer than the builder allows, so the extra sets or movements were left off.");
+    return { title: title, lines: lines };
+  }
+
+  var editDialog = null;
+
+  function askReplace(currentTitle, count, newTitle) {
+    if (!editDialog) {
+      editDialog = make("dialog", "tw-dialog");
+      editDialog.setAttribute("aria-labelledby", "plan-edit-title");
+      var head = make("div", "tw-dialog-head");
+      var h2 = make("h2", "", "Replace your custom?");
+      h2.id = "plan-edit-title";
+      head.appendChild(h2);
+      var body = make("div", "tw-dialog-body");
+      var text = make("p");
+      text.id = "plan-edit-text";
+      body.appendChild(text);
+      var actions = make("div", "tw-dialog-actions");
+      var cancel = make("button", "btn btn-ghost btn-small", "Keep mine");
+      cancel.type = "button";
+      cancel.value = "";
+      var ok = make("button", "btn btn-primary btn-small", "Replace it");
+      ok.type = "button";
+      ok.value = "yes";
+      [cancel, ok].forEach(function (b) { b.addEventListener("click", function () { editDialog.close(b.value); }); });
+      actions.append(cancel, ok);
+      editDialog.append(head, body, actions);
+      document.body.appendChild(editDialog);
+    }
+    document.getElementById("plan-edit-text").textContent = "The builder holds one custom at a time. " +
+      (currentTitle ? "\u201c" + currentTitle + "\u201d" : "Your current custom") + " (" + count + " movement" +
+      (count === 1 ? "" : "s") + ") will be replaced by " + newTitle + ".";
+    editDialog.returnValue = "";
+    editDialog.showModal();
+    return new Promise(function (resolve) {
+      editDialog.addEventListener("close", function () { resolve(editDialog.returnValue === "yes"); }, { once: true });
+    });
+  }
+
+  function editPlan() {
+    var C = window.TonalWebCustom;
+    if (!plan || !C) return;
+    var made = toDraft(plan);
+    var existing = C.load();
+    var count = C.count(existing);
+    var go = count ? askReplace(existing.title, count, made.draft.title) : Promise.resolve(true);
+    go.then(function (yes) {
+      if (!yes) return;
+      C.save(made.draft);
+      try {
+        window.sessionStorage.setItem("tw-custom-notice", JSON.stringify(noticeFor(made.draft.title, made.notes)));
+      } catch (e) { /* the notice is a nicety */ }
+      window.location.href = "/custom";
+    });
+  }
+
+  if (els.edit) els.edit.addEventListener("click", editPlan);
+
   // ---- Putting it together ----
 
   var plan = null, history = null, current = null;
@@ -448,6 +590,8 @@
     }
     var w = plan.workout || {};
     if (w.title) { els.title.textContent = w.title; document.title = w.title + " · Plan · TonalWeb (unofficial)"; }
+    // The Daily Lift page is drawn before Tonal is asked about it, so its details arrive here.
+    if (w.dailyLift && els.meta) els.meta.textContent = [w.coach, w.level, w.type].filter(Boolean).join(" · ");
     els.made.textContent = "Weights in lbs. Planned " + H.fmtDate(new Date().toISOString().slice(0, 10)) +
       (w.duration ? " · about " + Math.round(w.duration / 60) + " minutes" : "") + ".";
   }
@@ -467,7 +611,7 @@
     els.copy.addEventListener("click", copyImage);
   }
 
-  fetch("/api/library/" + encodeURIComponent(app.getAttribute("data-workout")), { credentials: "same-origin" })
+  fetch(app.getAttribute("data-plan-api"), { credentials: "same-origin" })
     .then(function (response) {
       if (response.status === 401) { window.location.href = "/login"; throw new Error("Signed out"); }
       if (response.status === 502) throw new Error("Tonal didn't answer just now, so this workout's sets couldn't be loaded. Try again in a minute.");
@@ -477,6 +621,7 @@
       plan = result;
       if (!plan.blocks.length) throw new Error("Tonal has no sets for this workout.");
       els.body.hidden = false;
+      if (els.edit && window.TonalWebCustom) els.edit.disabled = false;
       draw();
     }).catch(function (error) {
       els.error.textContent = error.message;

@@ -15,8 +15,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   are built.
   - **What to plan.** Search your own custom workouts and plan one. (Your calendar and your enrolled program's
     next workouts are on the dashboard's Up next.)
-  - **Daily Lift.** Tonal's "Built for you" workout isn't in the library, so Up next leaves it out; it could be
-    planned if `/v6/workouts/{id}` gives its sets (untested).
 - **Timed sets: a seconds-to-reps chart.** Tonal stores no rep goal for timed sets on strength movements
   (`durationBasedRepGoal` is 0 on every one seen), and what you actually did isn't what Tonal wanted. Caleb will
   note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per
