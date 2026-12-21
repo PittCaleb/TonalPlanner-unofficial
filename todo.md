@@ -34,6 +34,10 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
     - what's on your Tonal calendar;
     - your enrolled program's next workout, if Tonal exposes it;
     - search your own custom workouts.
+- **Timed sets: a seconds-to-reps chart.** Tonal stores no rep goal for timed sets on strength movements
+  (`durationBasedRepGoal` is 0 on every one seen), and what you actually did isn't what Tonal wanted. Caleb will
+  note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per
+  movement; later, use it in Plan Workout to show a weight for timed sets.
 - **Consider moving the catalog to MySQL on the server.** Look more deeply at whether the workout library should
   live in the Lightsail server's MySQL instead of SQLite once TonalWeb is deployed (e.g. to query it alongside other
   databases there). If so, the README documents how to point TonalWeb at a database in its config.
