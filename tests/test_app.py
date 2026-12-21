@@ -1292,9 +1292,12 @@ def test_schedule_reports_utc_days_refusals_and_outages(client, fake_tonal):
     assert early.status_code == 400 and "UTC" in early.json()["message"]
     fake_tonal.schedule_error = TonalApiError(400, "POST", "/v6/workout-signups", "no")
     assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today}).status_code == 502
-    fake_tonal.schedule_error = RuntimeError("not on the calendar")
-    unsure = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
-    assert unsure.status_code == 502 and "Check Tonal" in unsure.json()["message"]
+    fake_tonal.schedule_error = RuntimeError("not on the calendar")   # accepted, but the read-back missed it
+    unconfirmed = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
+    assert unconfirmed.status_code == 200 and unconfirmed.json() == {"status": "scheduled", "date": today}
+    fake_tonal.schedule_error = requests.ConnectionError("down")
+    down = client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today})
+    assert down.status_code == 502 and "Check Tonal" in down.json()["message"]
     fake_tonal.schedule_error = TonalAuthError("expired")
     assert client.post("/api/calendar/schedule", json={"workoutId": "w-new", "date": today}).status_code == 401
 

@@ -684,10 +684,15 @@ def create_app(
             logger.warning("Tonal refused to schedule a workout: %s %s", error.status, (error.body or "")[:300])
             return JSONResponse({"error": "tonal_refused", "message": "Tonal didn't put it on your calendar ("
                                  + str(error.status) + ")."}, status_code=502)
-        except (requests.RequestException, RuntimeError) as error:
+        except RuntimeError:
+            # Tonal accepted it, but pytonal's read-back (the scheduled-workouts list) didn't show it. That list
+            # comes back empty for some accounts even when the workout is on the calendar, so trust Tonal's yes.
+            logger.info("Scheduled a workout; Tonal accepted it but the read-back didn't list it")
+            return {"status": "scheduled", "date": day.isoformat()}
+        except requests.RequestException as error:
             logger.warning("Scheduling a workout failed: %s", type(error).__name__)
-            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't confirm it's on your "
-                                 "calendar. Check Tonal before trying again."}, status_code=502)
+            return JSONResponse({"error": "tonal_unreachable", "message": "We couldn't reach Tonal to put it on "
+                                 "your calendar. Check Tonal before trying again."}, status_code=502)
         finally:
             client.close()
         return {"status": result.get("status"), "date": result.get("date")}
