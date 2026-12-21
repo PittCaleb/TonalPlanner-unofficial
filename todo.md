@@ -9,9 +9,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   `description` field (empty in every custom so far), which may be where a note would go; untested.
 - **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
   server storage, which is a new decision.
-- **Delete a custom workout.** A Delete button on your own custom's plan page (and maybe in the Library's customs),
-  with a "This can't be undone" confirmation. pytonal has `delete_custom_workout`; also forget the cached customs
-  list after deleting. Check what Tonal does to a deleted custom that's on the calendar.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
   attachment changes from one movement to the next in a block, so machine changes stand out.
 - **Timed sets: a seconds-to-reps chart.** Tonal stores no rep goal for timed sets on strength movements

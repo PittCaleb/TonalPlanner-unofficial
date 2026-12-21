@@ -139,6 +139,12 @@ class FakeTonalClient:
                 return c
         raise TonalApiError(404, "GET", "/x", "not found")
 
+    def delete_custom_workout(self, workout_id):
+        if FakeTonalClient.delete_error:
+            raise FakeTonalClient.delete_error
+        FakeTonalClient.deleted.append(workout_id)
+        FakeTonalClient.customs = [c for c in FakeTonalClient.customs or [] if c["id"] != workout_id]
+
     def update_custom_workout(self, workout_id, sets, title=None):
         if not any(c["id"] == workout_id for c in FakeTonalClient.customs or []):
             raise ValueError(f"No custom workout {workout_id} on this account.")
@@ -203,6 +209,8 @@ class FakeTonalClient:
     create_error = None
     updated: list = []
     customs_calls = 0
+    deleted: list = []
+    delete_error = None
 
     def create_custom_workout(self, title, sets):
         if FakeTonalClient.create_error:
@@ -247,6 +255,8 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.created = []
     FakeTonalClient.create_error = None
     FakeTonalClient.updated = []
+    FakeTonalClient.deleted = []
+    FakeTonalClient.delete_error = None
     FakeTonalClient.customs = None
     FakeTonalClient.customs_calls = 0
     FakeTonalClient.scheduled = []
@@ -1480,3 +1490,62 @@ def test_up_next_custom_cards_link_to_their_plan(client, fake_tonal):
     cards = client.get("/api/up-next?today=2026-12-21").json()["workouts"]
     assert cards[0]["href"] == "/customs/c-1?from=dashboard" and cards[0]["movements"] == ["Bench Press"]
     assert cards[0]["inLibrary"] is False and "href" not in cards[1]
+
+
+def test_delete_removes_only_your_own_custom(client, fake_tonal):
+    assert client.post("/api/customs/c-1/delete", json={}).status_code == 401
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM, dict(MY_CUSTOM, id="c-2", title="Keep")]
+    assert 'id="plan-delete"' in client.get("/customs/c-1").text
+    assert client.post("/api/customs/c-1/delete", json={}, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/customs/c-1/delete", content="x", headers={"Content-Type": "text/plain"}).status_code == 415
+    assert client.post("/api/customs/lib-1/delete", json={}).status_code == 404   # not one of yours
+    assert fake_tonal.deleted == []
+    client.get("/api/customs")   # cached list, then a delete must not reuse it
+    ok = client.post("/api/customs/c-1/delete", json={})
+    assert ok.status_code == 200 and ok.json() == {"status": "deleted"} and fake_tonal.deleted == ["c-1"]
+    assert [r["id"] for r in client.get("/api/customs").json()["workouts"]] == ["c-2"]
+    fake_tonal.delete_error = requests.ConnectionError("down")
+    down = client.post("/api/customs/c-2/delete", json={})
+    assert down.status_code == 502 and "Check your Custom Workouts" in down.json()["message"]
+
+
+def test_delete_button_is_only_on_custom_plans(tmp_path):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    with store._connect() as db:
+        db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    sign_in(c)
+    assert 'id="plan-delete"' not in c.get("/library/w1").text
+    assert 'id="plan-delete"' not in c.get("/daily-lift/dl-1").text
+
+
+def test_batch_delete_removes_only_your_customs_and_reports_each(client, fake_tonal, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(app_module, "batch_pause", pauses.append)
+    assert client.post("/api/customs/delete", json={"ids": ["c-1"]}).status_code == 401
+    sign_in(client)
+    fake_tonal.customs = [MY_CUSTOM, dict(MY_CUSTOM, id="c-2", title="Two"), dict(MY_CUSTOM, id="c-3", title="Three")]
+    for body in [{}, {"ids": []}, {"ids": "c-1"}, {"ids": [7]}, {"ids": ["c"] * 0}]:
+        assert client.post("/api/customs/delete", json=body).status_code == 400
+    too_many = client.post("/api/customs/delete", json={"ids": [f"x{i}" for i in range(51)]})
+    assert too_many.status_code == 400 and "up to 50" in too_many.json()["message"]
+    assert client.post("/api/customs/delete", json={"ids": ["c-1"]},
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    result = client.post("/api/customs/delete", json={"ids": ["c-1", "lib-1", "c-2", "c-1"]}).json()
+    assert result["deleted"] == ["c-1", "c-2"] and fake_tonal.deleted == ["c-1", "c-2"]
+    assert result["failed"] == [{"id": "lib-1", "title": "A custom", "message": "not in your Custom Workouts"}]
+    assert pauses == [app_module.BATCH_DELETE_PAUSE]   # between the two real deletes
+    assert [r["id"] for r in client.get("/api/customs").json()["workouts"]] == ["c-3"]
+    fake_tonal.delete_error = TonalApiError(500, "DELETE", "/x", "nope")
+    failed = client.post("/api/customs/delete", json={"ids": ["c-3"]}).json()
+    assert failed["deleted"] == [] and failed["failed"][0]["message"] == "Tonal refused (500)"
+    assert failed["failed"][0]["title"] == "Three"
+
+
+def test_library_has_the_delete_bar_but_no_select_all(client):
+    sign_in(client)
+    page = client.get("/library").text
+    assert 'id="batch-bar"' in page and 'id="col-check"' in page
+    assert "select all" not in page.lower() and 'type="checkbox"' not in page
