@@ -331,6 +331,11 @@ tr.is-picked td { background: rgba(255, 107, 107, .07); }
 .kpi b { font-size: 2rem; font-weight: 850; letter-spacing: -.02em; }
 .kpi small { color: var(--muted); display: block; margin-top: 2px; font-size: .85rem; }
 .dash-sub { font-size: 1.4rem; margin-top: 56px; margin-bottom: .4em; }
+/* The tip jar card closes the dashboard: quiet, one line of text and a button beside it. */
+.tip-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.tip-card p { margin: 0; color: var(--muted); max-width: 62ch; }
+.tip-card .btn { flex-shrink: 0; }
+@media (max-width: 640px) { .tip-card { flex-direction: column; align-items: flex-start; gap: 14px; } }
 
 /* Dashboard links */
 .feature-link { color: var(--text); display: block; }
@@ -874,6 +879,8 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .footer-inner { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; }
 .footer-brand { font-weight: 600; font-size: 1.1rem; }
 .footer-brand b { color: var(--accent); }
+.footer-tip { margin: .2em 0 .8em; }
+.footer-tip a { color: var(--accent); font-weight: 600; }
 .footer-links { display: grid; gap: 8px; justify-items: end; align-content: start; }
 .footer-links a { color: var(--muted); font-weight: 600; }
 

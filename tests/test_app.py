@@ -1597,9 +1597,20 @@ def test_tip_jar_shows_only_when_set(client, monkeypatch):
     from tonalweb import app as app_module
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
     page = client.get("/about").text
-    assert 'id="tip-jar"' not in page and "Help cover hosting" not in page
+    assert 'id="tip-jar"' not in page and "Chip in toward hosting" not in page
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
     for path in ["/about", "/", "/privacy"]:
         page = client.get(path).text
-        assert 'href="https://ko-fi.com/example" rel="noopener">Help cover hosting</a>' in page   # footer, every page
+        assert '<p class="footer-tip"><a href="https://ko-fi.com/example"' in page   # footer, every page
     assert 'id="tip-jar"' in client.get("/about").text
+
+
+def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monkeypatch):
+    from tonalweb import app as app_module
+    sign_in(client)
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
+    assert 'class="feature tip-card"' not in client.get("/dashboard").text
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
+    page = client.get("/dashboard").text
+    assert page.index(">Explore</h2>") < page.index(">Tip jar</h2>")
+    assert 'class="btn btn-primary btn-small" href="https://ko-fi.com/example"' in page

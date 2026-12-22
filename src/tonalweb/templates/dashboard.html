@@ -115,6 +115,15 @@
       <a class="feature feature-link" href="/calendar"><h3>Calendar &rarr;</h3><p>Every day you trained, GitHub style: shade the past 12 months or any year by workouts, volume or PRs set.</p></a>
       <a class="feature feature-link" href="/coaches"><h3>Coaches &rarr;</h3><p>Every coach you've trained with: how often, how much, and how far you got through each of their programs.</p></a>
     </div>
+
+    {% if links.tip_jar %}
+    <h2 class="dash-sub">Tip jar</h2>
+    <div class="feature tip-card" id="tip-jar">
+      <p>Tonal Planner is free, with no ads and nothing to buy. It lives in the cloud, though, and clouds aren't free.
+        If it's earned a spot in your routine, a tip helps cover the hosting.</p>
+      <a class="btn btn-primary btn-small" href="{{ links.tip_jar }}" rel="noopener">Leave a tip &rarr;</a>
+    </div>
+    {% endif %}
   </div>
 </section>
 

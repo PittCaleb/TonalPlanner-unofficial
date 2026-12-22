@@ -90,6 +90,7 @@
     <div class="wrap footer-inner">
       <div>
         <p class="footer-brand">Tonal<b>Planner</b> <span class="muted">v{{ version }} &middot; early preview</span></p>
+        {% if links.tip_jar %}<p class="footer-tip"><a href="{{ links.tip_jar }}" rel="noopener">Enjoying Tonal Planner? Chip in toward hosting &rarr;</a></p>{% endif %}
         <p class="muted small">
           Tonal Planner is an independent, open-source project. It is not affiliated with, endorsed by, or connected to
           Tonal Systems, Inc. &ldquo;Tonal&rdquo; is a trademark of its owner and is used here only to describe what
@@ -100,7 +101,6 @@
         <a href="/about">About us</a>
         <a href="/about#contact">Contact us</a>
         <a href="/privacy">Privacy &amp; data</a>
-        {% if links.tip_jar %}<a href="{{ links.tip_jar }}" rel="noopener">Help cover hosting</a>{% endif %}
         <a href="{{ links.tonalweb_github }}" rel="noopener">Tonal Planner on GitHub</a>
         <a href="{{ links.pytonal_github }}" rel="noopener">pytonal-unofficial on GitHub</a>
       </nav>
