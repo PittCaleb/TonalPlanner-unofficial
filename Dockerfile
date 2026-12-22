@@ -31,4 +31,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"
 
 # One worker on purpose: rate limits and short-lived caches are kept in memory.
-CMD ["tonalweb", "--host", "0.0.0.0", "--port", "8000"]
+# No request log here: it would keep IP addresses for as long as the container lives. The web server in front logs them.
+CMD ["tonalweb", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

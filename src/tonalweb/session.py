@@ -2,7 +2,7 @@
 The sign-in session, kept only in an encrypted, HTTP-only cookie in the user's browser.
 
 The server stores nothing about a session. The cookie holds the Tonal ID token (which
-expires on its own, about an hour after sign-in), the Tonal user ID and the first name,
+expires on its own, a few hours after sign-in), the Tonal user ID and the first name,
 encrypted with a key only the server knows. No password and no refresh token is ever
 put in it.
 """

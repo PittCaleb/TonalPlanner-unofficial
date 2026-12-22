@@ -57,7 +57,7 @@ Tonal Planner never stores passwords or tokens:
   token (`offline_access=False` in pytonal-unofficial).
 - The short-lived ID token, Tonal user ID and first name live only in an encrypted, HTTP-only cookie in the user's
   browser. The server keeps no session state.
-- Each request rebuilds a client with `TonalClient.from_token()`. When the token expires (about an hour), the user
+- Each request rebuilds a client with `TonalClient.from_token()`. When the token expires (a few hours; Tonal sets it), the user
   signs in again.
 - Sign-in attempts are rate-limited per IP, and pages send a strict Content-Security-Policy with no third-party
   assets.
