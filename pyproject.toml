@@ -41,7 +41,7 @@ Homepage = "https://github.com/PittCaleb/TonalPlanner-unofficial"
 Issues = "https://github.com/PittCaleb/TonalPlanner-unofficial/issues"
 
 [tool.setuptools.package-data]
-tonalweb = ["templates/*.html", "static/css/*", "static/js/*"]
+tonalweb = ["templates/*.html", "static/css/*", "static/js/*", "static/icons/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

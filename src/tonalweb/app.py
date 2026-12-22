@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import requests
 from fastapi import BackgroundTasks, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -160,6 +160,20 @@ def create_app(
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):
         return render(request, "about.html")
+
+    # Browsers and iPhones ask for these at the site's root on their own, whatever the page's <link> tags say.
+    icons = HERE / "static" / "icons"
+    root_icons = {"/favicon.ico": ("favicon.ico", "image/x-icon"),
+                  "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+                  "/apple-touch-icon-precomposed.png": ("apple-touch-icon.png", "image/png")}
+
+    def icon_route(name: str, media_type: str):
+        def serve():
+            return FileResponse(icons / name, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+        return serve
+
+    for path, (name, media_type) in root_icons.items():
+        app.add_api_route(path, icon_route(name, media_type), methods=["GET"], include_in_schema=False)
 
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():
