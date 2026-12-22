@@ -914,19 +914,34 @@ def test_balance_page_needs_sign_in_and_is_in_the_nav(client, fake_tonal):
     assert len(fake_tonal.instances) == 1   # the page itself asks Tonal for nothing; the history loads separately
 
 
-def test_nav_order_current_page_and_folding_menu(client, fake_tonal):
+def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     import re
     sign_in(client)
     page = client.get("/balance").text
     bar = page[page.index('<div class="nav-links">'):page.index('<details class="nav-menu"')]
-    labels = re.findall(r'>([A-Za-z]+)</a>', bar)
-    assert labels == ["Movements", "Workouts", "Strength", "Calendar", "Programs", "Library", "Volume", "Balance", "Coaches"]
-    assert bar.count('class="nav-primary"') == 3                  # these three stay in the bar at medium widths
-    menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-cta"')]
-    assert re.findall(r'>([A-Za-z]+)</a>', menu) == labels         # the menu holds the same links
-    assert page.count('aria-current="page"') == 2                  # Balance, in the bar and in the menu
+    assert re.findall(r'class="nav-pop" href="(/[a-z]+)"', bar) == ["/workouts", "/library"]
+    assert re.findall(r'class="nav-group-toggle[^"]*">([A-Za-z]+)<', bar) == ["History", "Progress", "Plan"]
+    links = re.findall(r'href="(/[a-z]+)"', bar)
+    assert links == ["/workouts", "/library",
+                     "/workouts", "/calendar", "/programs", "/coaches",
+                     "/movements", "/strength", "/volume", "/balance",
+                     "/library", "/custom"]
+    assert 'class="nav-group-toggle is-current">Progress' in bar   # Balance is under Progress
+    assert bar.count("is-current") == 1
+    menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
+    assert re.findall(r'class="nav-menu-heading">([A-Za-z]+)<', menu) == ["History", "Progress", "Plan"]
+    # the menu holds the groups, without the pop-outs; Dashboard heads it, shown only on phones
+    assert re.findall(r'href="(/[a-z]+)"', menu) == ["/dashboard"] + links[2:]
+    assert page.count('aria-current="page"') == 2                     # Balance, in its group and in the menu
     assert 'href="/balance" aria-current="page"' in page
     assert 'class="nav-cta" href="/dashboard"' in page
+    assert page.index('class="nav-custom"') < page.index('class="nav-cta"')   # the Custom cart sits just before Dashboard
+
+
+def test_signed_out_nav_links_to_about(client):
+    page = client.get("/").text
+    nav = page[page.index('<nav class="site-nav"'):page.index("</nav>")]
+    assert 'href="/about"' in nav
 
 
 def test_fetch_pages_asks_for_pages_in_waves_and_stops_at_a_short_page():

@@ -28,25 +28,41 @@
       </a>
       <nav class="site-nav" aria-label="Main">
         {% if session %}
-          {% set nav_links = [("/movements", "Movements"), ("/workouts", "Workouts"), ("/strength", "Strength"),
-                              ("/calendar", "Calendar"), ("/programs", "Programs"), ("/library", "Library"), ("/volume", "Volume"),
-                              ("/balance", "Balance"), ("/coaches", "Coaches")] %}
+          {# Pages are grouped by what you came to do. Workouts and Library also sit in the bar on their own,
+             as the two things people reach for most: what you did, and what to do next. #}
+          {% set nav_pop = [("/workouts", "Workouts"), ("/library", "Library")] %}
+          {% set nav_groups = [
+               ("History", [("/workouts", "Workouts"), ("/calendar", "Calendar"), ("/programs", "Programs"), ("/coaches", "Coaches")]),
+               ("Progress", [("/movements", "Movements"), ("/strength", "Strength"), ("/volume", "Volume"), ("/balance", "Balance")]),
+               ("Plan", [("/library", "Library"), ("/custom", "Custom workout")])] %}
           {% set here = request.url.path %}
+          {% macro current(href, here) %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}{% endmacro %}
           <div class="nav-links">
-            {% for href, label in nav_links %}
-              <a href="{{ href }}"{% if loop.index <= 3 %} class="nav-primary"{% endif %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% for href, label in nav_pop %}<a class="nav-pop" href="{{ href }}"{{ current(href, here) }}>{{ label }}</a>{% endfor %}
+            {% for name, links in nav_groups %}
+              {% set ns = namespace(on=false) %}
+              {% for href, label in links %}{% if current(href, here) %}{% set ns.on = true %}{% endif %}{% endfor %}
+              <details class="nav-group" data-nav-menu>
+                <summary class="nav-group-toggle{% if ns.on %} is-current{% endif %}">{{ name }}<span class="nav-chevron" aria-hidden="true"></span></summary>
+                <div class="nav-menu-list">
+                  {% for href, label in links %}<a href="{{ href }}"{{ current(href, here) }}>{{ label }}</a>{% endfor %}
+                </div>
+              </details>
             {% endfor %}
           </div>
-          {# When the links don't fit, they fold into this menu in two stages: first all but the first three, then all of them.
+          {# On narrow screens the groups fold into one menu with a heading per group.
              <details> opens without any script; site.js only closes it. #}
-          <details class="nav-menu" id="nav-menu">
+          <details class="nav-menu" id="nav-menu" data-nav-menu>
             <summary class="nav-toggle" aria-label="Menu">
               <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="nav-toggle-text">Menu</span>
             </summary>
             <div class="nav-menu-list">
-              {% for href, label in nav_links %}
-                <a href="{{ href }}"{% if loop.index <= 3 %} class="nav-primary"{% endif %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a>
+              {# On phones Dashboard leaves the bar to make room for the Custom cart, so it heads the menu instead. #}
+              <a class="nav-menu-dashboard" href="/dashboard"{{ current("/dashboard", here) }}>Dashboard</a>
+              {% for name, links in nav_groups %}
+                <p class="nav-menu-heading">{{ name }}</p>
+                {% for href, label in links %}<a href="{{ href }}"{{ current(href, here) }}>{{ label }}</a>{% endfor %}
               {% endfor %}
             </div>
           </details>
@@ -59,6 +75,7 @@
           <a href="/#features">Features</a>
           <a href="/#privacy">Privacy</a>
           <a href="/#open-source">Open source</a>
+          <a href="/about">About</a>
           <a class="nav-cta" href="/login">Sign in</a>
         {% endif %}
       </nav>

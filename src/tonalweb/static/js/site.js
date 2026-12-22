@@ -24,17 +24,26 @@
     if (channel) channel.postMessage({ type: "forget" });
   });
 
-  // The nav's menu (a <details>) opens by itself; close it on a click outside it or on Escape.
-  var menu = document.getElementById("nav-menu");
-  if (menu) {
+  // The nav's menus (each a <details>) open by themselves. Keep one open at a time, and close it on a
+  // click outside it or on Escape.
+  var menus = Array.prototype.slice.call(document.querySelectorAll("[data-nav-menu]"));
+  menus.forEach(function (menu) {
+    menu.addEventListener("toggle", function () {
+      if (!menu.open) return;
+      menus.forEach(function (other) { if (other !== menu) other.open = false; });
+    });
+  });
+  if (menus.length) {
     document.addEventListener("click", function (event) {
-      if (menu.open && !menu.contains(event.target)) menu.open = false;
+      menus.forEach(function (menu) { if (menu.open && !menu.contains(event.target)) menu.open = false; });
     });
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && menu.open) {
+      if (event.key !== "Escape") return;
+      menus.forEach(function (menu) {
+        if (!menu.open) return;
         menu.open = false;
         menu.querySelector("summary").focus();
-      }
+      });
     });
   }
 

@@ -4,18 +4,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ## Tonal Planner
 
-### Before launch
-
-- **Launch at tonalplanner.fit** (in progress, started 2026-12-22): container on the Lightsail apps server behind
-  Caddy, deployed on every merge to main. The full plan is outside the repo (it names the server).
-- **Email at tonalplanner.fit.** Add the domain to Caleb's Google account as a user alias domain, with a catch-all so
-  anything@tonalplanner.fit arrives. Route 53 records: Google's verification and SPF together in the one apex TXT
-  record, MX, DKIM (`google._domainkey`), DMARC (`_dmarc`, start at `p=none`). Needed before launch: the About page
-  lists caleb@tonalplanner.fit as the contact address.
-- **Rethink the menus.** The header nav has grown one page at a time (Movements, Workouts, Strength, Calendar,
-  Programs, Library, Volume, Balance, Coaches, plus Dashboard and Custom). Group or trim it so it makes sense to a
-  first-time visitor, and decide where About and Contact go (today they're footer links).
-
 ### After launch
 
 - **Check everything on a phone.** Go through every page on a real phone once the site is live (easier than
