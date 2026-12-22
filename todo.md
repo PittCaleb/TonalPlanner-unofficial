@@ -6,8 +6,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ### After launch
 
-- **Check everything on a phone.** Go through every page on a real phone once the site is live (easier than
-  emulating it). With no other users yet, right after launch is fine.
 - **Library database: move off SQLite.** Expected within a couple of days of launch; Caleb has an idea for how.
   See the MySQL item below.
 
