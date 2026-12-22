@@ -36,6 +36,8 @@
           <button class="btn btn-ghost btn-small" type="button" data-schedule-workout="{{ workout.workoutId }}"
                   data-schedule-title="{{ workout.name or 'This workout' }}" data-schedule-status="schedule-status"
                   title="Put this workout on your Tonal calendar to do it again">Schedule again</button>
+          {% if plan_href %}<a class="btn btn-ghost btn-small" href="{{ plan_href }}"
+                  title="See this workout's plan with weights from your current bests">Plan</a>{% endif %}
           <span class="schedule-status" id="schedule-status" role="status" hidden></span>
         </p>
       {% endif %}

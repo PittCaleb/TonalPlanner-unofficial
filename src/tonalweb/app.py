@@ -445,7 +445,7 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         placeholder = {"title": "Daily Lift", "coach": "Built for you by Tonal", "type": "Daily Lift", "dailyLift": True}
         return render(request, "library_workout.html", session=session, workout=placeholder, workout_id=workout_id,
-                      back=plan_back_link(request.query_params.get("from"), None),
+                      back=plan_back_link(request.query_params.get("from"), None, request.query_params.get("activity")),
                       plan_api="/api/daily-lift/" + quote(workout_id, safe=""))
 
     @app.get("/api/daily-lift/{workout_id}")
@@ -516,7 +516,7 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         placeholder = {"title": "Your custom", "coach": "Your custom", "custom": True}
         return render(request, "library_workout.html", session=session, workout=placeholder, workout_id=workout_id,
-                      back=plan_back_link(request.query_params.get("from"), None),
+                      back=plan_back_link(request.query_params.get("from"), None, request.query_params.get("activity")),
                       plan_api="/api/customs/" + quote(workout_id, safe=""))
 
     @app.get("/api/customs/{workout_id}")
@@ -661,7 +661,7 @@ def create_app(
         if not session:
             return RedirectResponse("/login", status_code=303)
         info = library_db.workout(workout_id) if library_db else None
-        back = plan_back_link(request.query_params.get("from"), info)
+        back = plan_back_link(request.query_params.get("from"), info, request.query_params.get("activity"))
         if not info:
             return render(request, "library_workout.html", status_code=404, session=session, workout=None,
                           workout_id=workout_id, back=back)
@@ -1037,7 +1037,7 @@ def create_app(
 
         return render(request, "workout.html", status_code=200 if workout else 502, session=session,
                       workout=workout, activity_id=activity_id, load_error=workout is None,
-                      duration=format_duration)
+                      duration=format_duration, plan_href=workout_plan_href(workout, activity_id, library_db))
 
     @app.get("/healthz")
     def healthz():
@@ -1119,8 +1119,27 @@ BATCH_DELETE_PAUSE = 0.25  # seconds between Tonal deletes in a batch, to go eas
 CUSTOMS_SECONDS = 300      # how long a user's list of customs is reused (forgotten when they send one)
 
 
-def plan_back_link(source: Optional[str], workout: Optional[Dict[str, Any]]) -> Dict[str, str]:
+def workout_plan_href(workout: Optional[Dict[str, Any]], activity_id: str, library_db: Any) -> Optional[str]:
+    """The plan page for the workout behind a finished one: its library page, or your custom's.
+
+    None when there's nowhere to go: free lift, or a workout no longer in the library and not one of your customs.
+    """
+    workout_id = (workout or {}).get("workoutId")
+    if not workout_id:
+        return None
+    back = "?from=workout&activity=" + quote(activity_id, safe="")
+    if library_db and library_db.workout(workout_id):
+        return "/library/" + quote(workout_id, safe="") + back
+    if (workout or {}).get("source") == "Custom":
+        return "/customs/" + quote(workout_id, safe="") + back
+    return None
+
+
+def plan_back_link(source: Optional[str], workout: Optional[Dict[str, Any]],
+                   activity: Optional[str] = None) -> Dict[str, str]:
     """Where the plan page's back link goes: the page that linked to it (from=...), else the library."""
+    if source == "workout" and activity:
+        return {"href": "/workouts/" + quote(activity, safe=""), "label": "Your workout"}
     if source == "program" and workout and workout.get("programId"):
         return {"href": "/programs/" + quote(workout["programId"], safe=""), "label": workout.get("program") or "Program"}
     if source == "dashboard":
