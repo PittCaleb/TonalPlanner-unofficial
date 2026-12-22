@@ -1591,3 +1591,15 @@ def test_behind_a_trusted_proxy_https_requests_pass_the_origin_check():
     proxied = TestClient(ProxyHeadersMiddleware(app, trusted_hosts="*"), base_url="http://tonalplanner.fit")
     proxied.cookies = plain.cookies
     assert proxied.post("/api/customs/delete", json={}, headers=headers).status_code == 400   # past the check
+
+
+def test_tip_jar_shows_only_when_set(client, monkeypatch):
+    from tonalweb import app as app_module
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
+    page = client.get("/about").text
+    assert 'id="tip-jar"' not in page and "Help cover hosting" not in page
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
+    for path in ["/about", "/", "/privacy"]:
+        page = client.get(path).text
+        assert 'href="https://ko-fi.com/example" rel="noopener">Help cover hosting</a>' in page   # footer, every page
+    assert 'id="tip-jar"' in client.get("/about").text

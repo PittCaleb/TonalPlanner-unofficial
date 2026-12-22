@@ -25,6 +25,11 @@
     <p>Just me, a Tonal owner, building it in my spare time. It's open source, it has no ads or tracking, and it
       isn't a business. You can read every line of it, or run your own copy, on
       <a href="{{ links.tonalweb_github }}" rel="noopener">GitHub</a>.</p>
+    {% if links.tip_jar %}
+    <p id="tip-jar">It does run on a small server that I pay for. If Tonal Planner is useful to you and you'd like to
+      chip in toward hosting, there's a <a href="{{ links.tip_jar }}" rel="noopener">tip jar</a>. Entirely
+      optional: everything here stays free either way.</p>
+    {% endif %}
 
     <h2>Not Tonal</h2>
     <p>Tonal Planner is independent. It isn't affiliated with, endorsed by, or connected to Tonal Systems, Inc., and
