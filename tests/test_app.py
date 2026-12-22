@@ -1635,3 +1635,13 @@ def test_workout_page_plan_button_goes_to_the_library_plan_or_your_custom(tmp_pa
     assert 'href="/workouts/w-1">&larr; Your workout</a>' in plan
     assert ">Make a custom copy</button>" in plan and ">Edit</button>" not in plan
     assert ">Edit</button>" in c.get("/customs/c-9").text
+
+
+def test_icons_are_served_at_the_root(client):
+    for path, kind in [("/favicon.ico", "image/x-icon"), ("/apple-touch-icon.png", "image/png"),
+                       ("/apple-touch-icon-precomposed.png", "image/png")]:
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["content-type"] == kind and len(r.content) > 500
+    assert client.get("/apple-touch-icon.png").content.startswith(b"\x89PNG")
+    page = client.get("/").text
+    assert '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' in page
