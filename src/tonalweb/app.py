@@ -1,4 +1,4 @@
-"""TonalWeb web app: splash page, pass-through sign-in, and a signed-in landing page."""
+"""Tonal Planner web app: splash page, pass-through sign-in, and a signed-in landing page."""
 
 import logging
 import math
@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import requests
 from fastapi import BackgroundTasks, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -36,11 +36,13 @@ from .strength_score import (HISTORY_COLUMNS, gender_label, shape_current, shape
 logger = logging.getLogger(__name__)
 HERE = Path(__file__).parent
 
+CONTACT_EMAIL = "caleb@tonalplanner.fit"
+
 LINKS = {
     "pytonal_pypi": "https://pypi.org/project/pytonal-unofficial/",
     "pytonal_github": "https://github.com/PittCaleb/pytonal-unofficial",
     "tonalweb_pypi": "https://pypi.org/project/tonalweb-unofficial/",
-    "tonalweb_github": "https://github.com/PittCaleb/TonalWeb-unofficial",
+    "tonalweb_github": "https://github.com/PittCaleb/TonalPlanner-unofficial",
     "tonal_mcp": "https://github.com/JeffOtano/tonal-mcp",
     "jeff": "https://github.com/JeffOtano",
 }
@@ -90,7 +92,7 @@ def create_app(
         send_limiter: Optional[AttemptLimiter] = None,
         library_db: Optional[LibraryStore] = None,
 ) -> FastAPI:
-    app = FastAPI(title="TonalWeb-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="TonalPlanner-unofficial", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
 
@@ -122,7 +124,7 @@ def create_app(
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/static"):
             response.headers.setdefault("Cache-Control", "no-cache")  # revalidate (a cheap 304) before reuse
-        elif request.url.path not in ("/", "/privacy"):
+        elif request.url.path not in ("/", "/privacy", "/about", "/robots.txt"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -131,7 +133,7 @@ def create_app(
 
     def render(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
         context.setdefault("session", current_session(request))
-        context.update(links=LINKS, version=__version__, data_version=DATA_VERSION)
+        context.update(links=LINKS, version=__version__, data_version=DATA_VERSION, contact_email=CONTACT_EMAIL)
         return templates.TemplateResponse(request, name, context, status_code=status_code)
 
     def set_session_cookie(request: Request, response: Response, session: Session) -> None:
@@ -153,6 +155,17 @@ def create_app(
     def privacy(request: Request):
         return render(request, "privacy.html")
 
+    @app.get("/about", response_class=HTMLResponse)
+    def about(request: Request):
+        return render(request, "about.html")
+
+    @app.get("/robots.txt", response_class=PlainTextResponse)
+    def robots():
+        # The public pages may be indexed; everything behind sign-in is no use to a crawler.
+        allowed = ("/", "/about", "/privacy", "/login", "/static/")
+        lines = ["User-agent: *"] + ["Allow: " + path + ("$" if path == "/" else "") for path in allowed]
+        return "\n".join(lines + ["Disallow: /", ""])
+
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request):
         if current_session(request):
@@ -169,7 +182,7 @@ def create_app(
                           configured=bool(tonal_client_id))
 
         if not tonal_client_id:
-            return fail("This TonalWeb server isn't set up for sign-in yet (TONAL_CLIENT_ID is missing).", 503)
+            return fail("This Tonal Planner server isn't set up for sign-in yet (TONAL_CLIENT_ID is missing).", 503)
         if not limiter.allow(request.client.host if request.client else "unknown"):
             return fail("Too many sign-in attempts. Please wait a few minutes and try again.", 429)
 

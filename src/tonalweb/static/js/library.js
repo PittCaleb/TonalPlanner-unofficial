@@ -1,4 +1,4 @@
-// Library: every workout on Tonal, from TonalWeb's saved copy, marked with the ones you've done. "Show" can add your
+// Library: every workout on Tonal, from Tonal Planner's saved copy, marked with the ones you've done. "Show" can add your
 // own custom workouts, read from Tonal the first time they're asked for (they're yours, so never saved here).
 (function () {
   "use strict";

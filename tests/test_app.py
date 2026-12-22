@@ -281,7 +281,7 @@ def test_splash_has_the_key_messages(client):
         "We never store your password", "We never store tokens", "unless we explicitly ask",
         "pip install pytonal-unofficial", "pip install tonalweb-unofficial",
         "https://pypi.org/project/pytonal-unofficial/", "https://github.com/PittCaleb/pytonal-unofficial",
-        "https://pypi.org/project/tonalweb-unofficial/", "https://github.com/PittCaleb/TonalWeb-unofficial",
+        "https://pypi.org/project/tonalweb-unofficial/", "https://github.com/PittCaleb/TonalPlanner-unofficial",
         "not affiliated", "Jeff Otano",
     ]:
         assert text in page, text
@@ -1549,3 +1549,30 @@ def test_library_has_the_delete_bar_but_no_select_all(client):
     page = client.get("/library").text
     assert 'id="batch-bar"' in page and 'id="col-check"' in page
     assert "select all" not in page.lower() and 'type="checkbox"' not in page
+
+
+def test_about_page_has_the_contact_address(client):
+    page = client.get("/about").text
+    assert "mailto:caleb@tonalplanner.fit" in page and 'id="contact"' in page
+    footer = client.get("/").text
+    assert 'href="/about"' in footer and 'href="/about#contact"' in footer
+
+
+def test_robots_keeps_crawlers_to_the_public_pages(client):
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
+    assert "Allow: /$" in robots.text and "Allow: /about" in robots.text and robots.text.rstrip().endswith("Disallow: /")
+
+
+def test_behind_a_trusted_proxy_https_requests_pass_the_origin_check():
+    # In production Caddy terminates HTTPS and forwards plain HTTP with X-Forwarded-Proto. uvicorn applies those
+    # headers only for proxies in FORWARDED_ALLOW_IPS; this is the same middleware, trusting every proxy.
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+    app = create_app(secret_key=SECRET, client_id="cid")
+    headers = {"Host": "tonalplanner.fit", "X-Forwarded-Proto": "https", "Origin": "https://tonalplanner.fit"}
+    plain = TestClient(app, base_url="http://tonalplanner.fit")
+    sign_in(plain)
+    assert plain.post("/api/customs/delete", json={}, headers=headers).status_code == 403   # untrusted: origin mismatch
+    proxied = TestClient(ProxyHeadersMiddleware(app, trusted_hosts="*"), base_url="http://tonalplanner.fit")
+    proxied.cookies = plain.cookies
+    assert proxied.post("/api/customs/delete", json={}, headers=headers).status_code == 400   # past the check

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sign in · TonalWeb (unofficial){% endblock %}
+{% block title %}Sign in · Tonal Planner (unofficial){% endblock %}
 {% block content %}
 
 <section class="section login-section">
@@ -10,13 +10,13 @@
 
       <div class="passthrough" role="note">
         <strong>We're only passing this through.</strong>
-        Your email and password go straight to Tonal's own sign-in and nowhere else. TonalWeb never stores or logs
+        Your email and password go straight to Tonal's own sign-in and nowhere else. Tonal Planner never stores or logs
         your email or password, and never keeps anything that can sign in to your account.
       </div>
 
       {% if not configured %}
         <div class="alert alert-warn" role="alert">
-          This TonalWeb server isn't set up for sign-in yet. Its operator needs to set
+          This Tonal Planner server isn't set up for sign-in yet. Its operator needs to set
           <code>TONAL_CLIENT_ID</code>.
         </div>
       {% endif %}
@@ -57,8 +57,8 @@
         <li>The pass expires on its own in about an hour. Signing out drops it right away.</li>
       </ol>
       <p class="muted small">
-        TonalWeb is unofficial and isn't affiliated with Tonal. Would you rather your password never touch someone else's
-        server? <a href="/#open-source">Run TonalWeb yourself</a>. Details are in
+        Tonal Planner is unofficial and isn't affiliated with Tonal. Would you rather your password never touch someone else's
+        server? <a href="/#open-source">Run Tonal Planner yourself</a>. Details are in
         <a href="/privacy">Privacy &amp; data</a>.
       </p>
     </aside>

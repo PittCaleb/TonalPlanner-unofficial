@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ (workout.title if workout and workout.title else "Workout") }} · Plan · TonalWeb (unofficial){% endblock %}
+{% block title %}{{ (workout.title if workout and workout.title else "Workout") }} · Plan · Tonal Planner (unofficial){% endblock %}
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
@@ -13,7 +13,7 @@
     <p class="crumbs no-print"><a href="{{ back.href }}">&larr; {{ back.label }}</a></p>
     {% if not workout %}
       <h1 class="dash-title">Workout not found</h1>
-      <p class="muted">TonalWeb's copy of the Tonal library doesn't have this workout.</p>
+      <p class="muted">Tonal Planner's copy of the Tonal library doesn't have this workout.</p>
     {% else %}
       <div class="dash-head">
         <div>
