@@ -32,14 +32,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
-## Outside Tonal Planner
-
-- **Daily server monitor for the Sailthru server.** A separate process, not part of Tonal Planner.
-  - Record disk used and bandwidth used each day in a new MySQL database.
-  - Project bandwidth to the end of the billing cycle from the past 7 days, and alert early if it may go over the
-    plan's limit.
-  - Send a daily email that also reports the number of sessions on the Front Page Frenzy game and on Tonal Planner.
-
 ## Getting the word out
 
 - **Advertise Tonal Planner in the Facebook group**, once it's deployed and public.
