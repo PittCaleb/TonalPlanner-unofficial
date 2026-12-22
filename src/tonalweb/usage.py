@@ -1,4 +1,4 @@
-"""A small sign-in log, so the owner can see how much TonalWeb is used.
+"""A small sign-in log, so the owner can see how much Tonal Planner is used.
 
 One row per sign-in: when (UTC), a scrambled form of the email used to sign in, and how many
 workouts that account had. No email, password, name, token or IP address.
@@ -122,7 +122,7 @@ def default_usage_path() -> Optional[Path]:
 
 def main(argv=None) -> None:
     """`tonalweb-usage`: how many people have signed in, or whether one email has."""
-    parser = argparse.ArgumentParser(description="Read TonalWeb's sign-in log.")
+    parser = argparse.ArgumentParser(description="Read Tonal Planner's sign-in log.")
     parser.add_argument("--check", metavar="EMAIL", help="show whether this email has signed in, and when")
     parser.add_argument("--file", help="the log to read (default: $TONALWEB_DATA_DIR/usage.sqlite3)")
     args = parser.parse_args(argv)

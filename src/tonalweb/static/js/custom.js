@@ -563,7 +563,7 @@
     els.summary.textContent = moves
       ? moves + " movement" + (moves === 1 ? "" : "s") + " · " + draft.blocks.length + " block" +
         (draft.blocks.length === 1 ? "" : "s") + " · " + totalSets + " sets in all"
-      : "No movements yet. Add some below, or with the + next to any movement on TonalWeb.";
+      : "No movements yet. Add some below, or with the + next to any movement on Tonal Planner.";
     renderTargets();
     renderSend();
   }

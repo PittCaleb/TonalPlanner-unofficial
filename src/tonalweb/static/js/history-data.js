@@ -1,6 +1,6 @@
-// Loads movement history from TonalWeb's server and keeps it in this browser tab only
+// Loads movement history from Tonal Planner's server and keeps it in this browser tab only
 // (sessionStorage), so moving between the table and a movement page doesn't re-read Tonal.
-// A new tab borrows the copy an open TonalWeb tab already has (see site.js) instead of reloading.
+// A new tab borrows the copy an open Tonal Planner tab already has (see site.js) instead of reloading.
 (function () {
   "use strict";
 
@@ -88,7 +88,7 @@
     });
   }
 
-  // A copy saved by an older version of TonalWeb is missing newer fields, so it's refetched.
+  // A copy saved by an older version of Tonal Planner is missing newer fields, so it's refetched.
   function load(userId, force, version) {
     if (!force) {
       var cached = readCache(userId);

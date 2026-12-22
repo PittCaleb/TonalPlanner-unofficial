@@ -1,5 +1,5 @@
 // The current custom workout: one draft per signed-in user, kept in this browser (localStorage) so it survives
-// closing the tab. It never goes to TonalWeb's server. Every page loads this file: it puts a ⊕ button next to each
+// closing the tab. It never goes to Tonal Planner's server. Every page loads this file: it puts a ⊕ button next to each
 // link to a movement, adds that movement to the draft's last block, and keeps the nav's count up to date.
 (function () {
   "use strict";

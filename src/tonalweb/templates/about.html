@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}About & contact · Tonal Planner (unofficial){% endblock %}
+{% block content %}
+
+<section class="section">
+  <div class="wrap prose">
+    <p class="section-kicker">About</p>
+    <h1>About Tonal Planner</h1>
+    <p class="lede">Tonal Planner is a free, unofficial companion for Tonal owners: plan your workouts, build and edit
+      customs, and dig into your own training history, in a web browser.</p>
+
+    <h2>What it's for</h2>
+    <p>The Tonal app is built for training. Tonal Planner is built for the time around it: browsing every workout in
+      Tonal's library with filters, seeing a workout's full plan with your own weights before you start, building and
+      editing custom workouts, putting them on your Tonal calendar, and looking back at every set, rep and movement
+      you've done.</p>
+
+    <h2>Who's behind it</h2>
+    <p>One Tonal owner who wanted more out of their own data, building it in spare time. It's open source, it has no
+      ads or tracking, and it isn't a business. You can read every line of it, or run your own copy, on
+      <a href="{{ links.tonalweb_github }}" rel="noopener">GitHub</a>.</p>
+
+    <h2>Not Tonal</h2>
+    <p>Tonal Planner is independent. It isn't affiliated with, endorsed by, or connected to Tonal Systems, Inc., and
+      Tonal's support can't help with it. &ldquo;Tonal&rdquo; is a trademark of its owner and is used here only to
+      describe what this site works with. How your sign-in and data are handled is on the
+      <a href="/privacy">Privacy &amp; data</a> page.</p>
+
+    <h2 id="contact">Contact us</h2>
+    <p>Questions, ideas, or something not working? Email
+      <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. For bugs, an issue on
+      <a href="{{ links.tonalweb_github }}/issues" rel="noopener">GitHub</a> works too.</p>
+    <p class="fine-print">Please don't send your Tonal password, ever. Nobody here will ask for it.</p>
+  </div>
+</section>
+
+{% endblock %}

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}TonalWeb (unofficial){% endblock %}</title>
-  <meta name="description" content="TonalWeb is an unofficial, open-source web app for exploring your Tonal workout and movement history. Not affiliated with Tonal.">
+  <title>{% block title %}Tonal Planner (unofficial){% endblock %}</title>
+  <meta name="description" content="Tonal Planner is an unofficial, open-source web app for exploring your Tonal workout and movement history. Not affiliated with Tonal.">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="{{ asset('/css/favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ asset('/css/site.css') }}">
@@ -19,9 +19,9 @@
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="wordmark" href="/" aria-label="TonalWeb home">
+      <a class="wordmark" href="/" aria-label="Tonal Planner home">
         <span class="wordmark-mark" aria-hidden="true"></span>
-        <span>Tonal<b>Web</b></span>
+        <span>Tonal<b>Planner</b></span>
         <span class="wordmark-tag">unofficial</span>
       </a>
       <nav class="site-nav" aria-label="Main">
@@ -70,16 +70,18 @@
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <div>
-        <p class="footer-brand">Tonal<b>Web</b> <span class="muted">v{{ version }} &middot; early preview</span></p>
+        <p class="footer-brand">Tonal<b>Planner</b> <span class="muted">v{{ version }} &middot; early preview</span></p>
         <p class="muted small">
-          TonalWeb is an independent, open-source project. It is not affiliated with, endorsed by, or connected to
+          Tonal Planner is an independent, open-source project. It is not affiliated with, endorsed by, or connected to
           Tonal Systems, Inc. &ldquo;Tonal&rdquo; is a trademark of its owner and is used here only to describe what
           this app works with.
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer">
+        <a href="/about">About us</a>
+        <a href="/about#contact">Contact us</a>
         <a href="/privacy">Privacy &amp; data</a>
-        <a href="{{ links.tonalweb_github }}" rel="noopener">TonalWeb on GitHub</a>
+        <a href="{{ links.tonalweb_github }}" rel="noopener">Tonal Planner on GitHub</a>
         <a href="{{ links.pytonal_github }}" rel="noopener">pytonal-unofficial on GitHub</a>
       </nav>
     </div>

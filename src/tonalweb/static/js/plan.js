@@ -378,7 +378,7 @@
 
     y += 30;
     ctx.font = F.foot; ctx.fillStyle = C.faint;
-    ctx.fillText("TonalWeb (unofficial) · planned " + H.fmtDate(new Date().toISOString().slice(0, 10)), PAD, y + 15);
+    ctx.fillText("Tonal Planner (unofficial) · planned " + H.fmtDate(new Date().toISOString().slice(0, 10)), PAD, y + 15);
     return canvas;
   }
 
@@ -680,7 +680,7 @@
       if (light) document.getElementById("plan-key-badge").textContent = lightName(light);
     }
     var w = plan.workout || {};
-    if (w.title) { els.title.textContent = w.title; document.title = w.title + " · Plan · TonalWeb (unofficial)"; }
+    if (w.title) { els.title.textContent = w.title; document.title = w.title + " · Plan · Tonal Planner (unofficial)"; }
     // The Daily Lift and custom pages are drawn before Tonal is asked about them, so their details arrive here.
     if ((w.dailyLift || w.custom) && els.meta) els.meta.textContent = [w.coach, w.level, w.type].filter(Boolean).join(" · ");
     els.made.textContent = "Weights in lbs. Planned " + H.fmtDate(new Date().toISOString().slice(0, 10)) +

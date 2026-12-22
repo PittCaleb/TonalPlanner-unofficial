@@ -418,7 +418,7 @@
     var movement = data.movements.find(function (m) { return m.id === movementId; });
     if (movement && !els.name.textContent.trim()) {
       els.name.textContent = movement.name;
-      document.title = movement.name + " · TonalWeb (unofficial)";
+      document.title = movement.name + " · Tonal Planner (unofficial)";
     }
     if (!movement || !movement.sessions.length) { els.never.hidden = false; return; }
     allSessions = H.sessionsOf(movement, data.sessionColumns);

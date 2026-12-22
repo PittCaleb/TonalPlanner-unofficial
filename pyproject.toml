@@ -37,8 +37,8 @@ tonalweb-usage = "tonalweb.usage:main"
 tonalweb-library = "tonalweb.librarydb:main"
 
 [project.urls]
-Homepage = "https://github.com/PittCaleb/TonalWeb-unofficial"
-Issues = "https://github.com/PittCaleb/TonalWeb-unofficial/issues"
+Homepage = "https://github.com/PittCaleb/TonalPlanner-unofficial"
+Issues = "https://github.com/PittCaleb/TonalPlanner-unofficial/issues"
 
 [tool.setuptools.package-data]
 tonalweb = ["templates/*.html", "static/css/*", "static/js/*"]

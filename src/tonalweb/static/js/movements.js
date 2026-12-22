@@ -254,7 +254,7 @@
     render();
   });
 
-  // The counts come from TonalWeb's saved copy of the library (no Tonal calls), so one fetch per page is enough.
+  // The counts come from Tonal Planner's saved copy of the library (no Tonal calls), so one fetch per page is enough.
   function loadLibraryCounts() {
     fetch("/api/library-movement-counts", { credentials: "same-origin" }).then(function (response) {
       return response.ok ? response.json() : null;

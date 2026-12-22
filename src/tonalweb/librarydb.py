@@ -604,7 +604,7 @@ def default_library_db_path() -> Optional[Path]:
 def main(argv=None) -> None:
     """`tonalweb-library`: how much of Tonal's library is saved."""
     import argparse
-    parser = argparse.ArgumentParser(description="Show how much of Tonal's workout library TonalWeb has saved.")
+    parser = argparse.ArgumentParser(description="Show how much of Tonal's workout library Tonal Planner has saved.")
     parser.add_argument("--path", help="the library file (default: $TONALWEB_DATA_DIR/library.sqlite3)")
     args = parser.parse_args(argv)
     path = Path(args.path) if args.path else default_library_db_path()

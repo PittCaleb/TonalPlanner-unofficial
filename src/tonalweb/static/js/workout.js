@@ -52,7 +52,7 @@
       var title = document.getElementById("workout-name");
       if (title && title.textContent.trim() === "Workout") {
         title.textContent = workout.name;
-        document.title = workout.name + " · TonalWeb (unofficial)";
+        document.title = workout.name + " · Tonal Planner (unofficial)";
       }
     }
     var tags = document.getElementById("workout-tags");

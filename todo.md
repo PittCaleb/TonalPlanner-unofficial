@@ -2,9 +2,28 @@
 
 Ideas and planned work, roughly in the order they came up. Nothing here is started unless it says so.
 
-## TonalWeb
+## Tonal Planner
 
-- **Deploy TonalWeb to the hail2pitt Lightsail server**, so it runs as a hosted site.
+### Before launch
+
+- **Launch at tonalplanner.fit** (in progress, started 2026-12-22): container on the Lightsail apps server behind
+  Caddy, deployed on every merge to main. The full plan is outside the repo (it names the server).
+- **Email at tonalplanner.fit.** Add the domain to Caleb's Google account as a user alias domain, with a catch-all so
+  anything@tonalplanner.fit arrives. Route 53 records: Google's verification and SPF together in the one apex TXT
+  record, MX, DKIM (`google._domainkey`), DMARC (`_dmarc`, start at `p=none`). Needed before launch: the About page
+  lists caleb@tonalplanner.fit as the contact address.
+- **Rethink the menus.** The header nav has grown one page at a time (Movements, Workouts, Strength, Calendar,
+  Programs, Library, Volume, Balance, Coaches, plus Dashboard and Custom). Group or trim it so it makes sense to a
+  first-time visitor, and decide where About and Contact go (today they're footer links).
+
+### After launch
+
+- **Check everything on a phone.** Go through every page on a real phone once the site is live (easier than
+  emulating it). With no other users yet, right after launch is fine.
+- **Library database: move off SQLite.** Expected within a couple of days of launch; Caleb has an idea for how.
+  See the MySQL item below.
+
+### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
   app shows that text **in place of the movement's name** in the workout's block list, and the header caption shows
@@ -24,8 +43,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per
   movement; later, use it in Plan Workout to show a weight for timed sets.
 - **Consider moving the catalog to MySQL on the server.** Look more deeply at whether the workout library should
-  live in the Lightsail server's MySQL instead of SQLite once TonalWeb is deployed (e.g. to query it alongside other
-  databases there). If so, the README documents how to point TonalWeb at a database in its config.
+  live in the Lightsail server's MySQL instead of SQLite once Tonal Planner is deployed (e.g. to query it alongside other
+  databases there). If so, the README documents how to point Tonal Planner at a database in its config.
 - **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
   your lifts against published worldwide statistical averages rather than against Tonal members.
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
@@ -34,14 +53,14 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   fees (not as paying for the app, to keep it low-profile with Tonal). Ko-fi takes no cut of one-off tips, needs no
   account to tip, and keeps Caleb's real name off the page.
 
-## Outside TonalWeb
+## Outside Tonal Planner
 
-- **Daily server monitor for the Sailthru server.** A separate process, not part of TonalWeb.
+- **Daily server monitor for the Sailthru server.** A separate process, not part of Tonal Planner.
   - Record disk used and bandwidth used each day in a new MySQL database.
   - Project bandwidth to the end of the billing cycle from the past 7 days, and alert early if it may go over the
     plan's limit.
-  - Send a daily email that also reports the number of sessions on the Front Page Frenzy game and on TonalWeb.
+  - Send a daily email that also reports the number of sessions on the Front Page Frenzy game and on Tonal Planner.
 
 ## Getting the word out
 
-- **Advertise TonalWeb in the Facebook group**, once it's deployed and public.
+- **Advertise Tonal Planner in the Facebook group**, once it's deployed and public.

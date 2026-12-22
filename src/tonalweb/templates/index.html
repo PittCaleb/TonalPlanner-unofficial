@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}TonalWeb (unofficial): dig deeper into your Tonal training{% endblock %}
+{% block title %}Tonal Planner (unofficial): dig deeper into your Tonal training{% endblock %}
 {% block content %}
 
 <section class="hero">
@@ -8,7 +8,7 @@
       <p class="eyebrow"><span class="pill">Early preview</span> Free &amp; open source</p>
       <h1>Your Tonal data,<br><span class="accent">unlocked.</span></h1>
       <p class="lede">
-        TonalWeb is an unofficial web app for going deeper into your own Tonal training. Pull up the details of any
+        Tonal Planner is an unofficial web app for going deeper into your own Tonal training. Pull up the details of any
         workout, dig through your full workout and movement history, and slice your numbers in ways the Tonal app
         simply doesn't let you.
       </p>
@@ -61,7 +61,7 @@
     <p class="section-kicker">What you'll be able to do</p>
     <h2>Go past the summary screen</h2>
     <p class="section-lede">
-      The Tonal app is built for training. TonalWeb is built for looking back: every set, every rep, every movement,
+      The Tonal app is built for training. Tonal Planner is built for looking back: every set, every rep, every movement,
       across your whole history.
     </p>
 
@@ -103,7 +103,7 @@
           coach.</p>
       </article>
     </div>
-    <p class="fine-print">TonalWeb is an early preview, and these features are being built now.</p>
+    <p class="fine-print">Tonal Planner is an early preview, and these features are being built now.</p>
   </div>
 </section>
 
@@ -113,7 +113,7 @@
       <p class="section-kicker">Privacy first</p>
       <h2>Your data stays yours</h2>
       <p class="section-lede">
-        We designed TonalWeb so that holding on to your account isn't something we <em>can</em> do, not just
+        We designed Tonal Planner so that holding on to your account isn't something we <em>can</em> do, not just
         something we promise not to.
       </p>
       <a class="text-link" href="/privacy">Read exactly what we do and don't keep &rarr;</a>
@@ -135,7 +135,7 @@
       </li>
       <li>
         <strong>No ads, analytics or trackers.</strong>
-        Every file on this site is served by TonalWeb itself, with no third-party scripts, fonts or pixels.
+        Every file on this site is served by Tonal Planner itself, with no third-party scripts, fonts or pixels.
       </li>
     </ul>
   </div>
@@ -175,14 +175,14 @@
     <h2>Don't want to trust us? Run it yourself.</h2>
     <p class="section-lede">
       Everything here is open source under the MIT license. Read the code, use the library in your own projects, or
-      run TonalWeb on your own computer so your sign-in never touches anyone else's server.
+      run Tonal Planner on your own computer so your sign-in never touches anyone else's server.
     </p>
 
     <div class="oss-grid">
       <article class="oss-card">
         <p class="oss-label">The library</p>
         <h3>pytonal-unofficial</h3>
-        <p>The Python package TonalWeb is built on. Sign in, pull your workouts, strength scores and movement catalog,
+        <p>The Python package Tonal Planner is built on. Sign in, pull your workouts, strength scores and movement catalog,
           and even build custom workouts from your own scripts.</p>
         <pre class="code"><code>pip install pytonal-unofficial</code></pre>
         <div class="oss-links">
@@ -192,7 +192,7 @@
       </article>
       <article class="oss-card">
         <p class="oss-label">This website</p>
-        <h3>TonalWeb-unofficial</h3>
+        <h3>TonalPlanner-unofficial</h3>
         <p>This whole site, packaged so you can run it on your own machine. Install it, set your
           <code>TONAL_CLIENT_ID</code>, and open it in your browser.</p>
         <pre class="code"><code>pip install tonalweb-unofficial
@@ -217,19 +217,21 @@ tonalweb</code></pre>
     <div class="faq">
       <details>
         <summary>Is this made by Tonal?</summary>
-        <p>No. TonalWeb is an independent, unofficial project. It isn't affiliated with, endorsed by, or supported by
+        <p>No. Tonal Planner is an independent, unofficial project. It isn't affiliated with, endorsed by, or supported by
           Tonal, and Tonal support can't help with it.</p>
       </details>
       <details>
         <summary>Why do you need my Tonal password?</summary>
-        <p>Tonal has no public way for other apps to connect to your account, so TonalWeb signs in the same way the
+        <p>Tonal has no public way for other apps to connect to your account, so Tonal Planner signs in the same way the
           Tonal app does. Your password is passed through to Tonal once and never stored. If you'd rather not enter
-          it here, run TonalWeb on your own computer instead.</p>
+          it here, run Tonal Planner on your own computer instead.</p>
       </details>
       <details>
         <summary>Will this change anything on my Tonal account?</summary>
-        <p>No. Right now TonalWeb only reads your data. If we ever add features that change something, such as saving
-          a custom workout to your Tonal, they'll only happen when you click a button that clearly says so.</p>
+        <p>Only when you ask it to. Tonal Planner reads your data to show it to you, and changes something on your Tonal
+          only when you click a button that clearly says so: sending a custom workout to your Tonal, putting a workout on
+          your Tonal calendar, saving changes to one of your customs, or deleting customs you picked. Anything that
+          overwrites or deletes asks you to confirm first.</p>
       </details>
       <details>
         <summary>Why do I have to sign in again after an hour?</summary>
@@ -243,7 +245,7 @@ tonalweb</code></pre>
       </details>
       <details>
         <summary>What if Tonal changes something and it breaks?</summary>
-        <p>It might. TonalWeb uses the same private API as the Tonal app, which can change without notice. We'll fix
+        <p>It might. Tonal Planner uses the same private API as the Tonal app, which can change without notice. We'll fix
           things as fast as we can, and the code is open if you'd like to help.</p>
       </details>
     </div>

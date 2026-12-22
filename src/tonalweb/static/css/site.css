@@ -1,4 +1,4 @@
-/* TonalWeb: dark, high-contrast fitness look. System fonts only, so no third-party requests. */
+/* Tonal Planner: dark, high-contrast fitness look. System fonts only, so no third-party requests. */
 
 :root {
   --bg: #0a0c0f;
@@ -60,6 +60,8 @@ p { margin: 0 0 1em; }
   border-bottom: 1px solid var(--line);
 }
 .header-inner { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+/* The full nav needs about 1320px, more than the page's 1140px column, so the header gets its own wider column. */
+.site-header .wrap { max-width: 1400px; }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; }
 .wordmark:hover { text-decoration: none; }
 .wordmark b { color: var(--accent); font-weight: 850; }
@@ -100,14 +102,14 @@ p { margin: 0 0 1em; }
 .nav-menu-list a { padding: 10px 12px; border-radius: 8px; }
 .nav-menu-list a:hover, .nav-menu-list a[aria-current="page"] { background: var(--surface-2); color: var(--text); }
 /* Stage 1: Movements, Workouts and Strength stay in the bar; the rest move into the menu. */
-@media (max-width: 1140px) {
+@media (max-width: 1400px) {
   .nav-links a:not(.nav-primary) { display: none; }
   .nav-menu-list a.nav-primary { display: none; }
   .nav-menu { display: block; }
   .site-nav { gap: 12px; }
 }
 /* Stage 2: everything is in the menu, leaving the menu button and Dashboard. */
-@media (max-width: 800px) {
+@media (max-width: 960px) {
   .nav-links { display: none; }
   .nav-menu-list a.nav-primary { display: block; }
 }

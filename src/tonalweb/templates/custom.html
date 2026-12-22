@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Custom workout · TonalWeb (unofficial){% endblock %}
+{% block title %}Custom workout · Tonal Planner (unofficial){% endblock %}
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
@@ -35,11 +35,11 @@
     <p class="fine-print custom-note">
       This custom lives only in this browser until you send it to Tonal, which saves a copy to your Custom Workouts
       there. Each send makes a new workout on Tonal. Add movements with the
-      <span class="add-move add-move-static" aria-hidden="true">+</span> button next to any movement on TonalWeb, or
+      <span class="add-move add-move-static" aria-hidden="true">+</span> button next to any movement on Tonal Planner, or
       from the list below.<br>
       <strong>Click a movement's name to set its reps, warm-up and modes.</strong> Drag
       <span aria-hidden="true">&#x2807;</span> to reorder or move between blocks.<br>
-      <button class="link-btn" type="button" data-open-modes>What do the modes do?</button> TonalWeb can also put a
+      <button class="link-btn" type="button" data-open-modes>What do the modes do?</button> Tonal Planner can also put a
       drop set on just the last set of a movement, which Tonal's app can't.
     </p>
     <div class="alert alert-note" id="custom-notice" role="status" hidden></div>
@@ -111,7 +111,7 @@
         Score.</dd>
       <dt>Drop set</dt>
       <dd>Tonal watches how fast you move, and as you near failure it drops the weight on its own and you keep
-        going, without a break, up to four drops in a set. In TonalWeb you choose which sets are drop sets:
+        going, without a break, up to four drops in a set. In Tonal Planner you choose which sets are drop sets:
         <strong>every set</strong> of the movement (as in Tonal's app), or <strong>only the last set</strong> (tick
         "Only the last set is a drop set"), so the earlier sets are regular and the last one drops, the way Tonal's
         coach drop-set workouts do it. Spotter is off for the drop set itself.</dd>

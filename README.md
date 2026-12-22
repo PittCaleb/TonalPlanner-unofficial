@@ -1,8 +1,8 @@
-# TonalWeb-unofficial
+# TonalPlanner-unofficial
 
 > **⚠️ Disclaimer:** This is an unofficial project. It is not affiliated with, endorsed by, or connected to Tonal in any way.
 
-TonalWeb-unofficial is an unofficial web GUI for [Tonal](https://www.tonal.com): a browser-based way to view and work with your own Tonal training data.
+TonalPlanner-unofficial is the code behind **Tonal Planner**, an unofficial web app for [Tonal](https://www.tonal.com) owners: a browser-based way to plan workouts and to view and work with your own Tonal training data.
 
 It is built on [pytonal-unofficial](https://github.com/PittCaleb/pytonal-unofficial), an unofficial Python client for Tonal's API.
 
@@ -17,6 +17,8 @@ Early preview. After a pass-through sign-in, you get:
 - your total weight lifted over time, with how long each milestone took and when you'll reach the next
 - your muscle balance: where your sets or volume go, opposing pairs like push vs pull, muscles you haven't trained lately, and each muscle's share month by month
 - Tonal's coaches and programs, with the workouts in each program
+- Tonal's whole workout library with filters, and a Plan view of any workout with your own weights: print it, save it as an image, put it on your Tonal calendar, or edit it into a custom
+- your own customs in the library: open, edit and save over them or as new ones, and delete one or many
 - a custom workout builder that sends straight to your Tonal (see below)
 
 There's also a plain-language privacy page.
@@ -24,7 +26,7 @@ There's also a plain-language privacy page.
 ## Custom workout builder
 
 Build a custom workout at `/custom`, then press **Send to Tonal** to save it to your Custom Workouts on Tonal. Add
-movements with the + next to any movement on TonalWeb or from the builder's list; drag them between blocks. A
+movements with the + next to any movement on Tonal Planner or from the builder's list; drag them between blocks. A
 custom needs a name before it can be sent. The draft lives only in your browser and stays there after sending.
 
 For each movement you can set:
@@ -40,7 +42,7 @@ For each movement you can set:
   - **Burnout** lowers it when you stall, so you can finish a high-rep or timed set.
   - **Drop set** drops the weight automatically as you near failure, and you keep going.
 
-**Drop set on the last set only.** Tonal's app can only make every set of a movement a drop set. In TonalWeb you can
+**Drop set on the last set only.** Tonal's app can only make every set of a movement a drop set. In Tonal Planner you can
 also tick "Only the last set is a drop set": the earlier sets are regular and the last one drops, the way Tonal's
 own coach drop-set workouts are built. For example, Barbell Chinup for 2 sets is one regular set of 8, then a drop set.
 
@@ -49,7 +51,7 @@ one.
 
 ## How sign-in works
 
-TonalWeb never stores passwords or tokens:
+Tonal Planner never stores passwords or tokens:
 
 - The email and password are passed straight to Tonal's sign-in, used once, and dropped. It asks for no refresh
   token (`offline_access=False` in pytonal-unofficial).
@@ -62,7 +64,7 @@ TonalWeb never stores passwords or tokens:
 
 ## Running it
 
-Requires Python 3.11+. This installs TonalWeb and, from PyPI,
+Requires Python 3.11+. This installs Tonal Planner and, from PyPI,
 [pytonal-unofficial](https://pypi.org/project/pytonal-unofficial/):
 
 ```bash
@@ -94,12 +96,29 @@ and coach) shared by all users. It holds nothing about any user. It refreshes at
 sign in each day lends their session to a background job that reads Tonal's workout and program lists and maps any
 new or republished programs (one request a second). A later sign-in that day resumes the mapping if it was cut short.
 A workout's sets are fetched only when someone opens that workout, then kept. Records are never deleted; ones Tonal stops listing are marked retired. `tonalweb-library` shows
-how much is saved. It's a single SQLite file, so to move it to another server, stop TonalWeb and copy the file.
+how much is saved. It's a single SQLite file, so to move it to another server, stop Tonal Planner and copy the file.
 `TONALWEB_DATA_DIR=off` turns it off too.
 
 `TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out
 whenever the server restarts. In production, run it behind HTTPS (for example Caddy). The cookie is marked `Secure`
 whenever the request arrives over HTTPS.
+
+### In Docker, behind a reverse proxy
+
+The `Dockerfile` builds the image that runs tonalplanner.fit (GitHub Actions publishes it to
+`ghcr.io/pittcaleb/tonalplanner-unofficial` on every merge to main). Mount a volume at `/data` for the library, the
+sign-in log and the name cache; the app runs as uid 10001, so that folder must be writable by it.
+
+```bash
+docker run -d -p 127.0.0.1:8000:8000 -v "$PWD/data:/data" \
+  -e TONAL_CLIENT_ID="..." -e TONALWEB_SECRET_KEY="..." -e FORWARDED_ALLOW_IPS="*" \
+  ghcr.io/pittcaleb/tonalplanner-unofficial:latest
+```
+
+Behind a proxy that ends HTTPS (Caddy, nginx), the app only knows the visitor used HTTPS if it trusts the proxy's
+`X-Forwarded-Proto` header. Set `FORWARDED_ALLOW_IPS` (read by uvicorn) to the proxy's address, or `*` when nothing
+but the proxy can reach the app. Without it, cookies aren't marked `Secure` and every send, schedule and delete
+fails the same-origin check with a 403.
 
 ## Tests
 

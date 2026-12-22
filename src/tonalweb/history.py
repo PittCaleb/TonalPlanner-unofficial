@@ -59,7 +59,7 @@ def local_datetime(activity: Dict[str, Any]) -> Optional[datetime]:
 
 
 def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
-    """The catalog fields TonalWeb shows and filters on, for one movement."""
+    """The catalog fields Tonal Planner shows and filters on, for one movement."""
     on_machine = movement.get("onMachineInfo") or {}
     muscles = [m for m in (_clean(x) for x in movement.get("muscleGroups") or []) if m]
     training = [t for t in (_clean(x) for x in movement.get("trainingTypes") or []) if t]

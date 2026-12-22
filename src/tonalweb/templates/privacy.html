@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Privacy & data · TonalWeb (unofficial){% endblock %}
+{% block title %}Privacy & data · Tonal Planner (unofficial){% endblock %}
 {% block content %}
 
 <section class="section">
   <div class="wrap prose">
     <p class="section-kicker">Privacy &amp; data</p>
-    <h1>What TonalWeb keeps (almost nothing)</h1>
+    <h1>What Tonal Planner keeps (almost nothing)</h1>
     <p class="lede">The short version: we never store personal data unless we explicitly ask you first or clearly say
       so, and we never store your password or any token that can sign in to your Tonal account.</p>
 
@@ -16,25 +16,26 @@
       scrambled form of your email.</p>
 
     <h2>Your sign-in session</h2>
-    <p>Tonal answers a successful sign-in with a temporary ID token. TonalWeb asks Tonal for that short-lived token
+    <p>Tonal answers a successful sign-in with a temporary ID token. Tonal Planner asks Tonal for that short-lived token
       only, never the long-lived &ldquo;refresh&rdquo; kind. The token, your Tonal account ID and your first name are
       encrypted into a single cookie that only your browser holds. Scripts on the page can't read it, and it's only
       sent back to this site. The server keeps no copy. The token expires on its own after about an hour, and signing
       out deletes the cookie straight away.</p>
 
     <h2>Your workout data</h2>
-    <p>When you open a page, TonalWeb fetches what that page needs from Tonal, shows it to you, and forgets it.
+    <p>When you open a page, Tonal Planner fetches what that page needs from Tonal, shows it to you, and forgets it.
       Nothing is saved on our server.</p>
     <p>Movement history reads your whole workout history at once, which can take a while. So you don't have to wait
       again for every page, your browser keeps that copy in each tab's own temporary storage (sessionStorage). When you
-      open TonalWeb in another tab, that tab borrows the copy from one you already have open, browser to browser,
+      open Tonal Planner in another tab, that tab borrows the copy from one you already have open, browser to browser,
       instead of reading Tonal again. It never leaves your browser, each tab's copy is erased when you close that tab,
       and signing out erases it from every open tab.</p>
     <p>The custom workout you're building (its name, movements, sets, reps and modes) is kept in your browser's own
-      storage (localStorage), so it's still there after you close the tab. It isn't sent to our server. It stays when
+      storage (localStorage), so it's still there after you close the tab. It goes through our server only when you
+      send it to your Tonal, and only on its way there; it isn't saved on our server. It stays when
       you sign out, so you don't lose your work, and it's kept separately for each Tonal account. Clearing this
       site's data in your browser deletes it, and so does &ldquo;Start over&rdquo; on the builder page.</p>
-    <p>TonalWeb does keep some of Tonal's own catalog: its movement library (names, muscles, descriptions) in
+    <p>Tonal Planner does keep some of Tonal's own catalog: its movement library (names, muscles, descriptions) in
       memory, and the workout, program and coach records it uses to name each workout's program and coach, in memory
       and in a file on our server so a restart doesn't have to look them all up again. These are Tonal's public
       records, the same for everyone: a workout's title, program, week and day, a program's sessions, a coach's name.
@@ -46,14 +47,16 @@
 
     <h2>Things we don't do</h2>
     <ul>
-      <li>No ads, analytics, tracking pixels, or third-party scripts or fonts. Everything is served by TonalWeb
+      <li>No ads, analytics, tracking pixels, or third-party scripts or fonts. Everything is served by Tonal Planner
         itself.</li>
       <li>No selling or sharing of data. There's nothing about you stored to sell.</li>
-      <li>No changes to your Tonal account. TonalWeb currently only reads.</li>
+      <li>No changes to your Tonal account unless you ask. Tonal Planner changes something on your Tonal only when you
+        click a button that says so (send a custom workout, schedule a workout, save changes to a custom, delete
+        customs), and it asks first before overwriting or deleting anything.</li>
     </ul>
 
     <h2>Counting sign-ins</h2>
-    <p>So we can see how much TonalWeb is used, each sign-in adds one row to a small log on our server: the time,
+    <p>So we can see how much Tonal Planner is used, each sign-in adds one row to a small log on our server: the time,
       a scrambled form of the email you signed in with (a SHA-256 hash), and how many workouts your account had. The
       log doesn't contain your email, and the hash can't be turned back into your email address. Your password, name
       and IP address are never in it, and neither is anything about your workouts beyond that one number. It's never
@@ -65,10 +68,10 @@
       your email and password, are never written to those logs.</p>
 
     <h2>Don't want to trust a server at all?</h2>
-    <p>TonalWeb is open source. You can <a href="/#open-source">install it and run it on your own computer</a>, so
+    <p>Tonal Planner is open source. You can <a href="/#open-source">install it and run it on your own computer</a>, so
       your sign-in goes only from your machine to Tonal.</p>
 
-    <p class="fine-print">TonalWeb is an unofficial, independent project and is not affiliated with Tonal.</p>
+    <p class="fine-print">Tonal Planner is an unofficial, independent project and is not affiliated with Tonal.</p>
   </div>
 </section>
 
