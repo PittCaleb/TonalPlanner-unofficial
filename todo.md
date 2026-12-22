@@ -6,8 +6,7 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ### After launch
 
-- **Library database: move off SQLite.** Expected within a couple of days of launch; Caleb has an idea for how.
-  See the MySQL item below.
+- **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
 
 ### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
@@ -28,9 +27,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   (`durationBasedRepGoal` is 0 on every one seen), and what you actually did isn't what Tonal wanted. Caleb will
   note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per
   movement; later, use it in Plan Workout to show a weight for timed sets.
-- **Consider moving the catalog to MySQL on the server.** Look more deeply at whether the workout library should
-  live in the Lightsail server's MySQL instead of SQLite once Tonal Planner is deployed (e.g. to query it alongside other
-  databases there). If so, the README documents how to point Tonal Planner at a database in its config.
 - **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
   your lifts against published worldwide statistical averages rather than against Tonal members.
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
