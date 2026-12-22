@@ -1614,3 +1614,24 @@ def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monke
     page = client.get("/dashboard").text
     assert page.index(">Explore</h2>") < page.index(">Tip jar</h2>")
     assert 'class="btn btn-primary btn-small" href="https://ko-fi.com/example"' in page
+
+
+def test_workout_page_plan_button_goes_to_the_library_plan_or_your_custom(tmp_path, fake_tonal):
+    from tonalweb.app import workout_plan_href
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    with store._connect() as db:
+        db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('lib-1', 'Day 1', 'x', 'x')")
+    back = "?from=workout&activity=a%201"
+    assert workout_plan_href({"workoutId": "lib-1"}, "a 1", store) == "/library/lib-1" + back
+    assert workout_plan_href({"workoutId": "c-9", "source": "Custom"}, "a 1", store) == "/customs/c-9" + back
+    assert workout_plan_href({"workoutId": "gone", "source": "Program"}, "a 1", store) is None   # retired from the library
+    assert workout_plan_href({"workoutId": None}, "a 1", store) is None                          # free lift
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    sign_in(c)
+    page = c.get("/workouts/w-1").text   # the fake workout w-1 was a run of lib-1
+    assert 'href="/library/lib-1?from=workout&amp;activity=w-1"' in page and ">Plan</a>" in page
+    plan = c.get("/library/lib-1?from=workout&activity=w-1").text
+    assert 'href="/workouts/w-1">&larr; Your workout</a>' in plan
+    assert ">Make a custom copy</button>" in plan and ">Edit</button>" not in plan
+    assert ">Edit</button>" in c.get("/customs/c-9").text

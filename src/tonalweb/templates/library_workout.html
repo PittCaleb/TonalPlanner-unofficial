@@ -39,7 +39,8 @@
           <button class="btn btn-ghost btn-small" type="button" id="plan-copy" hidden>Copy image</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-print">Print</button>
           <button class="btn btn-ghost btn-small" type="button" id="plan-edit" disabled
-                  title="Copy this workout into your custom builder to change it and save it as your own">Edit</button>
+                  {% if workout and workout.custom %}title="Open this custom in the builder to change it">Edit</button>
+                  {% else %}title="Copy this workout into your custom builder to change it and save it as your own">Make a custom copy</button>{% endif %}
           {% if workout.custom %}
           <button class="btn btn-danger btn-small" type="button" id="plan-delete" disabled
                   title="Permanently delete this custom from your Tonal account">Delete</button>

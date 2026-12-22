@@ -512,6 +512,16 @@ th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
 .set-table tr:last-child td { border-bottom: none; }
 .set-table tr.set-warmup td { opacity: .5; }
 .set-table .mode { margin-left: 0; margin-right: 3px; }
+.set-table td:nth-child(2) { white-space: nowrap; }   /* "10 / 8" stays on one line */
+.lbl-short { display: none; }
+/* Phones: shorter headers, tighter padding, and columns sized to what's in them, so the six columns fit. */
+@media (max-width: 640px) {
+  .set-table { table-layout: auto; }
+  .set-table th, .set-table td { padding-left: 5px; padding-right: 5px; white-space: nowrap; }
+  .set-table th { letter-spacing: .03em; }
+  .lbl-long { display: none; }
+  .lbl-short { display: inline; }
+}
 .set-table th:first-child { width: 60px; }
 .set-table th:nth-child(4) { width: 22%; padding-left: 28px; }
 .set-table td:nth-child(4) { padding-left: 28px; }
