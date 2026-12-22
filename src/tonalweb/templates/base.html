@@ -34,7 +34,7 @@
           {% set nav_groups = [
                ("History", [("/workouts", "Workouts"), ("/calendar", "Calendar"), ("/programs", "Programs"), ("/coaches", "Coaches")]),
                ("Progress", [("/movements", "Movements"), ("/strength", "Strength"), ("/volume", "Volume"), ("/balance", "Balance")]),
-               ("Plan", [("/library", "Library"), ("/custom", "Custom workout")])] %}
+               ("Plan", [("/library", "Library"), ("/custom", "Custom workout"), ("/about", "About")])] %}
           {% set here = request.url.path %}
           {% macro current(href, here) %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}{% endmacro %}
           <div class="nav-links">

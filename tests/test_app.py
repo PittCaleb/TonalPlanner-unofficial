@@ -925,7 +925,7 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     assert links == ["/workouts", "/movements", "/library",
                      "/workouts", "/calendar", "/programs", "/coaches",
                      "/movements", "/strength", "/volume", "/balance",
-                     "/library", "/custom"]
+                     "/library", "/custom", "/about"]
     assert 'class="nav-group-toggle is-current">Progress' in bar   # Balance is under Progress
     assert bar.count("is-current") == 1
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
