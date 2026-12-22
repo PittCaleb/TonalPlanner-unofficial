@@ -45,6 +45,8 @@ LINKS = {
     "tonalweb_github": "https://github.com/PittCaleb/TonalPlanner-unofficial",
     "tonal_mcp": "https://github.com/JeffOtano/tonal-mcp",
     "jeff": "https://github.com/JeffOtano",
+    # The tip jar page (Ko-fi or Buy Me a Coffee), for help with hosting costs. Empty hides it everywhere.
+    "tip_jar": "https://ko-fi.com/pittcaleb",
 }
 
 SECURITY_HEADERS = {

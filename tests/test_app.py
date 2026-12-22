@@ -925,7 +925,7 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     assert links == ["/workouts", "/movements", "/library",
                      "/workouts", "/calendar", "/programs", "/coaches",
                      "/movements", "/strength", "/volume", "/balance",
-                     "/library", "/custom"]
+                     "/library", "/custom", "/about"]
     assert 'class="nav-group-toggle is-current">Progress' in bar   # Balance is under Progress
     assert bar.count("is-current") == 1
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
@@ -1591,3 +1591,26 @@ def test_behind_a_trusted_proxy_https_requests_pass_the_origin_check():
     proxied = TestClient(ProxyHeadersMiddleware(app, trusted_hosts="*"), base_url="http://tonalplanner.fit")
     proxied.cookies = plain.cookies
     assert proxied.post("/api/customs/delete", json={}, headers=headers).status_code == 400   # past the check
+
+
+def test_tip_jar_shows_only_when_set(client, monkeypatch):
+    from tonalweb import app as app_module
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
+    page = client.get("/about").text
+    assert 'id="tip-jar"' not in page and "Chip in toward hosting" not in page
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
+    for path in ["/about", "/", "/privacy"]:
+        page = client.get(path).text
+        assert '<p class="footer-tip"><a href="https://ko-fi.com/example"' in page   # footer, every page
+    assert 'id="tip-jar"' in client.get("/about").text
+
+
+def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monkeypatch):
+    from tonalweb import app as app_module
+    sign_in(client)
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
+    assert 'class="feature tip-card"' not in client.get("/dashboard").text
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
+    page = client.get("/dashboard").text
+    assert page.index(">Explore</h2>") < page.index(">Tip jar</h2>")
+    assert 'class="btn btn-primary btn-small" href="https://ko-fi.com/example"' in page
