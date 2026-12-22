@@ -124,7 +124,7 @@ p { margin: 0 0 1em; }
 /* A little room between the two pop-out links and the group menus. */
 .nav-pop + .nav-group { margin-left: 8px; }
 /* Narrower: the pop-outs go, then the groups fold into the one Menu. */
-@media (max-width: 960px) {
+@media (max-width: 1040px) {
   .nav-pop { display: none; }
   .nav-pop + .nav-group { margin-left: 0; }
 }
@@ -1237,7 +1237,7 @@ a.up-card:hover { text-decoration: none; border-color: rgba(200, 240, 49, .45); 
 .up-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: #cdd3da; }
 .up-moves { color: var(--muted); padding-top: 4px; }   /* at most 8 names, so no clamp */
 .up-moves b { color: var(--text); font-weight: 600; }
-@media (max-width: 960px) { .up-next-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1040px) { .up-next-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .up-next-grid { grid-template-columns: 1fr; } }
 
 /* Builder: after sending, pick a day to put the custom on the Tonal calendar */

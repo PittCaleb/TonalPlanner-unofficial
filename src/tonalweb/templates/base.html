@@ -28,9 +28,9 @@
       </a>
       <nav class="site-nav" aria-label="Main">
         {% if session %}
-          {# Pages are grouped by what you came to do. Workouts and Library also sit in the bar on their own,
-             as the two things people reach for most: what you did, and what to do next. #}
-          {% set nav_pop = [("/workouts", "Workouts"), ("/library", "Library")] %}
+          {# Pages are grouped by what you came to do. Workouts, Movements and Library also sit in the bar on their own,
+             as the things people reach for most: what you did, how you are getting on, and what to do next. #}
+          {% set nav_pop = [("/workouts", "Workouts"), ("/movements", "Movements"), ("/library", "Library")] %}
           {% set nav_groups = [
                ("History", [("/workouts", "Workouts"), ("/calendar", "Calendar"), ("/programs", "Programs"), ("/coaches", "Coaches")]),
                ("Progress", [("/movements", "Movements"), ("/strength", "Strength"), ("/volume", "Volume"), ("/balance", "Balance")]),

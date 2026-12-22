@@ -919,10 +919,10 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     sign_in(client)
     page = client.get("/balance").text
     bar = page[page.index('<div class="nav-links">'):page.index('<details class="nav-menu"')]
-    assert re.findall(r'class="nav-pop" href="(/[a-z]+)"', bar) == ["/workouts", "/library"]
+    assert re.findall(r'class="nav-pop" href="(/[a-z]+)"', bar) == ["/workouts", "/movements", "/library"]
     assert re.findall(r'class="nav-group-toggle[^"]*">([A-Za-z]+)<', bar) == ["History", "Progress", "Plan"]
     links = re.findall(r'href="(/[a-z]+)"', bar)
-    assert links == ["/workouts", "/library",
+    assert links == ["/workouts", "/movements", "/library",
                      "/workouts", "/calendar", "/programs", "/coaches",
                      "/movements", "/strength", "/volume", "/balance",
                      "/library", "/custom"]
@@ -931,7 +931,7 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
     assert re.findall(r'class="nav-menu-heading">([A-Za-z]+)<', menu) == ["History", "Progress", "Plan"]
     # the menu holds the groups, without the pop-outs; Dashboard heads it, shown only on phones
-    assert re.findall(r'href="(/[a-z]+)"', menu) == ["/dashboard"] + links[2:]
+    assert re.findall(r'href="(/[a-z]+)"', menu) == ["/dashboard"] + links[3:]
     assert page.count('aria-current="page"') == 2                     # Balance, in its group and in the menu
     assert 'href="/balance" aria-current="page"' in page
     assert 'class="nav-cta" href="/dashboard"' in page
