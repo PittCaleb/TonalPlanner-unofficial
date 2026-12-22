@@ -19,7 +19,7 @@
     <p>Tonal answers a successful sign-in with a temporary ID token. Tonal Planner asks Tonal for that short-lived token
       only, never the long-lived &ldquo;refresh&rdquo; kind. The token, your Tonal account ID and your first name are
       encrypted into a single cookie that only your browser holds. Scripts on the page can't read it, and it's only
-      sent back to this site. The server keeps no copy. The token expires on its own after about an hour, and signing
+      sent back to this site. The server keeps no copy. The token expires on its own after a few hours, and signing
       out deletes the cookie straight away.</p>
 
     <h2>Your workout data</h2>
@@ -47,7 +47,7 @@
 
     <h2>Things we don't do</h2>
     <ul>
-      <li>No ads, analytics, tracking pixels, or third-party scripts or fonts. Everything is served by Tonal Planner
+      <li>No ads, tracking pixels, or third-party analytics, scripts or fonts. Everything is served by Tonal Planner
         itself.</li>
       <li>No selling or sharing of data. There's nothing about you stored to sell.</li>
       <li>No changes to your Tonal account unless you ask. Tonal Planner changes something on your Tonal only when you
@@ -63,9 +63,10 @@
       shared or sold.</p>
 
     <h2>Server logs</h2>
-    <p>Like most web servers, ours may record basic request information (the page requested, the time, and the
-      connecting IP address) to keep the site running and to limit repeated sign-in attempts. Form contents, including
-      your email and password, are never written to those logs.</p>
+    <p>Like most web servers, ours records basic request information: the page requested, the time, whether it
+      worked, and the connecting IP address. We use it to keep the site running and to limit repeated sign-in
+      attempts, and we delete it after about a month. Form contents, including your email and password, are never
+      written to those logs.</p>
 
     <h2>Don't want to trust a server at all?</h2>
     <p>Tonal Planner is open source. You can <a href="/#open-source">install it and run it on your own computer</a>, so
