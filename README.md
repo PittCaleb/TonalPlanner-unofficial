@@ -12,6 +12,7 @@ Early preview. After a pass-through sign-in, you get:
 
 - a dashboard of headline stats and milestones
 - your workout history, a page for each workout, and a calendar view
+- export of your history, set by set, as a CSV file for a spreadsheet or an AI assistant
 - every movement you've done, with its history and trends
 - your Strength Score over time, with Tonal's benchmarks
 - your total weight lifted over time, with how long each milestone took and when you'll reach the next

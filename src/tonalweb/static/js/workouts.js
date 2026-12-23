@@ -19,6 +19,7 @@
     rows: document.querySelector("#workouts-table tbody"),
     empty: document.getElementById("table-empty"),
     reload: document.getElementById("reload-history"),
+    exportButton: document.getElementById("export-history"),
     clear: document.getElementById("f-clear")
   };
   var filters = {
@@ -248,9 +249,12 @@
     banner.hidden = false;
   }
 
+  function shownRows() { return data.workouts.map(toRow).filter(matches).sort(compare); }
+
   function render() {
     if (!data) return;
-    var rows = data.workouts.map(toRow).filter(matches).sort(compare);
+    var rows = shownRows();
+    els.exportButton.disabled = !rows.length;
     var fragment = document.createDocumentFragment();
     rows.forEach(function (row) {
       var w = row.workout;
@@ -368,6 +372,9 @@
   }
 
   els.reload.addEventListener("click", function () { start(true); });
+  els.exportButton.addEventListener("click", function () {
+    if (data) window.TonalWebExport.download(data, shownRows().map(function (row) { return row.workout; }));
+  });
   readUrl();
   start(false);
 })();

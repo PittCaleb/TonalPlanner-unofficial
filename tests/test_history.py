@@ -65,6 +65,13 @@ def test_build_movement_history_orders_sessions_and_movements():
     assert alpha["sessions"][1][8] == [[5, 100.0, [], 0.0, 120.0, 0.0]]
 
 
+def test_build_movement_history_says_how_reps_are_counted():
+    catalog = [{"id": "a", "name": "Alpha", "isAlternating": True}, {"id": "b", "name": "Beta", "isTwoSided": True}]
+    by_id = {m["id"]: m for m in build_movement_history([], catalog)["movements"]}
+    assert (by_id["a"]["isAlternating"], by_id["a"]["isTwoSided"]) == (True, False)
+    assert (by_id["b"]["isAlternating"], by_id["b"]["isTwoSided"]) == (False, True)
+
+
 def test_build_movement_history_with_nothing():
     history = build_movement_history([], [])
     assert history["movements"] == []
