@@ -2,6 +2,7 @@
 {% block title %}Workouts · Tonal Planner (unofficial){% endblock %}
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/history-export.js') }}" defer></script>
   <script src="{{ asset('/js/workouts.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -14,7 +15,11 @@
         <h1 class="dash-title">Every workout you've done.</h1>
         <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
       </div>
-      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+      <div class="plan-actions">
+        <button class="btn btn-ghost btn-small" type="button" id="export-history" disabled
+                title="Save the workouts shown as a spreadsheet file (CSV)">Export</button>
+        <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+      </div>
     </div>
 
     <div class="filters filters-compact" role="search" aria-label="Filter workouts">
@@ -57,7 +62,7 @@
       <div class="kpi-grid kpi-grid-wide" id="workout-kpis"></div>
 
       <div class="table-notes table-notes-spaced">
-        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a workout for every block, movement and set; click a program or coach for their page.</p>
+        <p class="table-hint">Click any column header to sort; click it again to flip the order. Click a workout for every block, movement and set; click a program or coach for their page. Export saves the workouts shown, set by set, as a file you can open in a spreadsheet or share with an AI assistant like Claude or ChatGPT.</p>
         <p class="mode-key"><span><span class="delta delta-pr">PR</span>a new best estimated 1RM on a movement</span></p>
       </div>
       <div class="table-wrap" id="table-wrap">

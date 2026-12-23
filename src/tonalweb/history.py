@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 15
+DATA_VERSION = 16
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -374,6 +374,8 @@ def build_movement_history(
     movements = []
     for movement_id in set(catalog_by_id) | set(sessions_by_movement):
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
+        for flag in ("isTwoSided", "isAlternating"):  # how its reps are counted, for the export
+            info[flag] = bool((catalog_by_id.get(movement_id) or {}).get(flag))
         info["sessions"] = sessions_by_movement.get(movement_id, [])
         movements.append(info)
     movements.sort(key=lambda m: (-len(m["sessions"]), m["name"].lower()))
