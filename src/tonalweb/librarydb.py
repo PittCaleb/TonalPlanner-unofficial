@@ -25,10 +25,11 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Union
 
 import requests
 from pytonal_unofficial import TonalApiError, TonalAuthError
@@ -135,7 +136,9 @@ class LibraryStore:
         self._sleep = sleep
         self._sync_lock = threading.Lock()   # one sync at a time
         self._thread: Optional[threading.Thread] = None
-        with self._connect() as db:
+        self.version = 0   # goes up after every change, so a copy made from the library can tell it's out of date
+        self._version_lock = threading.Lock()
+        with self._change() as db:
             # Program records were first saved without their workouts' details (movements, time, level):
             # remap every program once to pick them up.
             if self._meta(db, "program_workout_details") is None:
@@ -151,6 +154,17 @@ class LibraryStore:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
         return db
+
+    @contextmanager
+    def _change(self) -> Iterator[sqlite3.Connection]:
+        """A connection for writing: saves the changes at the end (or none, on an error), then raises `version`."""
+        with self._connect() as db:
+            yield db
+        self._changed()
+
+    def _changed(self) -> None:
+        with self._version_lock:
+            self.version += 1
 
     def _meta(self, db: sqlite3.Connection, key: str) -> Optional[str]:
         row = db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
@@ -229,7 +243,7 @@ class LibraryStore:
 
     def _save_workout_list(self, records: List[Dict[str, Any]], now: str) -> int:
         saved = 0
-        with self._connect() as db:
+        with self._change() as db:
             for r in records:
                 if not isinstance(r, dict) or not r.get("id"):
                     continue
@@ -256,7 +270,7 @@ class LibraryStore:
 
     def _save_coaches(self, records: List[Dict[str, Any]], now: str) -> int:
         saved = 0
-        with self._connect() as db:
+        with self._change() as db:
             for r in records:
                 if not isinstance(r, dict) or not r.get("id"):
                     continue
@@ -273,7 +287,7 @@ class LibraryStore:
 
     def _save_program_list(self, records: List[Dict[str, Any]], now: str) -> int:
         saved = 0
-        with self._connect() as db:
+        with self._change() as db:
             for r in records:
                 if not isinstance(r, dict) or not r.get("id"):
                     continue
@@ -304,7 +318,7 @@ class LibraryStore:
         return [row["id"] for row in rows]
 
     def _save_program_sessions(self, program_id: str, record: Dict[str, Any], now: str) -> None:
-        with self._connect() as db:
+        with self._change() as db:
             published = db.execute("SELECT published_at FROM programs WHERE id = ?", (program_id,)).fetchone()
             for item in record.get("programWorkouts") or []:
                 if not isinstance(item, dict) or not item.get("workoutId"):
@@ -359,7 +373,7 @@ class LibraryStore:
             return []   # Tonal has no such workout; nothing to save
         sets = record.get("sets") if isinstance(record.get("sets"), list) else []
         now = _now()
-        with self._connect() as db:
+        with self._change() as db:
             published = record.get("publishedAt")
             db.execute("""
                 INSERT INTO workouts (id, title, program_id, week, day, coach_id, level, duration, published_at,
@@ -413,7 +427,8 @@ class LibraryStore:
             if self._meta(db, "last_sync_day") == today:
                 return False
             self._set_meta(db, "last_sync_day", today)
-            return True
+        self._changed()   # only when the day was claimed: most sign-ins change nothing
+        return True
 
     def has_unfinished_work(self) -> bool:
         return bool(self._programs_to_map())

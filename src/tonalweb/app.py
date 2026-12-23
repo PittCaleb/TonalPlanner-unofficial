@@ -49,6 +49,10 @@ LINKS = {
     "tip_jar": "https://ko-fi.com/pittcaleb",
 }
 
+# How many people's whole histories are loaded at once; more wait their turn. Each takes a lot of memory while it's
+# read and built, and Python keeps the most it ever needed, so overlapping loads would raise the server's use for good.
+HISTORY_LOADS_AT_ONCE = 2
+
 SECURITY_HEADERS = {
     # Everything is served from this site: no third-party scripts, fonts, analytics or trackers.
     "Content-Security-Policy": (
@@ -357,12 +361,18 @@ def create_app(
             "gender": gender_label(user.get("gender")),
         }
 
+    history_slots = threading.BoundedSemaphore(HISTORY_LOADS_AT_ONCE)
+    history_build_lock = threading.Lock()
+
     @app.get("/api/movement-history")
     def movement_history(request: Request):
         session = current_session(request)
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
+        with history_slots:
+            return load_history(session)
 
+    def load_history(session: Session) -> Response:
         # Each independent read gets its own client (its own connection pool) and they run at once;
         # only the program and coach names wait, since they need the workouts first.
         clients = [client_for(session) for _ in range(5)]
@@ -390,9 +400,12 @@ def create_app(
             for each in clients:
                 each.close()
 
-        history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
-        history["userId"] = session.user_id
-        return history
+        # One build at a time: it's all processor work, so overlapping ones would finish no sooner and need more memory.
+        with history_build_lock:
+            history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
+            history["userId"] = session.user_id
+            # Made into a response here because FastAPI would first copy the whole history, piece by piece.
+            return JSONResponse(history)
 
     @app.get("/workouts", response_class=HTMLResponse)
     def workouts_page(request: Request):
@@ -408,14 +421,25 @@ def create_app(
             return RedirectResponse("/login", status_code=303)
         return render(request, "library.html", session=session)
 
+    library_json: Dict[str, Any] = {"version": None, "body": b""}
+    library_json_lock = threading.Lock()
+
     @app.get("/api/library")
     def library_api(request: Request):
-        """Tonal's whole workout library from the saved copy: no Tonal calls."""
+        """Tonal's whole workout library from the saved copy: no Tonal calls.
+
+        It's about 4 MB and the same for everyone, so it's built once and kept until the library changes.
+        """
         if not current_session(request):
             return JSONResponse({"error": "signed_out"}, status_code=401)
         if not library_db:
             return {"workouts": [], "status": None}
-        return {"workouts": library_db.browse(), "status": library_db.status()}
+        with library_json_lock:
+            version = library_db.version   # read first: a change during the build means building again next time
+            if library_json["version"] != version:
+                body = JSONResponse({"workouts": library_db.browse(), "status": library_db.status()}).body
+                library_json.update(version=version, body=body)
+            return Response(library_json["body"], media_type="application/json")
 
     @app.get("/api/library-movement-counts")
     def library_movement_counts_api(request: Request):

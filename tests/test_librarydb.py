@@ -208,3 +208,22 @@ def test_programs_mapped_before_details_were_kept_are_remapped_once(tmp_path):
     again = LibraryStore(path, sleep=lambda s: None)
     again.sync_map(FakeClient(), lists=False)
     assert not LibraryStore(path).has_unfinished_work()
+
+
+def test_version_goes_up_only_when_the_library_changes(store):
+    client = FakeClient()
+    before = store.version
+    assert store.claim_today()
+    claimed = store.version
+    assert claimed > before
+    assert not store.claim_today()   # a later sign-in the same day changes nothing
+    store.browse(), store.status(), store.workout("w1"), store.has_unfinished_work()
+    assert store.version == claimed
+    store.sync_map(client)
+    mapped = store.version
+    assert mapped > claimed
+    store.sets_for(client, "w1")
+    fetched = store.version
+    assert fetched > mapped
+    store.sets_for(client, "w1")     # the saved copy: nothing new
+    assert store.version == fetched
