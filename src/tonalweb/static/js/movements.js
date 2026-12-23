@@ -17,6 +17,9 @@
     body: document.querySelector("#movements-table tbody"),
     empty: document.getElementById("table-empty"),
     reload: document.getElementById("reload-history"),
+    exportButton: document.getElementById("export-history"),
+    exportInfo: document.getElementById("export-info"),
+    exportDialog: document.getElementById("export-dialog"),
     clear: document.getElementById("f-clear")
   };
   var filters = {
@@ -175,10 +178,14 @@
     td.appendChild(link);
   }
 
+  function shownRows(start) {
+    return data.movements.map(function (m) { return summarize(m, start); }).filter(matches).sort(compare);
+  }
+
   function render() {
     if (!data) return;
-    var start = H.windowStart(filters.w.value);
-    var rows = data.movements.map(function (m) { return summarize(m, start); }).filter(matches).sort(compare);
+    var rows = shownRows(H.windowStart(filters.w.value));
+    els.exportButton.disabled = !rows.length;
 
     var fragment = document.createDocumentFragment();
     rows.forEach(function (row) {
@@ -285,6 +292,15 @@
   }
 
   els.reload.addEventListener("click", function () { start(true); });
+  els.exportButton.addEventListener("click", function () {
+    if (!data) return;
+    var from = H.windowStart(filters.w.value);
+    window.TonalWebExport.movements(data, shownRows(from).map(function (row) { return row.movement; }), from);
+  });
+  els.exportInfo.addEventListener("click", function () { if (!els.exportDialog.open) els.exportDialog.showModal(); });
+  els.exportDialog.addEventListener("click", function (event) {
+    if (event.target === els.exportDialog || event.target.closest("[data-close]")) els.exportDialog.close();
+  });
   setupHeaders();
   readUrl();
   loadLibraryCounts();

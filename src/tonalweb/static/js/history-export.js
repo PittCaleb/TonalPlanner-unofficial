@@ -1,5 +1,5 @@
-// Turns the workout history already in this browser into a CSV file, one row per set. Nothing is sent anywhere:
-// the file is built here and saved straight to the user's downloads.
+// Turns the workout history already in this browser into CSV files: workouts with one row per set, or movements with
+// one row each. Nothing is sent anywhere: the file is built here and saved straight to the user's downloads.
 (function () {
   "use strict";
 
@@ -22,6 +22,10 @@
     return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
   }
 
+  function csv(lines) {
+    return lines.map(function (line) { return line.map(field).join(","); }).join("\r\n") + "\r\n";
+  }
+
   function named(codes, names) {
     return codes.filter(function (c) { return names[c]; }).map(function (c) { return names[c]; }).join(" + ");
   }
@@ -30,7 +34,7 @@
   // dialed in, as Tonal shows it. Reps are per side for one-sided and alternating movements; Tonal logs an alternating
   // movement's two sides together, so those are halved.
   function setFields(set, number, movement, isPr) {
-    var weight = set[5] || Math.max(0, Math.round((set[1] - set[3]) * 10) / 10);
+    var weight = weightOf(set);
     var reps = movement.isAlternating ? Math.round(set[0] / 2) : set[0];
     return [number, reps || "", reps && (movement.isAlternating || movement.isTwoSided) ? "Yes" : "", weight || "",
       named(set[2], SET_TYPES) || "Working", named(set[2], MODES), set[4] || "", isPr ? "Yes" : ""];
@@ -56,21 +60,81 @@
       // A workout with no sets logged still happened, so it keeps a row.
       if (lines.length === before) lines.push(start.concat(new Array(COLUMNS.length - start.length).fill("")));
     });
-    return lines.map(function (line) { return line.map(field).join(","); }).join("\r\n") + "\r\n";
+    return csv(lines);
   }
 
-  function download(data, workouts) {
+  // ---- Movements: one row each, with the last time it was done and the best estimated 1RM ----
+
+  var MOVEMENT_COLUMNS = ["Movement", "Body region", "Push / pull", "Arm angle", "Accessory", "Muscles",
+    "Reps are per side", "Sessions", "Total volume (lbs)", "First done",
+    "Last done", "Last weight (lbs)", "Last reps", "Last weight mode", "Last est. 1RM (lbs)",
+    "Best est. 1RM (lbs)", "Best 1RM date", "Best 1RM weight (lbs)", "Best 1RM reps", "Best 1RM weight mode",
+    "Best 1RM, last 90 days", "Best 1RM, 90 days before that"];
+
+  function weightOf(set) { return set[5] || Math.max(0, Math.round((set[1] - set[3]) * 10) / 10); }
+
+  // The set that stands for a session: its best 1RM, or its heaviest when Tonal gave none. Warm-ups and drop sets
+  // are passed over, as they are for every 1RM in the app, unless there was nothing else.
+  function topSet(session) {
+    var working = session.setList.filter(function (set) { return !named(set[2], SET_TYPES); });
+    return (working.length ? working : session.setList).reduce(function (best, set) {
+      if (!best) return set;
+      return set[4] > best[4] || (set[4] === best[4] && weightOf(set) > weightOf(best)) ? set : best;
+    }, null);
+  }
+
+  // [weight, reps, weight mode] of a set; no mode when there was no weight to have one.
+  function liftFields(set, movement) {
+    if (!set) return ["", "", ""];
+    var weight = weightOf(set);
+    return [weight || "", (movement.isAlternating ? Math.round(set[0] / 2) : set[0]) || "",
+      weight ? named(set[2], MODES) || "Standard" : ""];
+  }
+
+  // Best 1RM from one day up to (not including) another. Recovery workouts are light on purpose, so they're left
+  // out here as they are from the app's strength trends.
+  function bestBetween(sessions, from, to) {
+    return sessions.reduce(function (best, s) {
+      return s.date >= from && (!to || s.date < to) && !s.recovery ? Math.max(best, s.best1rm || 0) : best;
+    }, 0);
+  }
+
+  function movementsCsv(data, movements, start) {
+    var recent = H.windowStart(90), earlier = H.windowStart(180);
+    var lines = [MOVEMENT_COLUMNS];
+    movements.forEach(function (m) {
+      var all = H.sessionsOf(m, data.sessionColumns);  // oldest first
+      var sessions = all.filter(function (s) { return !start || s.date >= start; });
+      var last = sessions[sessions.length - 1], best = null, volume = 0;
+      sessions.forEach(function (s) {
+        volume += s.volume || 0;
+        if (s.best1rm > 0 && (!best || s.best1rm > best.best1rm)) best = s;
+      });
+      lines.push([m.name, m.bodyRegion, m.pushPull, m.armAngle, m.accessory, m.muscleGroups.join(", "),
+        m.isAlternating || m.isTwoSided ? "Yes" : "", sessions.length, volume || "", last ? sessions[0].date : "",
+        last ? last.date : ""].concat(
+        liftFields(last && topSet(last), m), [last && last.best1rm || ""],
+        best ? [best.best1rm, best.date] : ["", ""], liftFields(best && topSet(best), m),
+        [bestBetween(all, recent) || "", bestBetween(all, earlier, recent) || ""]));
+    });
+    return csv(lines);
+  }
+
+  function save(name, text) {
     // The leading mark tells Excel the file is UTF-8, so accented names come through.
-    var blob = new Blob(["\ufeff" + toCsv(data, workouts)], { type: "text/csv;charset=utf-8" });
+    var blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
     var today = new Date();
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "tonal-workouts-" + today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") +
+    a.download = name + "-" + today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") +
       "-" + String(today.getDate()).padStart(2, "0") + ".csv";
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  window.TonalWebExport = { toCsv: toCsv, download: download };
+  window.TonalWebExport = {
+    workouts: function (data, workouts) { save("tonal-workouts", toCsv(data, workouts)); },
+    movements: function (data, movements, start) { save("tonal-movements", movementsCsv(data, movements, start)); }
+  };
 })();

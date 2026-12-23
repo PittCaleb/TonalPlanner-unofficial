@@ -2,6 +2,7 @@
 {% block title %}Movement history · Tonal Planner (unofficial){% endblock %}
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/history-export.js') }}" defer></script>
   <script src="{{ asset('/js/movements.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -14,7 +15,13 @@
         <h1 class="dash-title">Every movement, every session.</h1>
         <p class="muted" id="history-summary">Loading your workouts from Tonal&hellip;</p>
       </div>
-      <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+      <div class="plan-actions">
+        <button class="info-btn" type="button" id="export-info" aria-haspopup="dialog"
+                aria-label="What's in the export" title="What's in the export">i</button>
+        <button class="btn btn-ghost btn-small" type="button" id="export-history" disabled
+                title="Save the movements shown as a spreadsheet file (CSV)">Export</button>
+        <button class="btn btn-ghost btn-small" type="button" id="reload-history">Reload from Tonal</button>
+      </div>
     </div>
 
     <div class="filters" role="search" aria-label="Filter movements">
@@ -80,5 +87,33 @@
     </p>
   </div>
 </section>
+
+<dialog class="tw-dialog tw-dialog-mid" id="export-dialog" aria-labelledby="export-title">
+  <div class="tw-dialog-head">
+    <h2 id="export-title">What's in the export</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  <div class="tw-dialog-body modes-guide">
+    <p>Export saves a spreadsheet file (CSV) with <strong>one row per movement</strong>, not every set you've done.
+      It's short enough to share with an AI assistant like Claude or ChatGPT. Each row has:</p>
+    <ul>
+      <li><strong>The last time you did it</strong>: the date, plus the weight, reps, weight mode and estimated 1RM
+        of your best set that day.</li>
+      <li><strong>Your best time</strong>: your highest estimated 1RM and its date, plus the weight, reps and weight
+        mode of the set that earned it.</li>
+      <li><strong>Your trend</strong>: your best 1RM in the last 90 days, and in the 90 days before that. Recovery
+        workouts are left out of these two.</li>
+      <li>How many sessions you've done, your total volume, and the first time you did it.</li>
+    </ul>
+    <p>Warm-ups and drop sets don't count toward a 1RM. Weights are what you dialed in, without what a mode like
+      Eccentric or Chains adds.</p>
+    <p><strong>Want movements you haven't done too?</strong> Set the <strong>Show</strong> filter to
+      <strong>Whole movement library</strong> before you export. Those rows have the movement's details and 0
+      sessions.</p>
+    <p>The export follows your filters. With <strong>When</strong> set to the last 90 days, for example, your last
+      and best times come from those 90 days only.</p>
+    <p>For every set of every workout, use Export on the <a href="/workouts">Workouts page</a>.</p>
+  </div>
+</dialog>
 
 {% endblock %}

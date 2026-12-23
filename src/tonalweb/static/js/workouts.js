@@ -373,7 +373,7 @@
 
   els.reload.addEventListener("click", function () { start(true); });
   els.exportButton.addEventListener("click", function () {
-    if (data) window.TonalWebExport.download(data, shownRows().map(function (row) { return row.workout; }));
+    if (data) window.TonalWebExport.workouts(data, shownRows().map(function (row) { return row.workout; }));
   });
   readUrl();
   start(false);
