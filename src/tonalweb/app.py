@@ -22,14 +22,15 @@ from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build
 from . import __version__
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
-from .librarydb import LibraryStore, default_library_db_path
+from .database import DatabaseUnavailable
+from .librarydb import LibraryStore, default_library_database
 from .plan import plan_blocks
 from .upnext import planned_workouts
 from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
                       workout_detail)
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
-from .usage import UsageLog, default_usage_path
+from .usage import UsageLog, default_usage_database
 from .strength_score import (HISTORY_COLUMNS, gender_label, shape_current, shape_distribution,
                              shape_history)
 
@@ -118,10 +119,21 @@ def create_app(
     tonal_client_id = client_id if client_id is not None else os.getenv("TONAL_CLIENT_ID")
     catalog = catalog or CatalogCache()
     library = library or WorkoutLibrary(path=default_library_path())
-    if usage is None and default_usage_path():
-        usage = UsageLog(default_usage_path())
-    if library_db is None and default_library_db_path():
-        library_db = LibraryStore(default_library_db_path())
+    if usage is None:
+        usage_database = default_usage_database()
+        usage = UsageLog(usage_database) if usage_database else None
+    if library_db is None:
+        library_database = default_library_database()
+        library_db = LibraryStore(library_database) if library_database else None
+
+    @app.exception_handler(DatabaseUnavailable)
+    def database_unavailable(request: Request, error: DatabaseUnavailable):
+        """Pages that need the saved library say so; everything read live from Tonal carries on without it."""
+        logger.warning("%s", error)
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"error": "library_unavailable"}, status_code=503)
+        return PlainTextResponse("The workout library isn't available right now. Please try again in a few minutes.",
+                                 status_code=503)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -234,7 +246,10 @@ def create_app(
             background.add_task(log_sign_in, session, email)
         if library_db:
             # The day's first sign-in lends its session to refreshing the shared workout library.
-            library_db.daily_sync(lambda: client_for(session))
+            try:
+                library_db.daily_sync(lambda: client_for(session))
+            except DatabaseUnavailable as error:
+                logger.warning("Signed in without refreshing the library: %s", error)
         return response
 
     def log_sign_in(session: Session, email: str) -> None:
@@ -859,7 +874,11 @@ def create_app(
                 logger.warning("Up next could not read the calendar: %s", type(error).__name__)
                 return JSONResponse({"error": "calendar"}, status_code=502)
             planned = planned_workouts(calendar, start.isoformat(), limit=UP_NEXT_COUNT)
-            details = library_db.cards(p["workoutId"] for p in planned) if library_db else {}
+            try:
+                details = library_db.cards(p["workoutId"] for p in planned) if library_db else {}
+            except DatabaseUnavailable as error:
+                logger.warning("Up next is shown without library details: %s", error)
+                details = {}
             for item in planned:
                 if item["dailyLift"]:
                     try:
@@ -1166,7 +1185,12 @@ def workout_plan_href(workout: Optional[Dict[str, Any]], activity_id: str, libra
     if not workout_id:
         return None
     back = "?from=workout&activity=" + quote(activity_id, safe="")
-    if library_db and library_db.workout(workout_id):
+    try:
+        in_library = bool(library_db and library_db.workout(workout_id))
+    except DatabaseUnavailable as error:
+        logger.warning("The plan link is left out: %s", error)
+        in_library = False
+    if in_library:
         return "/library/" + quote(workout_id, safe="") + back
     if (workout or {}).get("source") == "Custom":
         return "/customs/" + quote(workout_id, safe="") + back

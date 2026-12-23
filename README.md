@@ -100,6 +100,35 @@ A workout's sets are fetched only when someone opens that workout, then kept. Re
 how much is saved. It's a single SQLite file, so to move it to another server, stop Tonal Planner and copy the file.
 `TONALWEB_DATA_DIR=off` turns it off too.
 
+### SQLite or MySQL
+
+The library and the sign-in log are kept in SQLite files unless you say otherwise; there's nothing to set up. To keep
+them in a MySQL database instead (8.0.19 or newer; MariaDB isn't supported):
+
+1. Install the driver: `.venv/bin/pip install -e ".[mysql]"` (the Docker image has it).
+2. Create a database and a user for it. Tonal Planner makes its own tables.
+
+   ```sql
+   CREATE DATABASE tonalplanner;
+   CREATE USER 'tonalplanner'@'%' IDENTIFIED BY '...';
+   GRANT ALL PRIVILEGES ON tonalplanner.* TO 'tonalplanner'@'%';
+   ```
+3. Say where it is, writing special characters in the password as `%XX`, and start with the switch:
+
+   ```bash
+   export TONALWEB_MYSQL_URL="mysql://tonalplanner:PASSWORD@127.0.0.1:3306/tonalplanner"
+   .venv/bin/tonalweb --database mysql           # or --database sqlite to go back to the files
+   ```
+
+`TONALWEB_DATABASE=mysql` does the same as the switch, for Docker; the switch wins if both are set. `tonalweb-library`
+and `tonalweb-usage` follow `TONALWEB_DATABASE` too. The connection isn't encrypted, so keep MySQL on the same machine
+or a private network. If MySQL can't be reached, sign-in and everything read live from Tonal carry on; only the
+library pages wait for it.
+
+To bring your SQLite data along, stop Tonal Planner and run `.venv/bin/tonalweb-copy-to-mysql` before starting on MySQL. It
+checks every row, only reads the files, and won't copy into tables that already have data. The two aren't kept in step
+afterwards: what's saved in one isn't in the other.
+
 `TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out
 whenever the server restarts. In production, run it behind HTTPS (for example Caddy). The cookie is marked `Secure`
 whenever the request arrives over HTTPS.
@@ -129,6 +158,15 @@ fails the same-origin check with a 403.
 
 Tonal is mocked in the tests, so no real account is used. CI runs them on every pull request and comments the
 coverage on the PR.
+
+The database tests run on SQLite, and on MySQL too when there's one to use (CI always does both). Every table in that
+database is dropped, so its name must contain `test`:
+
+```bash
+docker run -d --name tonalplanner-test-mysql -p 127.0.0.1:3307:3306 --tmpfs /var/lib/mysql \
+  -e MYSQL_ROOT_PASSWORD=test-only -e MYSQL_DATABASE=tonalplanner_test mysql:8.4
+TONALWEB_TEST_MYSQL_URL="mysql://root:test-only@127.0.0.1:3307/tonalplanner_test" .venv/bin/pytest
+```
 
 ## Acknowledgments
 

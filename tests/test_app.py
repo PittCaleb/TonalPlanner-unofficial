@@ -1240,9 +1240,8 @@ def test_static_links_carry_a_version_and_static_files_revalidate(client):
     assert response.headers["cache-control"] == "no-cache"
 
 
-def test_library_page_and_api(tmp_path):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_library_page_and_api(library_store):
+    store = library_store
     store.claim_today()   # so signing in doesn't start a sync against the fake client
     with store._connect() as db:
         db.execute("INSERT INTO programs (id, name, published_at, first_seen_at, seen_at) VALUES ('p1', 'Lift', '2026-03-06T14:30:02Z', 'x', 'x')")
@@ -1264,9 +1263,8 @@ def test_library_page_and_api(tmp_path):
     assert 'data-sort="library"' in c.get("/movements").text
 
 
-def test_library_workout_page_and_plan(tmp_path, monkeypatch):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_library_workout_page_and_plan(library_store, monkeypatch):
+    store = library_store
     store.claim_today()
     with store._connect() as db:
         db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
@@ -1292,10 +1290,9 @@ def test_library_workout_page_and_plan(tmp_path, monkeypatch):
     assert c.get("/api/library/w1").status_code == 502
 
 
-def test_up_next_lists_planned_workouts_with_library_details(tmp_path):
+def test_up_next_lists_planned_workouts_with_library_details(library_store):
     import json
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store = library_store
     store.claim_today()
     with store._connect() as db:
         db.execute("INSERT INTO coaches (id, name, first_seen_at, seen_at) VALUES ('c1', 'Pat', 'x', 'x')")
@@ -1383,9 +1380,8 @@ def test_workout_page_offers_to_schedule_it_again(client):
     assert 'data-schedule-workout="lib-1"' in page and "Schedule again" in page and "/js/schedule.js" in page
 
 
-def test_plan_page_back_link_follows_where_you_came_from(tmp_path):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_plan_page_back_link_follows_where_you_came_from(library_store):
+    store = library_store
     store.claim_today()
     with store._connect() as db:
         db.execute("INSERT INTO programs (id, name, first_seen_at, seen_at) VALUES ('p 1', 'Lift & Shift', 'x', 'x')")
@@ -1406,9 +1402,8 @@ DAILY_LIFT = {"id": "dl-1", "type": "DailyLift", "title": "Pat's Daily Lift", "l
                        {"movementId": "m-row", "blockNumber": 1, "round": 1, "prescribedReps": 12}]}
 
 
-def test_daily_lift_is_on_up_next_and_has_a_plan_page(tmp_path):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_daily_lift_is_on_up_next_and_has_a_plan_page(library_store):
+    store = library_store
     FakeTonalClient.library_records = {"dl-1": DAILY_LIFT, "lib-x": {"id": "lib-x", "type": "Custom"}}
     FakeTonalClient.calendar = {"dailySchedules": [
         {"date": "2026-12-21", "recommendationType": "ACTIVE", "tiles": [
@@ -1439,9 +1434,8 @@ def test_daily_lift_is_on_up_next_and_has_a_plan_page(tmp_path):
     assert c.get("/api/daily-lift/dl-2").status_code == 502
 
 
-def test_plan_pages_offer_edit(tmp_path):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_plan_pages_offer_edit(library_store):
+    store = library_store
     with store._connect() as db:
         db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
     c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
@@ -1528,9 +1522,8 @@ def test_delete_removes_only_your_own_custom(client, fake_tonal):
     assert down.status_code == 502 and "Check your Custom Workouts" in down.json()["message"]
 
 
-def test_delete_button_is_only_on_custom_plans(tmp_path):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_delete_button_is_only_on_custom_plans(library_store):
+    store = library_store
     with store._connect() as db:
         db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Push', 'x', 'x')")
     c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
@@ -1619,10 +1612,9 @@ def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monke
     assert 'class="btn btn-primary btn-small" href="https://ko-fi.com/example"' in page
 
 
-def test_workout_page_plan_button_goes_to_the_library_plan_or_your_custom(tmp_path, fake_tonal):
+def test_workout_page_plan_button_goes_to_the_library_plan_or_your_custom(library_store, fake_tonal):
     from tonalweb.app import workout_plan_href
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store = library_store
     with store._connect() as db:
         db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('lib-1', 'Day 1', 'x', 'x')")
     back = "?from=workout&activity=a%201"
@@ -1650,9 +1642,8 @@ def test_icons_are_served_at_the_root(client):
     assert '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' in page
 
 
-def test_library_api_is_built_once_until_the_library_changes(tmp_path, monkeypatch):
-    from tonalweb.librarydb import LibraryStore
-    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def test_library_api_is_built_once_until_the_library_changes(library_store, monkeypatch):
+    store = library_store
     store.claim_today()   # so signing in starts no sync
     store._save_workout_list([{"id": "w1", "title": "Pull"}], "2026-01-01")
     builds = []
@@ -1701,3 +1692,31 @@ def test_history_loads_take_turns_and_free_their_turn_after_an_error(monkeypatch
         codes = list(pool.map(lambda _: c.get("/api/movement-history").status_code, range(3)))
     assert codes == [200, 200, 200]
     assert most[0] == 1
+
+
+def test_a_database_outage_only_takes_the_library_away(monkeypatch, fake_tonal):
+    from contextlib import contextmanager
+    from tonalweb.database import DatabaseUnavailable, SqliteDatabase
+    from tonalweb.librarydb import LibraryStore
+    from tonalweb.usage import UsageLog
+
+    class Down(SqliteDatabase):
+        errors = (DatabaseUnavailable,)
+
+        @contextmanager
+        def connect(self, schema):
+            raise DatabaseUnavailable("MySQL at db:3306/x can't be reached")
+            yield
+    down = Down("unused")
+    app = create_app(secret_key=SECRET, client_id="cid", library_db=LibraryStore(down), usage=UsageLog(down))
+    c = TestClient(app, follow_redirects=False)
+    assert sign_in(c).headers["location"] == "/dashboard"
+    assert c.get("/dashboard").status_code == 200
+    assert c.get("/api/movement-history").status_code == 200
+    assert c.get("/api/up-next").status_code == 200
+    api = c.get("/api/library")
+    assert api.status_code == 503 and api.json() == {"error": "library_unavailable"}
+    page = c.get("/library/w1")
+    assert page.status_code == 503 and "try again" in page.text and "db:3306" not in page.text
+    assert app_module.workout_plan_href({"workoutId": "w1", "source": "Custom"}, "a1", LibraryStore(down)) \
+        == "/customs/w1?from=workout&activity=a1"
