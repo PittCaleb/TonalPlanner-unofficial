@@ -482,6 +482,7 @@ def test_movements_page_renders_the_table_shell(client):
     page = client.get("/movements")
     assert page.status_code == 200
     assert 'id="movements-table"' in page.text
+    assert 'id="export-history"' in page.text and 'id="export-dialog"' in page.text
     assert 'data-user="user-1"' in page.text
     assert 'data-version="16"' in page.text
     assert "never saved on our server" in page.text
