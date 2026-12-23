@@ -6,8 +6,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ### After launch
 
-- **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
-
 - **Remember my history in this browser (after the MySQL move).** Keep the finished history in the browser between
   visits, so signing in again shows it at once and Tonal is asked only for what's new. Wanted most: far fewer Tonal
   calls. Sign-in is still needed every time, and nothing more is kept on our server.

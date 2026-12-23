@@ -1,6 +1,7 @@
 # Tonal Planner (the tonalweb package), as run on the apps server behind Caddy.
 #
 # Data (the shared workout library, the sign-in log and the name cache) lives in /data: mount a volume there.
+# To keep the library and log in MySQL instead, set TONALWEB_DATABASE=mysql and TONALWEB_MYSQL_URL.
 # Settings come from the environment: TONAL_CLIENT_ID and TONALWEB_SECRET_KEY are required. Behind a reverse proxy
 # that only it can reach, also set FORWARDED_ALLOW_IPS (e.g. "*") so the app sees https and marks cookies secure.
 FROM python:3.14-slim
@@ -20,7 +21,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install . \
+RUN pip install ".[mysql]" \
     && useradd --create-home --uid 10001 app \
     && mkdir -p /data/cache \
     && chown -R app /data

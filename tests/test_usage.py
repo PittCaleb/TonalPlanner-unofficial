@@ -6,15 +6,17 @@ from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 from tonalweb.app import create_app
-from tonalweb.usage import UsageLog, default_usage_path
+from tonalweb.database import as_database
+from tonalweb.usage import SCHEMA, UsageLog, default_usage_path
 
 from test_app import PASSWORD, SECRET, sign_in  # noqa: F401  (fixtures and helpers)
 from test_app import fake_tonal  # noqa: F401
 
 
-def rows(path):
-    with sqlite3.connect(path) as db:
-        return db.execute("SELECT signed_in_at, email_hash, workouts FROM sign_ins ORDER BY id").fetchall()
+def rows(database):
+    with as_database(database).connect(SCHEMA) as db:
+        found = db.execute("SELECT signed_in_at, email_hash, workouts FROM sign_ins ORDER BY id").fetchall()
+        return [(r["signed_in_at"], r["email_hash"], r["workouts"]) for r in found]
 
 
 def test_sign_in_is_logged_with_a_hashed_email_and_workout_count_only(tmp_path, fake_tonal):
@@ -33,16 +35,16 @@ def test_sign_in_is_logged_with_a_hashed_email_and_workout_count_only(tmp_path, 
     assert oct(path.stat().st_mode & 0o777) == "0o600"
 
 
-def test_sign_in_is_logged_without_a_count_when_tonal_stats_fail(tmp_path, fake_tonal):
+def test_sign_in_is_logged_without_a_count_when_tonal_stats_fail(usage_database, fake_tonal):
     fake_tonal.stats_error = requests.ConnectionError("down")
-    path = tmp_path / "usage.sqlite3"
+    path = usage_database
     client = TestClient(create_app(secret_key=SECRET, client_id="cid", usage=UsageLog(path)), follow_redirects=False)
     assert sign_in(client).status_code == 303
     assert [r[2] for r in rows(path)] == [None]
 
 
-def test_record_ignores_odd_counts_and_blank_emails(tmp_path):
-    path = tmp_path / "usage.sqlite3"
+def test_record_ignores_odd_counts_and_blank_emails(usage_database):
+    path = usage_database
     log = UsageLog(path)
     log.record("a@example.com", "lots", when=datetime(2026, 12, 19, tzinfo=timezone.utc))
     log.record("b@example.com", True)
@@ -102,3 +104,15 @@ def test_usage_path_can_be_moved_or_turned_off(monkeypatch, tmp_path):
     monkeypatch.delenv("TONALWEB_DATA_DIR")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert default_usage_path() == tmp_path / "xdg" / "tonalweb" / "usage.sqlite3"
+
+
+def test_the_log_counts_people_and_finds_an_email(usage_database):
+    log = UsageLog(usage_database)
+    assert log.summary() == {"people": 0, "sign_ins": 0, "first": None, "last": None}
+    log.record("me@example.com", 5, when=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    log.record("you@example.com", 2, when=datetime(2026, 12, 2, tzinfo=timezone.utc))
+    UsageLog(usage_database).record(" ME@example.com", 9, when=datetime(2026, 12, 19, tzinfo=timezone.utc))
+    assert log.sign_ins_for("me@example.com") == [("2026-12-01T00:00:00+00:00", 5), ("2026-12-19T00:00:00+00:00", 9)]
+    assert log.sign_ins_for("nobody@example.com") == []
+    assert log.summary() == {"people": 2, "sign_ins": 3, "first": "2026-12-01T00:00:00+00:00",
+                             "last": "2026-12-19T00:00:00+00:00"}
