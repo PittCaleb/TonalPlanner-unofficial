@@ -8,7 +8,9 @@ LABEL org.opencontainers.image.source="https://github.com/PittCaleb/TonalPlanner
       org.opencontainers.image.description="Tonal Planner: an unofficial companion for Tonal owners" \
       org.opencontainers.image.licenses="MIT"
 
+# MALLOC_ARENA_MAX: by default each busy thread can get its own pool of memory, and freed memory stays in them.
 ENV PYTHONDONTWRITEBYTECODE=1 \
+    MALLOC_ARENA_MAX=2 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \

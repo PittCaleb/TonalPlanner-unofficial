@@ -1648,3 +1648,56 @@ def test_icons_are_served_at_the_root(client):
     assert client.get("/apple-touch-icon.png").content.startswith(b"\x89PNG")
     page = client.get("/").text
     assert '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' in page
+
+
+def test_library_api_is_built_once_until_the_library_changes(tmp_path, monkeypatch):
+    from tonalweb.librarydb import LibraryStore
+    store = LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+    store.claim_today()   # so signing in starts no sync
+    store._save_workout_list([{"id": "w1", "title": "Pull"}], "2026-01-01")
+    builds = []
+    browse = store.browse
+    monkeypatch.setattr(store, "browse", lambda: builds.append(1) or browse())
+    c = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+    assert c.get("/api/library").status_code == 401
+    sign_in(c)
+    first = c.get("/api/library")
+    assert first.headers["content-type"] == "application/json"
+    assert first.headers["cache-control"] == "no-store"
+    assert [w["title"] for w in first.json()["workouts"]] == ["Pull"]
+    assert c.get("/api/library").json() == first.json()
+    assert len(builds) == 1
+
+    store._save_workout_list([{"id": "w1", "title": "Pull"}, {"id": "w2", "title": "Legs"}], "2026-01-02")
+    changed = c.get("/api/library").json()
+    assert sorted(w["title"] for w in changed["workouts"]) == ["Legs", "Pull"]
+    assert changed["status"]["workouts"] == 2
+    assert len(builds) == 2
+
+
+def test_history_loads_take_turns_and_free_their_turn_after_an_error(monkeypatch, fake_tonal):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.setattr(app_module, "HISTORY_LOADS_AT_ONCE", 1)
+    running, most, lock = [0], [0], threading.Lock()
+
+    def activities(client):
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        time.sleep(0.05)
+        with lock:
+            running[0] -= 1
+        return []
+    app = create_app(secret_key=SECRET, client_id="cid")
+    c = TestClient(app, follow_redirects=False)
+    sign_in(c)
+    fake_tonal.history_error = requests.ConnectionError("down")
+    assert c.get("/api/movement-history").status_code == 502
+    fake_tonal.history_error = None
+    monkeypatch.setattr(app_module, "all_workout_activities", activities)
+    with ThreadPoolExecutor(3) as pool:
+        codes = list(pool.map(lambda _: c.get("/api/movement-history").status_code, range(3)))
+    assert codes == [200, 200, 200]
+    assert most[0] == 1
