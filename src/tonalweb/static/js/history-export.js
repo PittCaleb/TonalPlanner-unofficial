@@ -7,7 +7,8 @@
   if (!H) return;
 
   var COLUMNS = ["Date", "Time", "Workout", "Source", "Program", "Week", "Day", "Coach", "Workout minutes",
-    "Movement", "Body region", "Muscles", "Set", "Reps", "Reps are per side", "Weight (lbs)", "Set type", "Modes",
+    "Movement", "Body region", "Push / pull", "Arm angle", "Accessory", "Muscles",
+    "Set", "Reps", "Reps are per side", "Weight (lbs)", "Set type", "Modes",
     "Est. 1RM (lbs)", "1RM PR in this workout"];
   // Set codes from history.py: warm-up and drop set say what kind of set it was; the rest are weight modes.
   var SET_TYPES = { W: "Warm-up", D: "Drop set" };
@@ -54,7 +55,7 @@
       w.movements.forEach(function (id) {
         var m = movements[id], s = sessions[w.id + "|" + id];
         if (!m || !s) return;
-        var about = [m.name, m.bodyRegion, m.muscleGroups.join(", ")];
+        var about = [m.name, m.bodyRegion, m.pushPull, m.armAngle, m.accessory, m.muscleGroups.join(", ")];
         s.setList.forEach(function (set, i) { lines.push(start.concat(about, setFields(set, i + 1, m, s.pr))); });
       });
       // A workout with no sets logged still happened, so it keeps a row.
