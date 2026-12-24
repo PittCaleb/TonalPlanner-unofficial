@@ -1604,8 +1604,18 @@ def test_tip_jar_shows_only_when_set(client, monkeypatch):
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
     for path in ["/about", "/", "/privacy"]:
         page = client.get(path).text
-        assert '<p class="footer-tip"><a href="https://ko-fi.com/example"' in page   # footer, every page
+        assert '<p class="footer-tip"><a href="/tip"' in page   # footer, every page
     assert 'id="tip-jar"' in client.get("/about").text
+
+
+def test_tip_goes_on_to_the_tip_jar(client, monkeypatch):
+    from tonalweb import app as app_module
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
+    response = client.get("/tip", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (302, "https://ko-fi.com/example")
+    assert response.headers["cache-control"] == "no-store"   # every click has to reach the server to be counted
+    monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
+    assert client.get("/tip", follow_redirects=False).headers["location"] == "/about"
 
 
 def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monkeypatch):
@@ -1616,7 +1626,7 @@ def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monke
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
     page = client.get("/dashboard").text
     assert page.index(">Explore</h2>") < page.index(">Tip jar</h2>")
-    assert 'class="btn btn-primary btn-small" href="https://ko-fi.com/example"' in page
+    assert 'class="btn btn-primary btn-small" href="/tip"' in page
 
 
 def test_workout_page_plan_button_goes_to_the_library_plan_or_your_custom(tmp_path, fake_tonal):
