@@ -165,6 +165,11 @@ def create_app(
     def about(request: Request):
         return render(request, "about.html")
 
+    @app.get("/tip")
+    def tip():
+        """On to the tip jar. The links come through here so the server's access log can count them."""
+        return RedirectResponse(LINKS["tip_jar"] or "/about", status_code=302)
+
     # Browsers and iPhones ask for these at the site's root on their own, whatever the page's <link> tags say.
     icons = HERE / "static" / "icons"
     root_icons = {"/favicon.ico": ("favicon.ico", "image/x-icon"),
