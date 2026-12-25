@@ -272,6 +272,7 @@ def create_app(
         try:
             stats = summarize(client.get_statistics(), client.get_current_streak())
             daily = optional_list(client.get_daily_metrics, "Daily totals", PREDICTION_DAYS)
+            stats["last_volume"] = last_day_volume(daily)
             stats["prediction"] = predict_milestone(stats.get("volume"), daily, date.today())
         except TonalAuthError:
             return signed_out()
@@ -1264,6 +1265,13 @@ def predict_milestone(total_volume: Any, daily: list, today: date, days: int = P
         "more_workouts": math.ceil((target - total_volume) / per_workout) if per_workout else None,
         "volume_per_workout": round(per_workout) if per_workout else None,
     }
+
+
+def last_day_volume(daily: list) -> int:
+    """The volume lifted on the most recent day with any, for the dashboard to count up from the total before it."""
+    lifted = [(str(day.get("date")), day["totalVolume"]) for day in daily
+              if isinstance(day.get("totalVolume"), (int, float)) and day["totalVolume"] > 0]
+    return round(max(lifted)[1]) if lifted else 0
 
 
 def summarize(statistics: Any, streak: Any) -> Dict[str, Any]:

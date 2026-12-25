@@ -34,11 +34,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   for a movement before the workout starts, and if so show it in Plan Workout beside 1RM and Last. Example
   (2026-12-25): Tonal suggested 16 lbs, and was right, on a movement where our 1RM weight was 10 and Last was 6. If there's no such call, look at what could explain the jump (recent strength gains on
   related movements, for one).
-- **Animate the strength score when it changes.** On landing on the dashboard or the Strength page, count each score
-  that changed since the last workout up or down to its new value, one point at a time: green going up, red going
-  down. If it went up, play a short run of happy, rising notes in step with the count. Do this for all four numbers
-  (overall, upper, lower, core). To work out: browsers can block sound until you've clicked on the page, so the
-  notes may not always play on landing; and whether it runs on every visit or once per new workout.
+- **User preferences, if we ever keep them.** First one: whether the scores and weight count up on every load, once per
+  workout, or never. The once-per-workout logic is already there, switched off (`ONCE_PER_WORKOUT` in `count-up.js`).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Getting the word out

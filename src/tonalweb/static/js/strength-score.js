@@ -8,6 +8,7 @@
   var tile = document.getElementById("score-tile");
   if (!page && !tile) return;
 
+  var CountUp = window.TonalWebCountUp;
   var SVG = "http://www.w3.org/2000/svg";
   var DAY = 86400000;
   var CACHE_MS = 15 * 60 * 1000;
@@ -94,22 +95,66 @@
     return b.all || b[data.gender] || null;
   }
 
+  // ---- Counting up to today's scores ----
+
+  // nodes: {series key: {node, value}}. Each score starts from where it was before the last workout.
+  function countItems(nodes, change) {
+    return Object.keys(nodes).filter(function (key) { return change && change.d[key]; }).map(function (key) {
+      return { node: nodes[key].node, from: nodes[key].value - change.d[key], to: nodes[key].value, keepColor: true };
+    });
+  }
+
+  // Scores keep their color whether or not the count plays.
+  function colorScores(nodes, change) {
+    countItems(nodes, change).forEach(function (x) { CountUp.color(x.node, x.to - x.from); });
+  }
+
+  function countScores(user, place, mark, items, target) {
+    if (!items.length || CountUp.alreadyShown(user, place, mark)) return;
+    CountUp.whenSeen(target, function () {
+      CountUp.remember(user, place, mark);
+      CountUp.run(items);
+    });
+  }
+
+  // The dashboard's lifted total counts along with the scores. When the score tile is off screen (phones), or there
+  // are no scores to count, the total goes ahead on its own and the scores wait until you scroll to them.
+  function countDashboard(user, change, nodes) {
+    var items = countItems(nodes || {}, change), mark = change ? change.to.id || change.to.t : "";
+    var total = document.getElementById("kpi-volume"), volume = [];
+    if (total) {
+      var now = Number(total.getAttribute("data-value")), last = Number(total.getAttribute("data-last"));
+      if (now > 0 && last > 0 && last < now) volume.push({ node: total, from: now - last, to: now });
+    }
+    if (CountUp.alreadyShown(user, "dashboard-scores", mark)) items = [];
+    if (volume.length && CountUp.alreadyShown(user, "dashboard-volume", volume[0].to)) volume = [];
+    CountUp.whenSeen(null, function () {
+      var together = items.length > 0 && CountUp.onScreen(tile);
+      if (volume.length) CountUp.remember(user, "dashboard-volume", volume[0].to);
+      if (together) CountUp.remember(user, "dashboard-scores", mark);
+      CountUp.run(together ? volume.concat(items) : volume);
+      if (!together) countScores(user, "dashboard-scores", mark, items, tile);
+    });
+  }
+
   // ---- Dashboard tile ----
 
   function fillTile(data) {
     var entries = entriesOf(data);
     var cur = data.current || {};
     var overall = cur.overall != null ? cur.overall : entries.length ? entries[entries.length - 1].v.overall : null;
-    if (overall == null) return;
-    document.getElementById("tile-overall").textContent = fmt(overall);
+    var change = lastChange(entries), user = tile.getAttribute("data-user");
+    if (overall == null) { countDashboard(user, null); return; }
+    var nodes = { overall: { node: document.getElementById("tile-overall"), value: overall } };
+    nodes.overall.node.textContent = fmt(overall);
     var regions = document.getElementById("tile-regions");
     (cur.regions || []).forEach(function (r) {
       var cell = el("div", "tile-region");
-      cell.appendChild(el("b", null, fmt(r.score)));
+      var score = cell.appendChild(el("b", null, fmt(r.score)));
+      if (r.score != null) nodes[r.key] = { node: score, value: r.score };
       cell.appendChild(el("span", null, r.name));
       regions.appendChild(cell);
     });
-    var change = lastChange(entries);
     var delta = document.getElementById("tile-delta");
     if (change) {
       delta.textContent = signed(change.d.overall) + " last workout";
@@ -118,10 +163,14 @@
     var bench = bestBenchmark(data);
     if (bench && bench.percentile != null) document.getElementById("tile-rank").textContent = "Higher than " + bench.percentile + "% of Tonal members";
     tile.hidden = false;
+    colorScores(nodes, change);
+    countDashboard(user, change, nodes);
   }
 
   if (tile) {
-    load(tile.getAttribute("data-user")).then(fillTile).catch(function () { /* the dashboard is complete without it */ });
+    load(tile.getAttribute("data-user")).then(fillTile, function () {
+      countDashboard(tile.getAttribute("data-user"), null); // no scores: the lifted total still counts
+    });
   }
   if (!page) return;
 
@@ -184,6 +233,7 @@
   function drawTiles() {
     var shown = inRange();
     var change = lastChange(state.entries);
+    var nodes = {};
     els.tiles.replaceChildren();
     SERIES.forEach(function (s) {
       var btn = el("button", "score-tile-btn");
@@ -199,7 +249,8 @@
 
       var values = shown.filter(function (e) { return e.v[s.key] != null; });
       var end = values.length ? values[values.length - 1].v[s.key] : null;
-      btn.appendChild(el("b", "st-value", end != null ? fmt(end) : "\u2014"));
+      var value = btn.appendChild(el("b", "st-value", end != null ? fmt(end) : "\u2014"));
+      if (end != null) nodes[s.key] = { node: value, value: end };
 
       var range = el("span", "st-line");
       if (values.length > 1) {
@@ -236,6 +287,9 @@
     Array.prototype.forEach.call(els.ranges.querySelectorAll("[data-range]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-range") === state.preset ? "true" : "false");
     });
+    // The change is the last workout's, so it only colors the tiles while they show the latest scores.
+    if (shown.length && shown[shown.length - 1] === state.entries[state.entries.length - 1]) colorScores(nodes, change);
+    return nodes;
   }
 
   // ---- Main chart ----
@@ -610,10 +664,12 @@
     applyPreset(state.preset || "365");
     els.body.hidden = false;
     drawBrush();
-    drawTiles();
+    var nodes = drawTiles(), change = lastChange(state.entries);
     drawChart();
     drawFamilies(data.current);
     drawBenchmark();
+    if (change) countScores(page.getAttribute("data-user"), "strength-scores", change.to.id || change.to.t,
+      countItems(nodes, change), els.tiles);
   }
 
   readUrl();

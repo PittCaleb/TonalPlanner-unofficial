@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/calendar.js') }}" defer></script>
+  <script src="{{ asset('/js/count-up.js') }}" defer></script>
   <script src="{{ asset('/js/strength-score.js') }}" defer></script>
   <script src="{{ asset('/js/up-next.js') }}" defer></script>
 {% endblock %}
@@ -28,7 +29,7 @@
         <div class="kpi"><span>Workouts</span><b>{{ "{:,}".format(stats.workouts) if stats.workouts is not none else "—" }}</b></div>
         <div class="kpi"><span>Hours trained</span><b>{{ "{:,}".format(stats.hours) if stats.hours is not none else "—" }}</b>
           {% if stats.avg_minutes is not none %}<small>avg {{ duration(stats.avg_minutes * 60) }} per workout</small>{% endif %}</div>
-        <div class="kpi"><span>Total volume (lbs)</span><b>{{ "{:,}".format(stats.volume) if stats.volume is not none else "—" }}</b>
+        <div class="kpi"><span>Total volume (lbs)</span><b id="kpi-volume" data-value="{{ stats.volume or 0 }}" data-last="{{ stats.last_volume or 0 }}">{{ "{:,}".format(stats.volume) if stats.volume is not none else "—" }}</b>
           {% if stats.avg_volume is not none %}<small>avg {{ "{:,}".format(stats.avg_volume) }} per workout</small>{% endif %}</div>
         <div class="kpi"><span>Weekly streak</span><b>{{ stats.streak_weeks if stats.streak_weeks is not none else "—" }}</b>
           {% if stats.longest_streak_weeks %}<small>best {{ stats.longest_streak_weeks }} weeks</small>{% endif %}</div>
