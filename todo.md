@@ -30,6 +30,10 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
   your lifts against published worldwide statistical averages rather than against Tonal members.
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
+- **Show the weight Tonal will suggest next time.** Find out whether Tonal's API gives the weight it plans to suggest
+  for a movement before the workout starts, and if so show it in Plan Workout beside 1RM and Last. Example
+  (2026-12-25): Tonal suggested 16 lbs, and was right, on a movement where our 1RM weight was 10 and Last was 6. If there's no such call, look at what could explain the jump (recent strength gains on
+  related movements, for one).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Getting the word out

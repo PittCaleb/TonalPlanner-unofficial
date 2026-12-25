@@ -171,6 +171,32 @@ def test_workout_detail_with_no_sets_or_numbers():
     assert detail["regions"][0]["name"] == "Other"
 
 
+def _one_set_with(accessory):
+    catalog = [{"id": "m", "name": "Move", "onMachineInfo": {"accessory": accessory}}]
+    activity = {"id": "w", "beginTime": "2026-12-05T12:00:00Z", "timezone": "UTC", "workoutSetActivity": [
+        {"movementId": "m", "blockNumber": 1, "repetition": 1, "repCount": 6, "totalVolume": 414, "baseWeight": 34.5,
+         "maxWeight": 40.5, "avgWeight": 36, "eccentricWeight": 6, "oneRepMax": 41.6, "eccentric": True}]}
+    return activity, catalog
+
+
+def test_bar_weights_are_the_whole_bars():
+    activity, catalog = _one_set_with("StraightBar")
+    session = build_movement_history([activity], catalog)["movements"][0]["sessions"][0]
+    assert session[5:8] == [414, 69.0, 83.2]  # volume already counts both cables
+    assert session[8] == [[6, 81.0, ["E"], 12.0, 83.2, 69.0]]
+    move = workout_detail(activity, catalog)["blocks"][0]["movements"][0]
+    assert (move["volume"], move["maxWeight"], move["best1rm"]) == (414, 69.0, 83.2)
+    assert (move["sets"][0]["baseWeight"], move["sets"][0]["avgWeight"]) == (69.0, 72.0)
+
+
+def test_handle_and_rope_weights_are_left_as_tonal_reports_them():
+    for accessory in ("Handles", "Rope", None):
+        activity, catalog = _one_set_with(accessory)
+        session = build_movement_history([activity], catalog)["movements"][0]["sessions"][0]
+        assert session[5:8] == [414, 34.5, 41.6]
+        assert workout_detail(activity, catalog)["blocks"][0]["movements"][0]["maxWeight"] == 34.5
+
+
 def test_calories_prefer_tonals_own_estimate():
     assert calories_burned({"calories": [{"algorithm": "Tonal", "caloriesBurned": 223.76}]}) == 224
     assert calories_burned({"calories": [{"algorithm": "AppleWatch", "caloriesBurned": 300},
