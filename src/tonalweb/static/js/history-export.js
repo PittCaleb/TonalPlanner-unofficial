@@ -56,7 +56,7 @@
         var m = movements[id], s = sessions[w.id + "|" + id];
         if (!m || !s) return;
         var about = [m.name, m.bodyRegion, m.pushPull, m.armAngle, m.accessory, m.muscleGroups.join(", ")];
-        s.setList.forEach(function (set, i) { lines.push(start.concat(about, setFields(set, i + 1, m, s.pr))); });
+        s.setList.forEach(function (set, i) { if (H.setDone(set)) lines.push(start.concat(about, setFields(set, i + 1, m, s.pr))); });
       });
       // A workout with no sets logged still happened, so it keeps a row.
       if (lines.length === before) lines.push(start.concat(new Array(COLUMNS.length - start.length).fill("")));

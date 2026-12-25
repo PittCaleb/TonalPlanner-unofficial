@@ -75,7 +75,7 @@
       m.sessions.forEach(function (s) {
         var list = s[cols.setList] || [];
         var sets = list.filter(function (x) { return (x[2] || []).indexOf("W") < 0 && x[0] > 0; }).length;
-        if (!sets && !s[cols.volume]) return;
+        if (!sets && !s[cols.volume] && !list.some(H.setDone)) return; // timed sets have no reps, but were done
         var date = s[cols.date];
         records.push({ date: date, month: date.slice(0, 7), muscles: m.muscleGroups, region: m.bodyRegion,
           pushPull: m.pushPull, sets: sets, volume: s[cols.volume] || 0 });

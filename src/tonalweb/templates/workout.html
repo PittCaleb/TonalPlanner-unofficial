@@ -120,7 +120,7 @@
               </div>
               <dl class="wm-totals">
                 <div><dt>Volume</dt><dd>{{ num(m.volume) }}</dd></div>
-                <div><dt>Reps</dt><dd>{{ m.reps }}</dd></div>
+                <div><dt>Reps</dt><dd>{{ num(m.reps) }}</dd></div>
                 <div><dt>Heaviest</dt><dd>{{ num(m.maxWeight, 1) }}</dd></div>
                 <div><dt>Best 1RM</dt><dd>{{ num(m.best1rm, 1) }}</dd></div>
               </dl>
@@ -134,14 +134,18 @@
               </thead>
               <tbody>
                 {% for s in m.sets %}
+                  {% if not s.done %}
+                  <tr title="Not done"><td>{{ s.number }}</td><td></td><td></td><td></td><td></td><td></td></tr>
+                  {% else %}
                   <tr class="{{ 'set-warmup' if 'W' in s.modes }}">
                     <td>{{ s.number }}</td>
-                    <td class="col-num">{{ s.reps }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% elif s.targetSeconds and not s.reps %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% endif %}</td>
+                    <td class="col-num">{% if not s.reps and s.targetSeconds %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% else %}{{ num(s.reps) }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% endif %}{% endif %}</td>
                     <td class="col-num">{{ num(s.baseWeight or [s.maxWeight - s.extra, 0] | max, 1) }}</td>
                     <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
                     <td class="col-num">{{ num(s.volume) }}</td>
                     <td class="col-num">{{ num(s.oneRepMax, 1) }}</td>
                   </tr>
+                  {% endif %}
                 {% endfor %}
               </tbody>
             </table>

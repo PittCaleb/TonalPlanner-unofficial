@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 17
+DATA_VERSION = 18
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -74,6 +74,8 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
         "muscleGroups": muscles,
         "trainingTypes": training,
         "onMachine": bool(movement.get("onMachine")),
+        # Known to be off the machine, so Tonal can't have measured a weight. False when the catalog doesn't say.
+        "noWeight": movement.get("onMachine") is False,
     }
 
 
@@ -217,6 +219,35 @@ def as_shown_on_tonal(sets: List[Dict[str, Any]], accessory: Optional[str]) -> L
     return sets
 
 
+MEASURED_FIELDS = PER_CABLE_FIELDS + ("volume",)
+
+
+def set_done(performed: Dict[str, Any], no_weight: bool = False) -> bool:
+    """Whether any of the set was done. Tonal keeps a row for skipped sets, with no reps, weight or volume. Off the
+    machine a weight proves nothing (it's a stand-in), but the volume does: Tonal bases it on the time spent."""
+    fields = ("reps", "volume") if no_weight else ("reps", "volume", "baseWeight", "maxWeight")
+    return any(performed[field] > 0 for field in fields)
+
+
+def without_made_up_weight(sets: List[Dict[str, Any]], no_weight: bool) -> List[Dict[str, Any]]:
+    """Clears weights, 1RMs and volume for off-machine movements like burpees. Tonal fills them in with a stand-in
+    (usually 5 lbs, and about 12.4 lbs of volume a second) and mostly leaves them out of its own workout totals."""
+    if no_weight:
+        for s in sets:
+            for field in MEASURED_FIELDS:
+                s[field] = 0.0
+    return sets
+
+
+def real_sets(rows: Iterable[Dict[str, Any]], info: Dict[str, Any], recovery: bool) -> List[Dict[str, Any]]:
+    """A movement's sets in one workout with the numbers to show for them; info is its movement_info."""
+    sets = performed_sets(rows)
+    for s in sets:
+        s["done"] = set_done(s, info["noWeight"])  # before the weights are cleared: a timed set may have nothing else to show for it
+    sets = without_made_up_weight(as_shown_on_tonal(sets, info["accessory"]), info["noWeight"])
+    return mark_recovery(sets, recovery)
+
+
 def dialed_weight(performed: Dict[str, Any]) -> float:
     """The weight dialed in for a set, as Tonal shows it: not counting what Eccentric, Chains or Smart Flex put on
     top. Rows without a base weight fall back to the heaviest weight less that extra."""
@@ -231,9 +262,15 @@ def heaviest(sets: List[Dict[str, Any]]) -> float:
 def set_summary(performed: Dict[str, Any]) -> list:
     """One performed set as [reps, weight, mode codes, extra weight, 1RM, base weight]: the weight is
     the set's heaviest, the extra weight is what eccentric, chains or Smart Flex added on top, the 1RM
-    is Tonal's estimate for the set, and the base weight is the weight that was dialed in."""
-    return [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1),
-            round(performed["oneRepMax"], 1), round(performed["baseWeight"], 1)]
+    is Tonal's estimate for the set, and the base weight is the weight that was dialed in.
+
+    Sets with no reps carry one more value: None if the set wasn't done, or the seconds it was set for (0 if unknown)."""
+    summary = [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1),
+               round(performed["oneRepMax"], 1), round(performed["baseWeight"], 1)]
+    if not performed["reps"]:
+        done = performed.get("done", set_done(performed))
+        summary.append(int(performed["targetSeconds"] or 0) if done else None)
+    return summary
 
 
 def _rows_by_movement(activity: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
@@ -351,8 +388,7 @@ def build_movement_history(
         movement_ids = []
         recovery = is_recovery(activity)
         for movement_id, rows in _rows_by_movement(activity).items():
-            accessory = movement_info(catalog_by_id.get(movement_id) or {})["accessory"]
-            sets = mark_recovery(as_shown_on_tonal(performed_sets(rows), accessory), recovery)
+            sets = real_sets(rows, movement_info(catalog_by_id.get(movement_id) or {}), recovery)
             reps = sum(s["reps"] for s in sets)
             volume = sum(s["volume"] for s in sets)
             best = working_1rm(sets)
@@ -430,10 +466,10 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
     recovery = is_recovery(activity)
     for movement_id, rows in _rows_by_movement(activity).items():
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
-        sets = mark_recovery(as_shown_on_tonal(performed_sets(rows), info["accessory"]), recovery)
+        sets = real_sets(rows, info, recovery)
         for number, s in enumerate(sets, 1):
             s["number"] = number
-        working = [s for s in sets if "W" not in s["modes"]]
+        working = [s for s in sets if "W" not in s["modes"] and s["done"]]
         volume = sum(s["volume"] for s in sets)
         entry = dict(info)
         entry.update(

@@ -137,6 +137,10 @@
     });
   }
 
+  // Sets with no reps carry a 7th value: null when the set wasn't done, else the seconds it was set for (0: unknown).
+  function setDone(set) { return set[0] > 0 || (set[6] !== null && set[6] !== undefined); }
+  function repsText(set) { return set[0] ? String(set[0]) : set[6] ? set[6] + "s" : "timed"; }
+
   function isoDay(date) {
     var m = String(date.getMonth() + 1).padStart(2, "0");
     var d = String(date.getDate()).padStart(2, "0");
@@ -211,6 +215,8 @@
     load: load,
     clearAll: clearAll,
     sessionsOf: sessionsOf,
+    setDone: setDone,
+    repsText: repsText,
     windowStart: windowStart,
     fmtNumber: fmtNumber,
     fmtDate: fmtDate

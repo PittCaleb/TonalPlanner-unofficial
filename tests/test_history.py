@@ -108,7 +108,7 @@ def test_set_summary_lists_modes_in_badge_order():
 
 
 def test_set_summary_handles_missing_fields():
-    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0, 0.0, 0.0]
+    assert set_summary(performed_sets([{}])[0]) == [0, 0.0, [], 0.0, 0.0, 0.0, None]
 
 
 def test_build_movement_history_flags_1rm_prs_and_lists_workouts():
@@ -195,6 +195,31 @@ def test_handle_and_rope_weights_are_left_as_tonal_reports_them():
         session = build_movement_history([activity], catalog)["movements"][0]["sessions"][0]
         assert session[5:8] == [414, 34.5, 41.6]
         assert workout_detail(activity, catalog)["blocks"][0]["movements"][0]["maxWeight"] == 34.5
+
+
+def _timed_burpee(**catalog_fields):
+    row = {"movementId": "b", "blockNumber": 1, "repCount": 0, "prescribedDuration": 25}
+    activity = {"id": "w", "beginTime": "2026-12-05T12:00:00Z", "timezone": "UTC", "workoutSetActivity": [
+        dict(row, repetition=1, totalVolume=309, baseWeight=5, maxWeight=5, oneRepMax=5), dict(row, repetition=2)]}
+    return activity, [dict({"id": "b", "name": "Burpee", "muscleGroups": ["Chest"]}, **catalog_fields)]
+
+
+def test_off_machine_movements_have_no_weight_volume_or_1rm():
+    activity, catalog = _timed_burpee(onMachine=False)
+    history = build_movement_history([activity], catalog)
+    session = history["movements"][0]["sessions"][0]
+    assert session[5:8] == [0, 0.0, 0.0]
+    assert session[8] == [[0, 0.0, [], 0.0, 0.0, 0.0, 25], [0, 0.0, [], 0.0, 0.0, 0.0, None]]  # done, then skipped
+    detail = workout_detail(activity, catalog)
+    assert (detail["volume"], detail["blocks"][0]["volume"], detail["regions"][0]["volume"]) == (0, 0, 0)
+    assert [s["done"] for s in detail["blocks"][0]["movements"][0]["sets"]] == [True, False]
+    assert detail["muscles"] == [("Chest", 1)]  # the skipped set trained nothing
+
+
+def test_weights_stay_when_the_catalog_does_not_say_a_movement_is_off_the_machine():
+    for fields in ({"onMachine": True}, {}):
+        activity, catalog = _timed_burpee(**fields)
+        assert build_movement_history([activity], catalog)["movements"][0]["sessions"][0][5:8] == [309, 5.0, 5.0]
 
 
 def test_calories_prefer_tonals_own_estimate():

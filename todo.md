@@ -8,20 +8,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
 
-### Bugs
-- **Sets that weren't done show as zero reps or "timed".** When no reps were performed, leave the set's cells empty.
-  Example: https://tonalplanner.fit/workouts/2ad98842-292d-4a11-8361-373d79282862, Pullover Crunch sets 2 and 3
-  show "025s" with no weight or volume. The workout page (`workout.html`) prints the 0 right against the target
-  seconds, and the movement page (`movement.js`) says "timed" for any set with no reps. Watch out for timed sets
-  that were done but log no reps (Burpee, just above it: "025s"): keep those and show just "25s", without the 0.
-- **Off-machine movements show weight, volume and a 1RM they don't have.** Burpee in the same workout shows 5.0 lbs,
-  volume 309 a set and a 1RM of 5.0. Tonal's catalog marks it off the machine; the numbers come from Tonal, not our
-  math, and look like a stand-in: 5 lbs, and volume at a fixed rate of about 12.4 lbs a second (247 for 20s, 309
-  for 25s, 371 for 30s). Tonal mostly leaves it out of its own workout total (82 of 104 workouts checked), but we
-  add it to the movement, block, body-area and Balance volumes. Fix: for movements with `onMachine` false, leave
-  weight, volume and 1RM empty and out of our sums, PRs and suggested weights. Check first: a few old off-machine
-  sets have other weights (15-20 lbs), and 20 of those 104 totals matched neither way.
-
 ### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
