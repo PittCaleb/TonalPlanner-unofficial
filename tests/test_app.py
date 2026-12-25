@@ -1711,3 +1711,17 @@ def test_history_loads_take_turns_and_free_their_turn_after_an_error(monkeypatch
         codes = list(pool.map(lambda _: c.get("/api/movement-history").status_code, range(3)))
     assert codes == [200, 200, 200]
     assert most[0] == 1
+
+
+def test_last_day_volume_is_the_latest_day_with_any():
+    days = [{"date": "2026-12-20", "totalVolume": 5000}, {"date": "2026-12-23", "totalVolume": 7000.4},
+            {"date": "2026-12-25", "totalVolume": 0}, {"date": "2026-12-24"}]
+    assert app_module.last_day_volume(days) == 7000
+    assert app_module.last_day_volume([]) == 0
+
+
+def test_dashboard_carries_what_the_count_up_needs(client):
+    client.post("/login", data={"email": "me@example.com", "password": PASSWORD})
+    page = client.get("/dashboard").text
+    assert 'id="kpi-volume" data-value="987654" data-last="9000"' in page
+    assert page.index("count-up.js") < page.index("strength-score.js")

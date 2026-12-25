@@ -733,6 +733,10 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .score-delta-up { color: var(--ok); }
 .score-delta-down { color: var(--accent-2); }
 .score-delta-flat { color: var(--muted); }
+/* A number counting from its value before the last workout; the color fades once it lands. */
+.count-up { font-variant-numeric: tabular-nums; transition: color .6s; }
+.count-up.count-up-rise { color: var(--ok); }
+.count-up.count-up-fall { color: var(--accent-2); }
 .score-chart-wrap { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 0 8px; }
 .score-chart, .score-brush { display: block; width: 100%; height: auto; }
 .score-chart:focus { outline: none; }
