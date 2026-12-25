@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 16
+DATA_VERSION = 17
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -199,6 +199,24 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return list(merged.values())
 
 
+# Tonal reports weight per cable. With handles that's how its screen shows it too (each hand's weight), and rope
+# movements hang from one cable, but the bar hangs from both and the screen shows their total. Checked against 569
+# real bar sets: volume is always 2 x weight x reps, and about half the weights are half pounds (odd totals cut in
+# two), which never happens with handles or the rope. No catalog field says this directly; the accessory does.
+BOTH_CABLES_ACCESSORIES = ("StraightBar",)
+PER_CABLE_FIELDS = ("maxWeight", "avgWeight", "oneRepMax", "baseWeight", "extra")
+
+
+def as_shown_on_tonal(sets: List[Dict[str, Any]], accessory: Optional[str]) -> List[Dict[str, Any]]:
+    """Doubles the weights and 1RMs of bar sets, so they're the whole bar's. Tonal's volume already counts both
+    cables, so it's left alone."""
+    if accessory in BOTH_CABLES_ACCESSORIES:
+        for s in sets:
+            for field in PER_CABLE_FIELDS:
+                s[field] *= 2
+    return sets
+
+
 def dialed_weight(performed: Dict[str, Any]) -> float:
     """The weight dialed in for a set, as Tonal shows it: not counting what Eccentric, Chains or Smart Flex put on
     top. Rows without a base weight fall back to the heaviest weight less that extra."""
@@ -333,7 +351,8 @@ def build_movement_history(
         movement_ids = []
         recovery = is_recovery(activity)
         for movement_id, rows in _rows_by_movement(activity).items():
-            sets = mark_recovery(performed_sets(rows), recovery)
+            accessory = movement_info(catalog_by_id.get(movement_id) or {})["accessory"]
+            sets = mark_recovery(as_shown_on_tonal(performed_sets(rows), accessory), recovery)
             reps = sum(s["reps"] for s in sets)
             volume = sum(s["volume"] for s in sets)
             best = working_1rm(sets)
@@ -411,7 +430,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
     recovery = is_recovery(activity)
     for movement_id, rows in _rows_by_movement(activity).items():
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
-        sets = mark_recovery(performed_sets(rows), recovery)
+        sets = mark_recovery(as_shown_on_tonal(performed_sets(rows), info["accessory"]), recovery)
         for number, s in enumerate(sets, 1):
             s["number"] = number
         working = [s for s in sets if "W" not in s["modes"]]
