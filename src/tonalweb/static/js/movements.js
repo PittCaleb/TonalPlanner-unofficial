@@ -113,7 +113,7 @@
       row.max1rm = Math.max(row.max1rm, s[i1rm] || 0);
       if (!row.lastDate || s[iDate] >= row.lastDate) { row.lastDate = s[iDate]; row.last1rm = s[i1rm] || 0; }
     });
-    if (!row.count) { row.volume = null; row.max1rm = null; }
+    if (!row.count || movement.noWeight) { row.volume = null; row.max1rm = null; }
     return row;
   }
 

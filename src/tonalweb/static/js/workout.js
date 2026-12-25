@@ -38,9 +38,10 @@
   }
 
   function setsText(setList) {
-    return (setList || []).filter(function (s) { return (s[2] || []).indexOf("W") < 0; })
+    return (setList || []).filter(function (s) { return (s[2] || []).indexOf("W") < 0 && H.setDone(s); })
       .map(function (s) {
-        return s[0] + " @ " + Math.round(s[5] || Math.max(0, s[1] - (s[3] || 0)));
+        var weight = Math.round(s[5] || Math.max(0, s[1] - (s[3] || 0)));
+        return H.repsText(s) + (weight ? " @ " + weight : "");
       }).join(", ");
   }
 
@@ -114,6 +115,16 @@
       var compare = section.querySelector(".wm-compare");
       if (at === 0) {
         compare.textContent = "First time you did this movement on Tonal.";
+        compare.hidden = false;
+        return;
+      }
+      if (movement.noWeight) {
+        // Off the machine there's no weight, volume or 1RM to compare.
+        var before = document.createElement("a");
+        before.href = "/workouts/" + encodeURIComponent(sessions[at - 1][idx.activityId]);
+        before.textContent = H.fmtDate(sessions[at - 1][idx.date]);
+        compare.replaceChildren("Off the machine, so there's no weight to compare. Last time, ", before,
+          " · session " + (at + 1) + " of " + sessions.length + ".");
         compare.hidden = false;
         return;
       }

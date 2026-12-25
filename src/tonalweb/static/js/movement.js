@@ -249,7 +249,7 @@
     cards.push(kpi("Last 1RM", last && last.best1rm ? H.fmtNumber(last.best1rm, 1) : "—", lastNote));
     cards.push(kpi("Heaviest weight", heaviest && heaviest.maxWeight ? H.fmtNumber(heaviest.maxWeight, 1) : "—",
       heaviest && heaviest.maxWeight ? H.fmtDate(heaviest.date) : ""));
-    cards.push(kpi("Total volume (lbs)", H.fmtNumber(volume)));
+    cards.push(kpi("Total volume (lbs)", volume ? H.fmtNumber(volume) : "—"));
     cards.push(kpi("Total reps", H.fmtNumber(reps)));
     els.kpis.replaceChildren.apply(els.kpis, cards);
   }
@@ -269,11 +269,12 @@
     var wrap = document.createDocumentFragment();
     if (!Array.isArray(sets)) return wrap;
     sets.forEach(function (set, idx) {
+      if (!H.setDone(set)) return;
       var reps = set[0], weight = baseWeight(set), modes = set[2] || [];
-      if (idx) wrap.appendChild(document.createTextNode(", "));
+      if (wrap.childNodes.length) wrap.appendChild(document.createTextNode(", "));
       var span = document.createElement("span");
       span.className = "set" + (modes.indexOf("W") >= 0 ? " set-warmup" : "");
-      var text = (reps ? reps : "timed") + (weight ? " @ " + Math.round(weight) : "");
+      var text = H.repsText(set) + (weight ? " @ " + Math.round(weight) : "");
       span.appendChild(document.createTextNode(text));
       modes.forEach(function (code) {
         var badge = document.createElement("span");
@@ -281,7 +282,7 @@
         badge.textContent = code;
         span.appendChild(badge);
       });
-      var title = "Set " + (idx + 1) + ": " + (reps ? reps + " reps" : "timed") +
+      var title = "Set " + (idx + 1) + ": " + (reps ? reps + " reps" : H.repsText(set)) +
         (weight ? " at " + H.fmtNumber(weight, 1) + " lbs" : "");
       if (modes.length) title += " · " + modes.map(function (m) { return MODE_NAMES[m] || m; }).join(", ");
       span.title = title;
@@ -324,7 +325,7 @@
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
       if (s === prs.best1rm) tr.className = "row-pr";
-      var volume = withPr(H.fmtNumber(s.volume), s === prs.volume, "Volume PR: your biggest session");
+      var volume = withPr(s.volume ? H.fmtNumber(s.volume) : "—", s === prs.volume, "Volume PR: your biggest session");
       var best = withPr(s.best1rm ? H.fmtNumber(s.best1rm, 1) : "—", s === prs.best1rm, "1RM PR: your best estimated 1RM");
       var dateLink = document.createElement("a");
       dateLink.href = "/workouts/" + encodeURIComponent(s.activityId);
@@ -424,6 +425,10 @@
     allSessions = H.sessionsOf(movement, data.sessionColumns);
     if (window.TonalWebWeightGrid && window.TonalWebWeightGrid.show) window.TonalWebWeightGrid.show(allSessions);
     els.history.hidden = false;
+    // Off the machine there's no weight, volume or 1RM, so those charts would only ever be empty.
+    ["chart-1rm", "chart-volume", "chart-weight"].forEach(function (id) {
+      document.getElementById(id).closest("figure").hidden = !!movement.noWeight;
+    });
     renderAll();
   }).catch(function (error) {
     els.error.textContent = error.message;
