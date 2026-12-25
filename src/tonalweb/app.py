@@ -163,7 +163,7 @@ def create_app(
 
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):
-        return render(request, "about.html")
+        return render(request, "about.html", merged_on=last_merged())
 
     @app.get("/tip")
     def tip():
@@ -1094,6 +1094,15 @@ def _entries(payload: Any) -> list:
     if isinstance(payload, dict):
         payload = payload.get("data") or payload.get("entries") or []
     return [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+
+
+def last_merged() -> str:
+    """When the running version was merged, like "December 25, 2026". Set when the image is built; empty elsewhere."""
+    try:
+        day = date.fromisoformat(os.environ.get("TONALWEB_MERGED_ON", ""))
+    except ValueError:
+        return ""
+    return f"{day:%B} {day.day}, {day.year}"
 
 
 def fetch_pages(fetch_page, page_size: int, workers: int = 6, max_pages: int = 400) -> list:
