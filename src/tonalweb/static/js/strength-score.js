@@ -95,16 +95,21 @@
     return b.all || b[data.gender] || null;
   }
 
-  // ---- Counting up to today's scores, once per workout on each page ----
+  // ---- Counting up to today's scores ----
 
   // nodes: {series key: {node, value}}. Each score starts from where it was before the last workout.
   function countItems(nodes, change) {
     return Object.keys(nodes).filter(function (key) { return change && change.d[key]; }).map(function (key) {
-      return { node: nodes[key].node, from: nodes[key].value - change.d[key], to: nodes[key].value, sound: true };
+      return { node: nodes[key].node, from: nodes[key].value - change.d[key], to: nodes[key].value, keepColor: true };
     });
   }
 
-  function countOnce(user, place, mark, items, target) {
+  // Scores keep their color whether or not the count plays.
+  function colorScores(nodes, change) {
+    countItems(nodes, change).forEach(function (x) { CountUp.color(x.node, x.to - x.from); });
+  }
+
+  function countScores(user, place, mark, items, target) {
     if (!items.length || CountUp.alreadyShown(user, place, mark)) return;
     CountUp.whenSeen(target, function () {
       CountUp.remember(user, place, mark);
@@ -128,7 +133,7 @@
       if (volume.length) CountUp.remember(user, "dashboard-volume", volume[0].to);
       if (together) CountUp.remember(user, "dashboard-scores", mark);
       CountUp.run(together ? volume.concat(items) : volume);
-      if (!together) countOnce(user, "dashboard-scores", mark, items, tile);
+      if (!together) countScores(user, "dashboard-scores", mark, items, tile);
     });
   }
 
@@ -158,6 +163,7 @@
     var bench = bestBenchmark(data);
     if (bench && bench.percentile != null) document.getElementById("tile-rank").textContent = "Higher than " + bench.percentile + "% of Tonal members";
     tile.hidden = false;
+    colorScores(nodes, change);
     countDashboard(user, change, nodes);
   }
 
@@ -281,6 +287,8 @@
     Array.prototype.forEach.call(els.ranges.querySelectorAll("[data-range]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-range") === state.preset ? "true" : "false");
     });
+    // The change is the last workout's, so it only colors the tiles while they show the latest scores.
+    if (shown.length && shown[shown.length - 1] === state.entries[state.entries.length - 1]) colorScores(nodes, change);
     return nodes;
   }
 
@@ -660,7 +668,7 @@
     drawChart();
     drawFamilies(data.current);
     drawBenchmark();
-    if (change) countOnce(page.getAttribute("data-user"), "strength-scores", change.to.id || change.to.t,
+    if (change) countScores(page.getAttribute("data-user"), "strength-scores", change.to.id || change.to.t,
       countItems(nodes, change), els.tiles);
   }
 

@@ -48,6 +48,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   for a movement before the workout starts, and if so show it in Plan Workout beside 1RM and Last. Example
   (2026-12-25): Tonal suggested 16 lbs, and was right, on a movement where our 1RM weight was 10 and Last was 6. If there's no such call, look at what could explain the jump (recent strength gains on
   related movements, for one).
+- **User preferences, if we ever keep them.** First one: whether the scores and weight count up on every load, once per
+  workout, or never. The once-per-workout logic is already there, switched off (`ONCE_PER_WORKOUT` in `count-up.js`).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Getting the word out
