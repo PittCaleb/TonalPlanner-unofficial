@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tonalweb-unofficial"
-version = "0.1.0"
+dynamic = ["version"]
 description = "An unofficial web app for exploring your Tonal training data. Not affiliated with or endorsed by Tonal."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -39,6 +39,9 @@ tonalweb-library = "tonalweb.librarydb:main"
 [project.urls]
 Homepage = "https://github.com/PittCaleb/TonalPlanner-unofficial"
 Issues = "https://github.com/PittCaleb/TonalPlanner-unofficial/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "tonalweb.__version__" }
 
 [tool.setuptools.package-data]
 tonalweb = ["templates/*.html", "static/css/*", "static/js/*", "static/icons/*"]

@@ -25,6 +25,11 @@ RUN pip install . \
     && mkdir -p /data/cache \
     && chown -R app /data
 
+# The date of the merge this image was built from (YYYY-MM-DD), shown on the About page. Last, so it doesn't undo the
+# build cache for the steps above.
+ARG MERGED_ON=""
+ENV TONALWEB_MERGED_ON=$MERGED_ON
+
 USER app
 EXPOSE 8000
 VOLUME ["/data"]

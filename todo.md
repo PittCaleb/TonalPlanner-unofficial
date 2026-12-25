@@ -8,6 +8,42 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
 
+- **Remember my history in this browser (after the MySQL move).** Keep the finished history in the browser between
+  visits, so signing in again shows it at once and Tonal is asked only for what's new. Wanted most: far fewer Tonal
+  calls. Sign-in is still needed every time, and nothing more is kept on our server.
+
+  Decided (2026-12-25): it lives only in that person's own browser, base64-encoded so it isn't readable at a
+  glance, stored under the account so several people can share a machine. The privacy page changes with it.
+
+  How it works today: `history-data.js` keeps the JSON from `/api/movement-history` in `sessionStorage`
+  (`tw-history:<userId>`), shared between open tabs, gone when the last one closes. Big histories may not fit there.
+  Every load reads all activities, summaries, the feed and customs (`load_history` in `app.py`).
+
+  Step 1, save it:
+  - IndexedDB, not `localStorage` (about 5 MB, too small). One record per account: format version, saved time, data.
+    Show the saved copy at once, then refresh in full behind it.
+  - A changed `DATA_VERSION` means a full reload. So does a missing copy: Safari can erase it after about 7 days of
+    use without a visit. Keep a "Reload everything" button.
+  - Sign-out leaves the saved copy, as the custom draft does; "Forget my history on this device" deletes it. Only
+    load the copy that belongs to the signed-in account.
+
+  Step 2, fetch only new workouts:
+  - The server works out the history from every workout at once and keeps nothing, so either it returns just the new
+    sessions and the browser merges them (bests, totals and "last" have to be redone), or the building moves to the
+    browser.
+  - Tonal lists workout activities oldest first, so asking from the saved count onward should return only new ones.
+    Deleted or late-synced workouts shift that: overlap by a page, compare ids and the total, and reload in full on
+    any mismatch.
+  - Summaries, the feed and customs are separate lists; work out what each needs.
+
+  To settle first:
+  - Name the record by email, as suggested, or by Tonal user ID? The ID is already used for the other keys, and an
+    email would be readable by anyone who decodes it. The page could list saved copies by first name instead.
+  - Base64 only hides it from a casual look: anyone using that browser profile can decode it, and it makes the data
+    about a third bigger. The privacy page must not call it encrypted or protected.
+  - The privacy page now promises this will be off unless turned on, tied only to the Tonal account ID, with
+    one-click export and delete. Keep that (a "Remember my history on this device" checkbox) or change the promise.
+
 ### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal

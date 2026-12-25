@@ -1576,6 +1576,15 @@ def test_about_page_has_the_contact_address(client):
     assert 'href="/about"' in footer and 'href="/about#contact"' in footer
 
 
+def test_about_page_shows_the_version_and_when_it_was_merged(client, monkeypatch):
+    from tonalweb import __version__
+    monkeypatch.setenv("TONALWEB_MERGED_ON", "2026-12-05")
+    assert f"Version {__version__}, last updated December 5, 2026." in client.get("/about").text
+    for unset in ["", "not a date"]:
+        monkeypatch.setenv("TONALWEB_MERGED_ON", unset)
+        assert f"Version {__version__}." in client.get("/about").text
+
+
 def test_robots_keeps_crawlers_to_the_public_pages(client):
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
