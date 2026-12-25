@@ -8,6 +8,14 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
 
+### Bugs
+- **Sets that weren't done show as zero reps or "timed".** When no reps were performed, leave the set's cells empty.
+  Example: https://tonalplanner.fit/workouts/2ad98842-292d-4a11-8361-373d79282862, Pullover Crunch sets 2 and 3
+  show "025s" with no weight or volume. The workout page (`workout.html`) prints the 0 right against the target
+  seconds, and the movement page (`movement.js`) says "timed" for any set with no reps. Watch out for real timed
+  sets that log no reps but do have weight and volume (the movement just above it: "025s", 5.0 lbs, volume 309):
+  those were done, so keep them and show just "25s", without the 0.
+
 ### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
