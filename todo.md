@@ -4,10 +4,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ## Tonal Planner
 
-### After launch
-
-- **Migrate from SQLite to MySQL**, and possibly let a single deploy use either, based on config.
-
 ### Ideas
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal

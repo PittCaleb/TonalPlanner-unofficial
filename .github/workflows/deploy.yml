@@ -29,6 +29,19 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      # The database tests run on SQLite and on this MySQL, the version tonalplanner.fit uses.
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test-only
+          MYSQL_DATABASE: tonalplanner_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -ptest-only --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TONALWEB_TEST_MYSQL_URL: mysql://root:test-only@127.0.0.1:3306/tonalplanner_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
