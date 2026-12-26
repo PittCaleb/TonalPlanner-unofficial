@@ -45,6 +45,13 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
     one-click export and delete. Keep that (a "Remember my history on this device" checkbox) or change the promise.
 
 ### Ideas
+- **Report each workout's time under tension and density.** Tonal's app shows both on a finished workout's overview.
+  - Density is volume per minute of the whole workout: 19,545 lbs over 1:58:09 is Tonal's 165 lbs/min. We already have
+    both numbers, so it needs no extra Tonal call.
+  - Time under tension: the workout page already shows `activeDuration` as "active" in small print. Check that it
+    matches the app's number (20:35 on that same workout); if so, label it properly. If not, Tonal's formatted workout
+    summary has a `timeUnderTension`.
+  - Tonal's daily metrics also carry `totalTimeUnderTension` and `density` per day, which could feed a trend chart.
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
   app shows that text **in place of the movement's name** in the workout's block list, and the header caption shows
