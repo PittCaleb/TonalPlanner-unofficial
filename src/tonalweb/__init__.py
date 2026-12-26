@@ -1,3 +1,3 @@
 """TonalPlanner-unofficial: an unofficial web app for exploring your Tonal training data."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.1"
