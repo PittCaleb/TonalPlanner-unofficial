@@ -143,7 +143,7 @@
                     <td class="col-num">{{ num(s.baseWeight or [s.maxWeight - s.extra, 0] | max, 1) }}</td>
                     <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
                     <td class="col-num">{{ num(s.volume) }}</td>
-                    <td class="col-num">{{ num(s.oneRepMax, 1) }}</td>
+                    <td class="col-num">{% if s.missedSwitch %}<span class="muted" title="Left out: Tonal seems to have counted both sides' reps as one side">&mdash;</span>{% else %}{{ num(s.oneRepMax, 1) }}{% endif %}</td>
                   </tr>
                   {% endif %}
                 {% endfor %}

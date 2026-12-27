@@ -138,7 +138,11 @@
             <p>The outlined box is the set the grid starts from: your best set (1RM) or the best set of your last
               workout (Last lift). Use the arrows to set your own Standard weight for 10 reps; every box follows.</p>
             <p>Warm-ups, drop sets and sets of more than 15 reps aren't used to start the grid, since their 1RM isn't
-              meaningful.</p>
+              meaningful. Best 1RM and PRs do count sets of more than 15 reps, so they can be higher.</p>
+            {% if movement.isTwoSided and not movement.isAlternating %}
+              <p>Sometimes Tonal misses the switch between sides and counts both sides' reps as one. A set of more than
+                15 reps on one side only is left out of Best 1RM and PRs.</p>
+            {% endif %}
             <p class="wg-disclaimer">An estimate worked out from your Tonal history, not a figure from Tonal.</p>
           </aside>
         </section>
