@@ -337,3 +337,36 @@ def test_drop_sets_do_not_count_toward_the_1rm_or_prs_but_burnouts_do():
 def test_set_summary_marks_drop_sets_but_not_burnouts():
     performed = performed_sets([{"repCount": 20, "dropSet": True, "burnout": True}])[0]
     assert set_summary(performed)[2] == ["D"]
+
+
+def missed_switch_history(second_side_reps, **catalog):
+    """A normal 10-rep set per side, then a workout with a 20-rep set, with this many reps on its second side."""
+    def activity(day, sides):
+        rows = [{"movementId": "a", "blockNumber": 1, "repetition": 1, "sideNumber": n, "repCount": reps,
+                 "baseWeight": 39, "maxWeight": 39, "oneRepMax": orm, "totalVolume": 39 * reps}
+                for n, (reps, orm) in enumerate(sides, 1)]
+        return {"id": day, "beginTime": f"2026-03-{day}T12:00:00Z", "timezone": "UTC", "workoutSetActivity": rows}
+    long_set = [(20, 67.5)] + ([] if second_side_reps is None else [(second_side_reps, 60)])
+    movement = {"id": "a", "name": "Alpha", **catalog}
+    second = activity("09", long_set)
+    history = build_movement_history([activity("02", [(10, 51.9), (10, 51.9)]), second], [movement], [])
+    cols = history["sessionColumns"]
+    session = history["movements"][0]["sessions"][1]
+    return [session[cols.index(c)] for c in ("best1rm", "pr", "reps", "volume")], workout_detail(second, [movement])
+
+
+def test_a_long_set_on_one_side_only_does_not_count_toward_the_1rm_or_prs():
+    for second_side in (None, 0):  # no row for the other side, or an empty one
+        row, detail = missed_switch_history(second_side, isTwoSided=True)
+        assert row == [0, False, 20, 780]  # the reps and volume stay as Tonal logged them
+        move = detail["blocks"][0]["movements"][0]
+        assert (move["best1rm"], move["sets"][0]["modes"], detail["hasMissedSwitch"]) == (0, ["ERR"], True)
+        assert move["sets"][0]["tonalOneRepMax"] == 67.5  # shown in parentheses on the workout page
+
+
+def test_real_long_sets_still_count_toward_the_1rm_and_prs():
+    row, detail = missed_switch_history(20, isTwoSided=True)
+    assert row == [67.5, True, 20, 1560]
+    assert detail["hasMissedSwitch"] is False
+    assert missed_switch_history(None)[0][:2] == [67.5, True]  # both arms together
+    assert missed_switch_history(None, isTwoSided=True, isAlternating=True)[0][:2] == [67.5, True]

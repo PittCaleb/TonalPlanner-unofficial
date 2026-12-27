@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 18
+DATA_VERSION = 20
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -76,6 +76,9 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
         "onMachine": bool(movement.get("onMachine")),
         # Known to be off the machine, so Tonal can't have measured a weight. False when the catalog doesn't say.
         "noWeight": movement.get("onMachine") is False,
+        # How its reps are counted.
+        "isTwoSided": bool(movement.get("isTwoSided")),
+        "isAlternating": bool(movement.get("isAlternating")),
     }
 
 
@@ -89,8 +92,6 @@ def builder_movement(movement: Dict[str, Any]) -> Dict[str, Any]:
     else:
         disabled = list(MODE_FLAGS)  # off the machine: no weight or assistance modes at all
     info.update(
-        isTwoSided=bool(movement.get("isTwoSided")),
-        isAlternating=bool(movement.get("isAlternating")),
         countReps=movement.get("countReps") is not False,
         bench="Bench" in off_machine,
         offMachine=off_machine,
@@ -118,8 +119,6 @@ def movement_details(movement: Dict[str, Any]) -> Dict[str, Any]:
         descriptionHow=_clean(movement.get("descriptionHow")),
         descriptionWhy=_clean(movement.get("descriptionWhy")),
         skillLevel=movement.get("skillLevel") if isinstance(movement.get("skillLevel"), (int, float)) else None,
-        isTwoSided=bool(movement.get("isTwoSided")),
-        isAlternating=bool(movement.get("isAlternating")),
         countReps=movement.get("countReps") is not False,
     )
     return details
@@ -187,6 +186,7 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "modes": modes,
                 "extra": extra,
                 "sides": 1,
+                "sidesDone": int(_number(row.get("repCount")) > 0),
             }
             continue
         current["reps"] = max(current["reps"], int(_number(row.get("repCount"))))
@@ -198,6 +198,7 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         current["modes"] = [code for _, code in SET_MODES if code in current["modes"] or code in modes]
         current["extra"] = max(current["extra"], extra)
         current["sides"] += 1
+        current["sidesDone"] += int(_number(row.get("repCount")) > 0)
     return list(merged.values())
 
 
@@ -239,12 +240,32 @@ def without_made_up_weight(sets: List[Dict[str, Any]], no_weight: bool) -> List[
     return sets
 
 
+# When Tonal misses the switch to the other side, it logs both sides' reps as one long side (10 + 10 becomes 20) and
+# works out a 1RM from all of them. A set over this many reps with nothing on the other side is taken for one of those.
+# Shorter one-sided sets are kept, since they could be real; long sets with reps on both sides are real and still count.
+MISSED_SWITCH_REPS = 15
+MISSED_SWITCH = "ERR"  # the badge code for these sets
+
+
+def without_missed_switch_1rm(sets: List[Dict[str, Any]], info: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Marks sets where Tonal seems to have counted both sides as one, and clears their 1RM. Tonal's own figure
+    is kept aside for the workout page: Tonal still goes by it, so it's the number to beat there."""
+    one_side_at_a_time = info["isTwoSided"] and not info["isAlternating"]
+    for s in sets:
+        if one_side_at_a_time and s["sidesDone"] == 1 and s["reps"] > MISSED_SWITCH_REPS:
+            s["modes"].append(MISSED_SWITCH)
+            s["tonalOneRepMax"] = s["oneRepMax"]
+            s["oneRepMax"] = 0.0
+    return sets
+
+
 def real_sets(rows: Iterable[Dict[str, Any]], info: Dict[str, Any], recovery: bool) -> List[Dict[str, Any]]:
     """A movement's sets in one workout with the numbers to show for them; info is its movement_info."""
     sets = performed_sets(rows)
     for s in sets:
         s["done"] = set_done(s, info["noWeight"])  # before the weights are cleared: a timed set may have nothing else to show for it
     sets = without_made_up_weight(as_shown_on_tonal(sets, info["accessory"]), info["noWeight"])
+    sets = without_missed_switch_1rm(sets, info)
     return mark_recovery(sets, recovery)
 
 
@@ -429,8 +450,6 @@ def build_movement_history(
     movements = []
     for movement_id in set(catalog_by_id) | set(sessions_by_movement):
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
-        for flag in ("isTwoSided", "isAlternating"):  # how its reps are counted, for the export
-            info[flag] = bool((catalog_by_id.get(movement_id) or {}).get(flag))
         info["sessions"] = sessions_by_movement.get(movement_id, [])
         movements.append(info)
     movements.sort(key=lambda m: (-len(m["sessions"]), m["name"].lower()))
@@ -516,6 +535,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         "percentCompleted": _optional_number(activity.get("percentCompleted")),
         "calories": calories_burned(activity),
         "recovery": recovery,
+        "hasMissedSwitch": any(MISSED_SWITCH in s["modes"] for b in blocks for m in b["movements"] for s in m["sets"]),
         "volume": volume_total,
         "sets": total_sets,
         "reps": total_reps,

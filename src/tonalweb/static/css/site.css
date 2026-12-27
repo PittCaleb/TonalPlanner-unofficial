@@ -382,6 +382,7 @@ tr.is-picked td { background: rgba(255, 107, 107, .07); }
 .mode-c { color: #8cc4ff; border-color: rgba(106, 168, 255, .6); background: rgba(106, 168, 255, .12); }
 .mode-d { color: #d6b8ff; border-color: rgba(180, 140, 255, .55); background: rgba(180, 140, 255, .12); }
 .mode-w { color: var(--muted); border-color: var(--line); }
+.mode-err { color: #fff; border-color: #e5383b; background: #c1121f; }
 /* Recovery mode: deliberately weak, since these sets don't count toward strength */
 .mode-r { color: #7d8794; border-color: #3a414d; border-style: dashed; background: transparent; opacity: .8; }
 .tag-recovery { color: #7d8794; border: 1px dashed #3a414d; background: transparent; }
@@ -392,7 +393,8 @@ tr.is-picked td { background: rgba(255, 107, 107, .07); }
 .table-notes .table-hint { margin: 0; }
 .mode-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: .8rem; color: var(--muted); }
 .mode-key > span { display: inline-flex; align-items: center; gap: 5px; }
-.mode-key .mode { margin-left: 0; }
+.mode-key > span[hidden] { display: none; }
+.mode-key .mode { margin-left: 0; flex: none; }
 .data-table th.col-perset {
   font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted); padding: 12px 10px;
