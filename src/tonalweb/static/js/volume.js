@@ -21,6 +21,7 @@
     body: document.getElementById("volume-body"),
     reload: document.getElementById("reload-history"),
     kpis: document.getElementById("volume-kpis"),
+    next: document.getElementById("volume-next"),
     ranges: document.getElementById("volume-ranges"),
     span: document.getElementById("volume-span"),
     chart: document.getElementById("volume-chart"),
@@ -160,6 +161,7 @@
       row.perWorkout = prediction.volume_per_workout;
       row.perWeek = prediction.workouts_per_week;
       row.window = prediction.days;
+      row.remaining = prediction.remaining;
     } else if (prediction) {
       row.window = prediction.days;
     }
@@ -200,9 +202,6 @@
       kpi("Total lifted (lbs)", fmt(total), plural(e.length, "lifting workout", "lifting workouts") + " since " + fmtDate(e[0].t)),
       kpi("This range (lbs)", fmt(rangeVol), shown.length ? plural(shown.length, "workout", "workouts") + " \u00b7 avg " +
         fmt(rangeVol / shown.length) + " each" : "No workouts in this range"),
-      kpi("Next milestone", short(next.target), next.date ? "Projected " + fmtDate(next.date) + " \u00b7 " +
-        (next.daysAway <= 1 ? "any day now" : "in " + plural(next.daysAway, "day", "days")) :
-        fmt(next.remaining) + " lbs to go"),
       kpi("Recent pace (lbs per workout)", next.perWorkout ? fmt(next.perWorkout) : "\u2014", next.perWorkout ? "past " + next.window +
         " days \u00b7 " + next.perWeek + " workouts a week" : "no workouts in the past " + (next.window || 90) + " days")
     );
@@ -212,6 +211,39 @@
     Array.prototype.forEach.call(els.ranges.querySelectorAll("[data-range]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-range") === state.preset ? "true" : "false");
     });
+  }
+
+  // ---- Next milestone: the same card as the dashboard's, from the same projection ----
+
+  function drawNext() {
+    var next = state.next, e = state.entries;
+    var total = state.total != null ? state.total : e[e.length - 1].cum;
+    var when = el("div");
+    when.appendChild(el("p", "section-kicker", "Next milestone \u00b7 " + fmt(next.target) + " lbs"));
+    when.appendChild(el("p", "milestone-date", next.date ? new Date(next.date).toLocaleDateString("en-US",
+      { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "No prediction yet"));
+    when.appendChild(el("p", "milestone-detail", (next.date ? (next.daysAway <= 1 ? "Any day now" : "In " +
+      plural(next.daysAway, "day", "days")) + " \u00b7 " : "") + fmt(next.remaining) + " lbs to go" +
+      (next.moreWorkouts ? ", about " + plural(next.moreWorkouts, "more workout", "more workouts") : "")));
+
+    var floor = next.target - state.step;
+    var done = ((total - floor) / state.step * 100).toFixed(1);
+    var progress = el("div", "milestone-progress");
+    var bar = svgEl("svg", { "class": "milestone-bar", viewBox: "0 0 100 10", preserveAspectRatio: "none", role: "img",
+      "aria-label": done + "% of the way from " + fmt(floor) + " to " + fmt(next.target) + " lbs" }, progress);
+    svgEl("rect", { "class": "split-track", width: 100, height: 10, rx: 5 }, bar);
+    svgEl("rect", { "class": "split-fill", width: Math.max(2, done), height: 10, rx: 5 }, bar);
+    var scale = el("p", "milestone-scale");
+    scale.appendChild(el("span", null, fmt(floor)));
+    scale.appendChild(el("b", null, done + "%"));
+    scale.appendChild(el("span", null, fmt(next.target)));
+    progress.appendChild(scale);
+
+    var note = next.date ? "Based on past " + next.window + " days of activity: " + next.perWeek + " workouts a week" +
+      (next.perWorkout ? ", " + fmt(next.perWorkout) + " lbs per workout on average" : "") + "."
+      : next.window ? "There's no Tonal volume in the past " + next.window + " days to project from."
+      : "Tonal's recent totals couldn't be read just now, so there's no projection.";
+    els.next.replaceChildren(when, progress, el("p", "milestone-note", note));
   }
 
   // ---- Main chart ----
@@ -530,7 +562,7 @@
         ", so the line is scaled by that much to end on Tonal's total and match the dashboard.";
     if (!state.from || state.preset) applyPreset(state.preset || "all");
     els.body.hidden = false;
-    drawBrush(); drawKpis(); drawChart(); drawTable();
+    drawBrush(); drawKpis(); drawNext(); drawChart(); drawTable();
   }
 
   function start(force) {
