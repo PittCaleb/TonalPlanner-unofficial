@@ -141,7 +141,7 @@
               meaningful. Best 1RM and PRs do count sets of more than 15 reps, so they can be higher.</p>
             {% if movement.isTwoSided and not movement.isAlternating %}
               <p>Sometimes Tonal misses the switch between sides and counts both sides' reps as one. A set of more than
-                15 reps on one side only is left out of Best 1RM and PRs.</p>
+                15 reps on one side only is marked ERR and left out of Best 1RM and PRs.</p>
             {% endif %}
             <p class="wg-disclaimer">An estimate worked out from your Tonal history, not a figure from Tonal.</p>
           </aside>
@@ -158,6 +158,7 @@
           <span><span class="mode mode-d">D</span>Drop set</span>
           <span><span class="mode mode-w">W</span>Warm-up (dimmed)</span>
           <span><span class="mode mode-r">R</span>Recovery mode (not counted in strength trends)</span>
+          <span id="err-key" hidden><span class="mode mode-err">ERR</span>Likely a Tonal error: one side was logged with both sides' reps, so no true 1RM could be calculated</span>
           <span class="muted">Hover a set for exact weight.</span>
         </p>
       </div>

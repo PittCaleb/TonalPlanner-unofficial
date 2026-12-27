@@ -256,7 +256,8 @@
 
   // ---- Sessions table ----
 
-  var MODE_NAMES = { W: "Warm-up", D: "Drop set", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode" };
+  var MODE_NAMES = { W: "Warm-up", D: "Drop set", SF: "Smart Flex", E: "Eccentric", C: "Chains", R: "Recovery mode",
+    ERR: "Likely a Tonal error: one side was logged with both sides' reps, so no true 1RM could be calculated" };
 
   // The weight dialed in (not the heaviest, which adds what Eccentric, Chains or Smart Flex put on top). Older
   // history rows without a base weight fall back to the heaviest weight less that extra.
@@ -343,6 +344,7 @@
       fragment.appendChild(tr);
     });
     els.sessionsBody.replaceChildren(fragment);
+    document.getElementById("err-key").hidden = !els.sessionsBody.querySelector(".mode-err");
     els.sessionsTable.querySelectorAll("th[data-sort]").forEach(function (th) {
       var idx = Number(th.getAttribute("data-sort"));
       th.setAttribute("aria-sort", idx === sessionSort.index ? (sessionSort.dir === "asc" ? "ascending" : "descending") : "none");

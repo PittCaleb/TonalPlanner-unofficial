@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 19
+DATA_VERSION = 20
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -244,14 +244,15 @@ def without_made_up_weight(sets: List[Dict[str, Any]], no_weight: bool) -> List[
 # works out a 1RM from all of them. A set over this many reps with nothing on the other side is taken for one of those.
 # Shorter one-sided sets are kept, since they could be real; long sets with reps on both sides are real and still count.
 MISSED_SWITCH_REPS = 15
+MISSED_SWITCH = "ERR"  # the badge code for these sets
 
 
 def without_missed_switch_1rm(sets: List[Dict[str, Any]], info: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Clears the 1RM of sets where Tonal seems to have counted both sides as one."""
+    """Marks sets where Tonal seems to have counted both sides as one, and clears their 1RM."""
     one_side_at_a_time = info["isTwoSided"] and not info["isAlternating"]
     for s in sets:
-        s["missedSwitch"] = one_side_at_a_time and s["sidesDone"] == 1 and s["reps"] > MISSED_SWITCH_REPS
-        if s["missedSwitch"]:
+        if one_side_at_a_time and s["sidesDone"] == 1 and s["reps"] > MISSED_SWITCH_REPS:
+            s["modes"].append(MISSED_SWITCH)
             s["oneRepMax"] = 0.0
     return sets
 
@@ -532,6 +533,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         "percentCompleted": _optional_number(activity.get("percentCompleted")),
         "calories": calories_burned(activity),
         "recovery": recovery,
+        "hasMissedSwitch": any(MISSED_SWITCH in s["modes"] for b in blocks for m in b["movements"] for s in m["sets"]),
         "volume": volume_total,
         "sets": total_sets,
         "reps": total_reps,
