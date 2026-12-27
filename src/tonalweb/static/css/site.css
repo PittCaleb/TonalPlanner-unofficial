@@ -557,7 +557,7 @@ a.filter-link { text-decoration: none; }
 .focus-banner .section-kicker { margin-bottom: .3em; }
 .focus-banner p.muted { margin: 0; }
 
-/* Dashboard milestone */
+/* Next milestone card, on the dashboard and the volume page */
 .milestone {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 8px 40px; align-items: center;
   margin-top: 16px; background: var(--surface); border: 1px solid rgba(200, 240, 49, .35); border-radius: var(--radius); padding: 22px 24px;
@@ -824,6 +824,7 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .volume-dot { fill: var(--accent); }
 .tip-title { font-weight: 700; margin-bottom: 4px; max-width: 240px; white-space: normal; }
 .tip-milestone { color: var(--accent); font-weight: 700; font-size: .8rem; margin-top: 4px; }
+.volume-next { margin-bottom: 24px; }
 .milestone-next td { background: var(--surface-2); }
 .score-lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 22px; }
 .score-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
