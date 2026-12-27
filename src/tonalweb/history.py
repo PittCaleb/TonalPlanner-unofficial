@@ -248,11 +248,13 @@ MISSED_SWITCH = "ERR"  # the badge code for these sets
 
 
 def without_missed_switch_1rm(sets: List[Dict[str, Any]], info: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Marks sets where Tonal seems to have counted both sides as one, and clears their 1RM."""
+    """Marks sets where Tonal seems to have counted both sides as one, and clears their 1RM. Tonal's own figure
+    is kept aside for the workout page: Tonal still goes by it, so it's the number to beat there."""
     one_side_at_a_time = info["isTwoSided"] and not info["isAlternating"]
     for s in sets:
         if one_side_at_a_time and s["sidesDone"] == 1 and s["reps"] > MISSED_SWITCH_REPS:
             s["modes"].append(MISSED_SWITCH)
+            s["tonalOneRepMax"] = s["oneRepMax"]
             s["oneRepMax"] = 0.0
     return sets
 

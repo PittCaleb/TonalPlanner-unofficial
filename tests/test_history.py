@@ -361,6 +361,7 @@ def test_a_long_set_on_one_side_only_does_not_count_toward_the_1rm_or_prs():
         assert row == [0, False, 20, 780]  # the reps and volume stay as Tonal logged them
         move = detail["blocks"][0]["movements"][0]
         assert (move["best1rm"], move["sets"][0]["modes"], detail["hasMissedSwitch"]) == (0, ["ERR"], True)
+        assert move["sets"][0]["tonalOneRepMax"] == 67.5  # shown in parentheses on the workout page
 
 
 def test_real_long_sets_still_count_toward_the_1rm_and_prs():
