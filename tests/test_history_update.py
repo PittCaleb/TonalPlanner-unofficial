@@ -65,6 +65,7 @@ def random_activities(rng, count):
                              "warmUp": rng.random() < .2, "eccentric": rng.random() < .2})
         out.append({"id": f"a{n}", "workoutId": f"w{rng.randint(0, 4)}", "beginTime": moment.isoformat(),
                     "timezone": "America/New_York", "totalDuration": rng.randint(0, 4000),
+                    "activeDuration": rng.randint(0, 1500),
                     "totalVolume": rng.choice([0, 5000.5]), "recoveryWeight": rng.random() < .1,
                     "workoutSetActivity": rows})
     return out

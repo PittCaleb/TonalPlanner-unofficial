@@ -5,13 +5,8 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 ## Tonal Planner
 
 ### Ideas
-- **Report each workout's time under tension and density.** Tonal's app shows both on a finished workout's overview.
-  - Density is volume per minute of the whole workout: 19,545 lbs over 1:58:09 is Tonal's 165 lbs/min. We already have
-    both numbers, so it needs no extra Tonal call.
-  - Time under tension: the workout page already shows `activeDuration` as "active" in small print. Check that it
-    matches the app's number (20:35 on that same workout); if so, label it properly. If not, Tonal's formatted workout
-    summary has a `timeUnderTension`.
-  - Tonal's daily metrics also carry `totalTimeUnderTension` and `density` per day, which could feed a trend chart.
+- **Chart time under tension and density over time.** Both are on the workout page since 0.3.5. Tonal's daily metrics
+  carry `totalTimeUnderTension` and `density` per day, which could feed a trend chart.
 - **Finish Aero support (Tonal 2).** 0.3.3 names the five Aero movements (Pull, Mini Pull, Twist, Chop, Lunge) and
   shows each set's resistance level in Plan Workout. Still missing:
   - **Customs:** Aero movements aren't offered in the custom builder and have no + button, because Tonal's movement

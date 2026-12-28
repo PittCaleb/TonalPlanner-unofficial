@@ -15,7 +15,7 @@ DEFAULT_TZ = "America/New_York"
 # Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
 # keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
 # browser then reads the whole history once more.
-DATA_VERSION = 23
+DATA_VERSION = 24
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -453,6 +453,7 @@ def build_movement_history(
             "date": date,
             "time": time,
             "duration": _optional_number(activity.get("totalDuration")),
+            "timeUnderTension": _optional_number(activity.get("activeDuration")),
             "volume": round(_number(activity.get("totalVolume")) or workout_volume),
             "sets": workout_sets,
             "reps": workout_reps,
@@ -554,7 +555,9 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
         "displayDate": f"{when:%A}, {when:%B} {when.day}, {when.year}" if when else None,
         "displayTime": f"{when.hour % 12 or 12}:{when:%M} {'AM' if when.hour < 12 else 'PM'}" if when else None,
         "duration": _optional_number(activity.get("totalDuration")),
-        "activeDuration": _optional_number(activity.get("activeDuration")),
+        # Tonal's app calls this time under tension; it's the same number as `timeUnderTension` in its own summary.
+        "timeUnderTension": _optional_number(activity.get("activeDuration")),
+        "density": workout_density(volume_total, _optional_number(activity.get("totalDuration"))),
         "percentCompleted": _optional_number(activity.get("percentCompleted")),
         "calories": calories_burned(activity),
         "recovery": recovery,
@@ -586,6 +589,22 @@ def calories_burned(activity: Dict[str, Any]) -> Optional[int]:
         if value is not None and value > 0:
             return round(value)
     return None
+
+
+def workout_density(volume: float, seconds: Optional[float]) -> Optional[int]:
+    """Pounds lifted per minute of the whole workout, rest included, as Tonal's app works it out."""
+    if not volume or not seconds or seconds <= 0:
+        return None
+    return round(volume / (seconds / 60))
+
+
+def format_clock(seconds: Optional[float]) -> Optional[str]:
+    """Seconds as "15:26" or "1:18:54"."""
+    if seconds is None or seconds <= 0:
+        return None
+    minutes, rest = divmod(int(round(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{rest:02d}" if hours else f"{minutes}:{rest:02d}"
 
 
 def format_duration(seconds: Optional[float]) -> Optional[str]:

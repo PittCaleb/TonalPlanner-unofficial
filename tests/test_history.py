@@ -1,5 +1,8 @@
-from tonalweb.history import (build_movement_history, calories_burned, format_duration, local_datetime, movement_details,
-                              movement_info, performed_sets, set_summary, workout_detail)
+import pytest
+
+from tonalweb.history import (build_movement_history, calories_burned, format_clock, format_duration, local_datetime, movement_details,
+                              movement_info, performed_sets, set_summary, workout_density,
+                              workout_detail)
 
 
 def test_local_datetime_uses_the_workout_timezone():
@@ -40,7 +43,7 @@ def test_movement_details_adds_text_and_flags():
 def test_build_movement_history_orders_sessions_and_movements():
     catalog = [{"id": "a", "name": "Alpha"}, {"id": "b", "name": "Beta"}, {"id": "c", "name": "Unused"}]
     activities = [
-        {"id": "w2", "beginTime": "2026-02-01T12:00:00Z", "timezone": "UTC",
+        {"id": "w2", "beginTime": "2026-02-01T12:00:00Z", "timezone": "UTC", "activeDuration": 926,
          "workoutSetActivity": [{"movementId": "a", "repCount": 5, "totalVolume": 500, "maxWeight": 100,
                                  "oneRepMax": 120}]},
         {"id": "w1", "beginTime": "2026-01-01T12:00:00Z", "timezone": "UTC",
@@ -55,6 +58,7 @@ def test_build_movement_history_orders_sessions_and_movements():
     assert history["workoutCount"] == 2
     assert history["firstDate"] == "2026-01-01"
     assert history["lastDate"] == "2026-02-01"
+    assert [w["timeUnderTension"] for w in history["workouts"]] == [926, None]   # newest first
     names = [m["name"] for m in history["movements"]]
     assert names[0] == "Alpha"
     assert "Unknown movement" in names
@@ -370,3 +374,15 @@ def test_real_long_sets_still_count_toward_the_1rm_and_prs():
     assert detail["hasMissedSwitch"] is False
     assert missed_switch_history(None)[0][:2] == [67.5, True]  # both arms together
     assert missed_switch_history(None, isTwoSided=True, isAlternating=True)[0][:2] == [67.5, True]
+
+
+@pytest.mark.parametrize("volume, seconds, density", [
+    (16602, 4734, 210), (19545, 7089, 165),   # both as shown in Tonal's app
+    (0, 4734, None), (16602, 0, None), (16602, None, None)])
+def test_density_is_volume_per_minute_of_the_whole_workout(volume, seconds, density):
+    assert workout_density(volume, seconds) == density
+
+
+@pytest.mark.parametrize("seconds, text", [(926, "15:26"), (65, "1:05"), (4734, "1:18:54"), (0, None), (None, None)])
+def test_clock_times_read_as_tonal_shows_them(seconds, text):
+    assert format_clock(seconds) == text

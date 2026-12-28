@@ -16,7 +16,7 @@
   {% if session %}<script src="{{ asset('/js/custom-draft.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
-<body{% if session %} data-user="{{ session.user_id }}" data-sign-in="{{ session.signed_in_id }}" data-save-history="{{ session.save_local_history | int if session.save_local_history is not none else '' }}"{% endif %}>
+<body{% if session %} data-user="{{ session.user_id }}" data-name="{{ session.name }}" data-sign-in="{{ session.signed_in_id }}" data-save-history="{{ session.save_local_history | int if session.save_local_history is not none else '' }}"{% endif %}>
   <div class="unofficial-bar" role="note">
     Unofficial project &middot; not affiliated with, endorsed by, or connected to Tonal
   </div>

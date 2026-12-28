@@ -28,7 +28,7 @@ from .librarydb import MAX_LOOKUPS, LibraryStore, default_library_database, fetc
 from .plan import plan_blocks
 from .releases import RELEASES
 from .upnext import planned_workouts
-from .history import (DATA_VERSION, activity_mark, build_movement_history, builder_movement, format_duration,
+from .history import (DATA_VERSION, activity_mark, build_movement_history, builder_movement, format_clock, format_duration,
                       movement_details, workout_detail)
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
@@ -1302,7 +1302,7 @@ def create_app(
 
         return render(request, "workout.html", status_code=200 if workout else 502, session=session,
                       workout=workout, activity_id=activity_id, load_error=workout is None,
-                      duration=format_duration, plan_href=workout_plan_href(workout, activity_id, library_db))
+                      duration=format_duration, clock=format_clock, plan_href=workout_plan_href(workout, activity_id, library_db))
 
     @app.get("/healthz")
     def healthz():
