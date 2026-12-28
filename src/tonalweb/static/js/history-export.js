@@ -7,6 +7,7 @@
   if (!H) return;
 
   var COLUMNS = ["Date", "Time", "Workout", "Source", "Program", "Week", "Day", "Coach", "Workout minutes",
+    "Time under tension (minutes)", "Density (lbs/min)",
     "Movement", "Body region", "Push / pull", "Arm angle", "Accessory", "Muscles",
     "Set", "Reps", "Reps are per side", "Weight (lbs)", "Set type", "Modes",
     "Est. 1RM (lbs)", "1RM PR in this workout"];
@@ -50,7 +51,9 @@
     var lines = [COLUMNS];
     workouts.forEach(function (w) {
       var start = [w.date, w.time, w.name || "Workout", w.source, w.program, w.week, w.day, w.coach,
-        w.duration ? Math.round(w.duration / 60) : ""];
+        w.duration ? Math.round(w.duration / 60) : "",
+        w.timeUnderTension ? Math.round(w.timeUnderTension / 6) / 10 : "",
+        w.duration && w.volume ? Math.round(w.volume / (w.duration / 60)) : ""];   // as on the workout page
       var before = lines.length;
       w.movements.forEach(function (id) {
         var m = movements[id], s = sessions[w.id + "|" + id];
