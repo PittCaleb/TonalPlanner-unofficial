@@ -16,91 +16,99 @@ How it's filled, gently, so Tonal isn't asked for much at once:
 * `daily_sync` refreshes the map at most once a day, using the session of the first person to sign in that
   day. There's no server job and no stored token.
 
-It's one SQLite file ($TONALWEB_DATA_DIR/library.sqlite3), so moving it to another server is a file copy.
+It's kept in SQLite ($TONALWEB_DATA_DIR/library.sqlite3) or MySQL: see database.py. Tonal's records are saved whole, as
+JSON, and read here rather than with SQL's JSON functions, which differ between the two.
 """
 
 import json
 import logging
-import os
-import sqlite3
 import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Union
+from typing import Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Union
 
 import requests
 from pytonal_unofficial import TonalApiError, TonalAuthError
 
+from .database import (Database, DatabaseUnavailable, Index, Schema, SqliteDatabase, as_database, configured_database,
+                       data_file)
+
 logger = logging.getLogger(__name__)
 
 MISSING = {400, 403, 404}
+LIBRARY_FILE = "library.sqlite3"
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS workouts (
-    id TEXT PRIMARY KEY,
-    title TEXT,
-    program_id TEXT,              -- set for program sessions
-    week INTEGER,
-    day INTEGER,
-    coach_id TEXT,
-    level TEXT,
-    duration INTEGER,             -- seconds
-    type TEXT,                    -- Linear, PT, Custom (Custom by Tonal)
-    training_type TEXT,
-    published_at TEXT,
-    listed INTEGER NOT NULL DEFAULT 0,   -- 1 if it's in Tonal's standalone workout list
-    record TEXT,                  -- Tonal's list record (no sets), JSON
-    sets TEXT,                    -- the workout's sets from its own record, JSON; NULL until fetched
-    sets_fetched_at TEXT,
-    sets_published_at TEXT,       -- published_at when the sets were fetched, to spot republished workouts
-    first_seen_at TEXT NOT NULL,
-    seen_at TEXT NOT NULL,
-    retired_at TEXT               -- when Tonal stopped listing it; NULL while current
-);
-CREATE INDEX IF NOT EXISTS workouts_program ON workouts (program_id);
-CREATE TABLE IF NOT EXISTS workout_movements (
-    workout_id TEXT NOT NULL,
-    movement_id TEXT NOT NULL,
-    PRIMARY KEY (workout_id, movement_id)
-);
-CREATE INDEX IF NOT EXISTS workout_movements_movement ON workout_movements (movement_id);
-CREATE TABLE IF NOT EXISTS programs (
-    id TEXT PRIMARY KEY,
-    name TEXT,
-    coach_id TEXT,
-    level TEXT,
-    weeks INTEGER,
-    workouts_per_week INTEGER,
-    published_at TEXT,
-    record TEXT,                  -- Tonal's list record, JSON
-    sessions_fetched_at TEXT,     -- when its own record (week-by-week workouts) was last read
-    sessions_published_at TEXT,
-    first_seen_at TEXT NOT NULL,
-    seen_at TEXT NOT NULL,
-    retired_at TEXT
-);
-CREATE TABLE IF NOT EXISTS program_workouts (
-    program_id TEXT NOT NULL,
-    workout_id TEXT NOT NULL,
-    week INTEGER,
-    day INTEGER,
-    title TEXT,
-    PRIMARY KEY (program_id, workout_id)
-);
-CREATE INDEX IF NOT EXISTS program_workouts_workout ON program_workouts (workout_id);
-CREATE TABLE IF NOT EXISTS coaches (
-    id TEXT PRIMARY KEY,
-    name TEXT,
-    record TEXT,
-    first_seen_at TEXT NOT NULL,
-    seen_at TEXT NOT NULL,
-    retired_at TEXT
-);
-"""
+SCHEMA = Schema(tables=(
+    """CREATE TABLE IF NOT EXISTS meta (`key` VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS workouts (
+        id VARCHAR(64) PRIMARY KEY,
+        title TEXT,
+        program_id VARCHAR(64),               -- set for program sessions
+        week INTEGER,
+        day INTEGER,
+        coach_id VARCHAR(64),
+        level TEXT,
+        duration INTEGER,                     -- seconds
+        type TEXT,                            -- Linear, PT, Custom (Custom by Tonal)
+        training_type TEXT,
+        published_at VARCHAR(64),
+        listed INTEGER NOT NULL DEFAULT 0,    -- 1 if it's in Tonal's standalone workout list
+        record MEDIUMTEXT,                    -- Tonal's list record (no sets), JSON
+        sets MEDIUMTEXT,                      -- the workout's sets from its own record, JSON; NULL until fetched
+        sets_fetched_at VARCHAR(64),
+        sets_published_at VARCHAR(64),        -- published_at when the sets were fetched, to spot republished workouts
+        first_seen_at VARCHAR(64) NOT NULL,
+        seen_at VARCHAR(64) NOT NULL,
+        retired_at VARCHAR(64)                -- when Tonal stopped listing it; NULL while current
+    )""",
+    """CREATE TABLE IF NOT EXISTS workout_movements (
+        workout_id VARCHAR(64) NOT NULL,
+        movement_id VARCHAR(64) NOT NULL,
+        PRIMARY KEY (workout_id, movement_id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS programs (
+        id VARCHAR(64) PRIMARY KEY,
+        name TEXT,
+        coach_id VARCHAR(64),
+        level TEXT,
+        weeks INTEGER,
+        workouts_per_week INTEGER,
+        published_at VARCHAR(64),
+        record MEDIUMTEXT,                    -- Tonal's list record, JSON
+        sessions_fetched_at VARCHAR(64),      -- when its own record (week-by-week workouts) was last read
+        sessions_published_at VARCHAR(64),
+        first_seen_at VARCHAR(64) NOT NULL,
+        seen_at VARCHAR(64) NOT NULL,
+        retired_at VARCHAR(64)
+    )""",
+    """CREATE TABLE IF NOT EXISTS program_workouts (
+        program_id VARCHAR(64) NOT NULL,
+        workout_id VARCHAR(64) NOT NULL,
+        week INTEGER,
+        day INTEGER,
+        title TEXT,
+        PRIMARY KEY (program_id, workout_id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS coaches (
+        id VARCHAR(64) PRIMARY KEY,
+        name TEXT,
+        record MEDIUMTEXT,
+        first_seen_at VARCHAR(64) NOT NULL,
+        seen_at VARCHAR(64) NOT NULL,
+        retired_at VARCHAR(64)
+    )""",
+), indexes=(
+    Index("workouts_program", "workouts", "program_id"),
+    Index("workout_movements_movement", "workout_movements", "movement_id"),
+    Index("program_workouts_workout", "program_workouts", "workout_id"),
+))
+
+# Adds a workout's movement, or leaves it be if it's there already.
+ADD_MOVEMENT = """INSERT INTO workout_movements (workout_id, movement_id) VALUES (?, ?)
+                  ON CONFLICT(workout_id, movement_id) DO UPDATE SET movement_id = excluded.movement_id"""
 
 
 def _now() -> str:
@@ -127,36 +135,44 @@ def _int(value: Any) -> Optional[int]:
 
 
 class LibraryStore:
-    """Tonal's workout library in a SQLite file, kept permanently and refreshed at most once a day."""
+    """Tonal's workout library in a database, kept permanently and refreshed at most once a day."""
 
-    def __init__(self, path: Union[str, Path], delay_seconds: float = 1.0,
+    def __init__(self, database: Union[str, Path, Database], delay_seconds: float = 1.0,
                  sleep: Callable[[float], None] = time.sleep):
-        self.path = Path(path)
+        self.database = as_database(database)
         self.delay_seconds = delay_seconds
         self._sleep = sleep
         self._sync_lock = threading.Lock()   # one sync at a time
         self._thread: Optional[threading.Thread] = None
         self.version = 0   # goes up after every change, so a copy made from the library can tell it's out of date
         self._version_lock = threading.Lock()
-        with self._change() as db:
+        self._prepared = False
+        try:
+            self._prepare()
+        except DatabaseUnavailable as error:
+            logger.warning("The workout library isn't available yet; it's tried again when needed: %s", error)
+
+    def _prepare(self) -> None:
+        """Creates the tables, and does any one-time update, the first time the database can be reached."""
+        with self.database.connect(SCHEMA) as db:
             # Program records were first saved without their workouts' details (movements, time, level):
             # remap every program once to pick them up.
             if self._meta(db, "program_workout_details") is None:
                 db.execute("UPDATE programs SET sessions_fetched_at = NULL")
                 self._set_meta(db, "program_workout_details", "1")
+        self._prepared = True
+        self._changed()
 
     # ---- Storage ----
 
-    def _connect(self) -> sqlite3.Connection:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA journal_mode=WAL")
-        db.executescript(SCHEMA)
-        return db
+    def _connect(self) -> ContextManager[Any]:
+        """A connection. It saves its changes at the end, or none of them on an error."""
+        if not self._prepared:
+            self._prepare()
+        return self.database.connect(SCHEMA)
 
     @contextmanager
-    def _change(self) -> Iterator[sqlite3.Connection]:
+    def _change(self) -> Iterator[Any]:
         """A connection for writing: saves the changes at the end (or none, on an error), then raises `version`."""
         with self._connect() as db:
             yield db
@@ -166,27 +182,28 @@ class LibraryStore:
         with self._version_lock:
             self.version += 1
 
-    def _meta(self, db: sqlite3.Connection, key: str) -> Optional[str]:
-        row = db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    def _meta(self, db: Any, key: str) -> Optional[str]:
+        row = db.execute("SELECT value FROM meta WHERE `key` = ?", (key,)).fetchone()
         return row["value"] if row else None
 
-    def _set_meta(self, db: sqlite3.Connection, key: str, value: str) -> None:
-        db.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    def _set_meta(self, db: Any, key: str, value: str) -> None:
+        db.execute("INSERT INTO meta (`key`, value) VALUES (?, ?)"
+                   " ON CONFLICT(`key`) DO UPDATE SET value = excluded.value",
                    (key, value))
 
     def status(self) -> Dict[str, Any]:
         """Counts, for the CLI and for checking progress."""
         with self._connect() as db:
-            one = lambda sql: db.execute(sql).fetchone()[0]  # noqa: E731
+            one = lambda sql: db.execute(sql).fetchone()["n"]  # noqa: E731
             return {
-                "workouts": one("SELECT COUNT(*) FROM workouts WHERE retired_at IS NULL"),
-                "standalone": one("SELECT COUNT(*) FROM workouts WHERE listed = 1 AND retired_at IS NULL"),
-                "programSessions": one("SELECT COUNT(*) FROM workouts WHERE program_id IS NOT NULL"),
-                "withSets": one("SELECT COUNT(*) FROM workouts WHERE sets IS NOT NULL"),
-                "programs": one("SELECT COUNT(*) FROM programs WHERE retired_at IS NULL"),
-                "programsMapped": one("SELECT COUNT(*) FROM programs WHERE sessions_fetched_at IS NOT NULL"),
-                "coaches": one("SELECT COUNT(*) FROM coaches WHERE retired_at IS NULL"),
-                "retired": one("SELECT COUNT(*) FROM workouts WHERE retired_at IS NOT NULL"),
+                "workouts": one("SELECT COUNT(*) AS n FROM workouts WHERE retired_at IS NULL"),
+                "standalone": one("SELECT COUNT(*) AS n FROM workouts WHERE listed = 1 AND retired_at IS NULL"),
+                "programSessions": one("SELECT COUNT(*) AS n FROM workouts WHERE program_id IS NOT NULL"),
+                "withSets": one("SELECT COUNT(*) AS n FROM workouts WHERE sets IS NOT NULL"),
+                "programs": one("SELECT COUNT(*) AS n FROM programs WHERE retired_at IS NULL"),
+                "programsMapped": one("SELECT COUNT(*) AS n FROM programs WHERE sessions_fetched_at IS NOT NULL"),
+                "coaches": one("SELECT COUNT(*) AS n FROM coaches WHERE retired_at IS NULL"),
+                "retired": one("SELECT COUNT(*) AS n FROM workouts WHERE retired_at IS NOT NULL"),
                 "lastSync": self._meta(db, "last_sync_day"),
             }
 
@@ -242,7 +259,7 @@ class LibraryStore:
         return counts
 
     def _save_workout_list(self, records: List[Dict[str, Any]], now: str) -> int:
-        saved = 0
+        saved, movements = 0, []
         with self._change() as db:
             for r in records:
                 if not isinstance(r, dict) or not r.get("id"):
@@ -259,10 +276,9 @@ class LibraryStore:
                 """, (r["id"], _text(r.get("title")), r.get("programId"), r.get("coachId"), _text(r.get("level")),
                       _int(r.get("duration")), _text(r.get("type")), _text(r.get("primaryTrainingTypeName")),
                       r.get("publishedAt"), json.dumps(r, separators=(",", ":")), now, now))
-                for movement_id in r.get("movementIds") or []:
-                    if isinstance(movement_id, str):
-                        db.execute("INSERT OR IGNORE INTO workout_movements VALUES (?, ?)", (r["id"], movement_id))
+                movements += [(r["id"], m) for m in r.get("movementIds") or [] if isinstance(m, str)]
                 saved += 1
+            db.executemany(ADD_MOVEMENT, movements)
             # A full list came back, so anything listed before but not now has been withdrawn.
             db.execute("UPDATE workouts SET retired_at = ? WHERE listed = 1 AND seen_at <> ? AND retired_at IS NULL",
                        (now, now))
@@ -326,7 +342,7 @@ class LibraryStore:
                 wid, week, day = item["workoutId"], _int(item.get("programWeek")), _int(item.get("programDay"))
                 title = _text(item.get("workoutTitle"))
                 db.execute("""
-                    INSERT INTO program_workouts VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO program_workouts (program_id, workout_id, week, day, title) VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT(program_id, workout_id) DO UPDATE SET week = excluded.week, day = excluded.day,
                         title = excluded.title
                 """, (program_id, wid, week, day, title))
@@ -348,9 +364,7 @@ class LibraryStore:
                 """, (_text(w.get("level")), _int(w.get("duration")), _text(w.get("type")),
                       _text(w.get("primaryTrainingTypeName")), json.dumps(w, separators=(",", ":")),
                       w["id"], program_id))
-                for movement_id in w.get("movementIds") or []:
-                    if isinstance(movement_id, str):
-                        db.execute("INSERT OR IGNORE INTO workout_movements VALUES (?, ?)", (w["id"], movement_id))
+                db.executemany(ADD_MOVEMENT, [(w["id"], m) for m in w.get("movementIds") or [] if isinstance(m, str)])
             db.execute("UPDATE programs SET sessions_fetched_at = ?, sessions_published_at = ? WHERE id = ?",
                        (now, published["published_at"] if published else None, program_id))
 
@@ -393,9 +407,8 @@ class LibraryStore:
                   _int(record.get("programDay")), record.get("coachId"), _text(record.get("level")),
                   _int(record.get("duration")), published, json.dumps(sets, separators=(",", ":")), now, published,
                   now, now))
-            for movement_id in {s.get("movementId") for s in sets if isinstance(s, dict)}:
-                if isinstance(movement_id, str):
-                    db.execute("INSERT OR IGNORE INTO workout_movements VALUES (?, ?)", (workout_id, movement_id))
+            used = {s.get("movementId") for s in sets if isinstance(s, dict)}
+            db.executemany(ADD_MOVEMENT, [(workout_id, m) for m in sorted(m for m in used if isinstance(m, str))])
         return sets
 
     def sets_for(self, client, workout_id: str) -> Optional[List[Dict[str, Any]]]:
@@ -423,10 +436,12 @@ class LibraryStore:
         """True for the first caller each day (US Eastern); it then runs that day's sync."""
         today = _today()
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            if self._meta(db, "last_sync_day") == today:
+            # One UPDATE decides it, so of two sign-ins at the same moment only one gets the day, on either database.
+            db.execute("INSERT INTO meta (`key`, value) VALUES ('last_sync_day', '')"
+                       " ON CONFLICT(`key`) DO UPDATE SET value = meta.value")
+            if not db.execute("UPDATE meta SET value = ? WHERE `key` = 'last_sync_day' AND value <> ?",
+                              (today, today)).rowcount:
                 return False
-            self._set_meta(db, "last_sync_day", today)
         self._changed()   # only when the day was claimed: most sign-ins change nothing
         return True
 
@@ -473,7 +488,7 @@ class LibraryStore:
                 SELECT w.id, w.title, w.program_id, p.name AS program, w.week, w.day,
                        COALESCE(w.coach_id, p.coach_id) AS coach_id, c.name AS coach,
                        COALESCE(w.level, p.level) AS level, w.duration, w.retired_at,
-                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS type
+                       w.training_type, p.record AS program_record
                 FROM workouts w
                 LEFT JOIN programs p ON p.id = w.program_id
                 LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
@@ -483,7 +498,8 @@ class LibraryStore:
             return None
         return {"id": row["id"], "title": row["title"], "programId": row["program_id"], "program": row["program"],
                 "week": row["week"], "day": row["day"], "coachId": row["coach_id"], "coach": row["coach"],
-                "level": (row["level"] or "").title() or None, "duration": row["duration"], "type": row["type"],
+                "level": (row["level"] or "").title() or None, "duration": row["duration"],
+                "type": row["training_type"] or _record(row["program_record"]).get("primaryTrainingTypeName"),
                 "retired": bool(row["retired_at"])}
 
     def browse(self) -> List[Dict[str, Any]]:
@@ -497,14 +513,15 @@ class LibraryStore:
                 SELECT w.id, w.title, w.program_id, p.name AS program, p.published_at AS program_published,
                        w.week, w.day, COALESCE(w.coach_id, p.coach_id) AS coach_id, c.name AS coach,
                        COALESCE(w.level, p.level) AS level, w.duration, w.type,
-                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS training_type,
-                       w.published_at,
+                       w.training_type, w.published_at,
                        (SELECT GROUP_CONCAT(movement_id) FROM workout_movements m WHERE m.workout_id = w.id) AS movements
                 FROM workouts w
                 LEFT JOIN programs p ON p.id = w.program_id
                 LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
                 WHERE w.retired_at IS NULL AND (w.program_id IS NULL OR p.retired_at IS NULL)
             """).fetchall()
+            program_types = {r["id"]: _record(r["record"]).get("primaryTrainingTypeName")
+                             for r in db.execute("SELECT id, record FROM programs").fetchall()}
         out = []
         for r in rows:
             released = r["program_published"] if r["program_id"] else r["published_at"]
@@ -512,7 +529,8 @@ class LibraryStore:
                 "id": r["id"], "title": r["title"], "programId": r["program_id"], "program": r["program"],
                 "week": r["week"], "day": r["day"], "coachId": r["coach_id"], "coach": r["coach"],
                 "level": (r["level"] or "").title() or None, "duration": r["duration"],
-                "type": r["training_type"] or None, "released": (released or "")[:10] or None,
+                "type": r["training_type"] or program_types.get(r["program_id"]) or None,
+                "released": (released or "")[:10] or None,
                 "movements": r["movements"].split(",") if r["movements"] else [],
             })
         return out
@@ -531,23 +549,26 @@ class LibraryStore:
             rows = db.execute(f"""
                 SELECT w.id, w.title, w.program_id, p.name AS program, w.week, w.day, c.name AS coach,
                        COALESCE(w.level, p.level) AS level, w.duration,
-                       COALESCE(w.training_type, json_extract(p.record, '$.primaryTrainingTypeName')) AS type,
-                       COALESCE(NULLIF(json_extract(w.record, '$.shortDescription'), ''),
-                                NULLIF(json_extract(w.record, '$.description'), '')) AS description,
-                       json_extract(w.record, '$.targetArea') AS target_area,
-                       json_extract(w.record, '$.movementIds') AS ordered,
+                       w.training_type, p.record AS program_record, w.record,
                        (SELECT GROUP_CONCAT(movement_id) FROM workout_movements m WHERE m.workout_id = w.id) AS movements
                 FROM workouts w
                 LEFT JOIN programs p ON p.id = w.program_id
                 LEFT JOIN coaches c ON c.id = COALESCE(w.coach_id, p.coach_id)
                 WHERE w.id IN ({marks})
             """, wanted).fetchall()
-        return {r["id"]: {
-            "title": r["title"], "programId": r["program_id"], "program": r["program"], "week": r["week"],
-            "day": r["day"], "coach": r["coach"], "level": (r["level"] or "").title() or None,
-            "duration": r["duration"], "type": r["type"], "description": r["description"],
-            "targetArea": r["target_area"], "movementIds": _ordered_movements(r["ordered"], r["movements"]),
-        } for r in rows}
+        out = {}
+        for r in rows:
+            record = _record(r["record"])
+            out[r["id"]] = {
+                "title": r["title"], "programId": r["program_id"], "program": r["program"], "week": r["week"],
+                "day": r["day"], "coach": r["coach"], "level": (r["level"] or "").title() or None,
+                "duration": r["duration"],
+                "type": r["training_type"] or _record(r["program_record"]).get("primaryTrainingTypeName"),
+                "description": record.get("shortDescription") or record.get("description") or None,
+                "targetArea": record.get("targetArea"),
+                "movementIds": _ordered_movements(record.get("movementIds"), r["movements"]),
+            }
+        return out
 
     def movement_counts(self) -> Dict[str, Dict[str, int]]:
         """For each movement, how many current library workouts use it and how many programs those are in.
@@ -586,12 +607,18 @@ class LibraryStore:
         return [dict(row) for row in rows]
 
 
-def _ordered_movements(ordered: Optional[str], saved: Optional[str]) -> List[str]:
-    """A workout's movement ids in Tonal's order (its record lists them as they come), then any others saved."""
+def _record(saved: Optional[str]) -> Dict[str, Any]:
+    """One of Tonal's records as saved, or {} if there isn't one."""
     try:
-        first = [m for m in json.loads(ordered) if isinstance(m, str)] if ordered else []
-    except (TypeError, ValueError):
-        first = []
+        record = json.loads(saved) if saved else None
+    except ValueError:
+        record = None
+    return record if isinstance(record, dict) else {}
+
+
+def _ordered_movements(ordered: Any, saved: Optional[str]) -> List[str]:
+    """A workout's movement ids in Tonal's order (its record lists them as they come), then any others saved."""
+    first = [m for m in ordered if isinstance(m, str)] if isinstance(ordered, list) else []
     rest = [m for m in (saved or "").split(",") if m and m not in first]
     return list(dict.fromkeys(first)) + rest
 
@@ -608,23 +635,28 @@ def _program_list(client) -> Any:
 
 
 def default_library_db_path() -> Optional[Path]:
-    """$TONALWEB_DATA_DIR/library.sqlite3, else ~/.local/share/tonalweb/library.sqlite3. TONALWEB_DATA_DIR=off: none."""
-    folder = os.environ.get("TONALWEB_DATA_DIR")
-    if folder and folder.strip().lower() in ("off", "none", "0", "false"):
-        return None
-    base = Path(folder) if folder else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "tonalweb"
-    return base / "library.sqlite3"
+    """The library's SQLite file: library.sqlite3 in the data folder. None if TONALWEB_DATA_DIR is off."""
+    return data_file(LIBRARY_FILE)
+
+
+def default_library_database() -> Optional[Database]:
+    """Where the settings say to keep the library, or None if it's turned off."""
+    return configured_database(LIBRARY_FILE)
 
 
 def main(argv=None) -> None:
     """`tonalweb-library`: how much of Tonal's library is saved."""
     import argparse
     parser = argparse.ArgumentParser(description="Show how much of Tonal's workout library Tonal Planner has saved.")
-    parser.add_argument("--path", help="the library file (default: $TONALWEB_DATA_DIR/library.sqlite3)")
+    parser.add_argument("--path", help="a SQLite library file (default: the database chosen in the settings)")
     args = parser.parse_args(argv)
-    path = Path(args.path) if args.path else default_library_db_path()
-    if not path or not path.exists():
+    database = SqliteDatabase(args.path) if args.path else default_library_database()
+    if not database or not database.exists():
         print("No saved library yet.")
         return
-    for key, value in LibraryStore(path).status().items():
+    for key, value in LibraryStore(database).status().items():
         print(f"{key:>16}: {value}")
+
+
+if __name__ == "__main__":
+    main()

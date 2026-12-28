@@ -57,8 +57,8 @@ class FakeClient:
 
 
 @pytest.fixture
-def store(tmp_path):
-    return LibraryStore(tmp_path / "library.sqlite3", sleep=lambda s: None)
+def store(library_store):
+    return library_store
 
 
 def test_sync_map_saves_lists_and_program_sessions(store):
@@ -198,12 +198,12 @@ def test_movement_counts_cover_current_workouts_and_their_programs(store):
     assert "m3" not in store.movement_counts()
 
 
-def test_programs_mapped_before_details_were_kept_are_remapped_once(tmp_path):
-    path = tmp_path / "library.sqlite3"
+def test_programs_mapped_before_details_were_kept_are_remapped_once(library_database):
+    path = library_database
     store = LibraryStore(path, sleep=lambda s: None)
     store.sync_map(FakeClient())
     with store._connect() as db:
-        db.execute("DELETE FROM meta WHERE key = 'program_workout_details'")   # as an older copy would be
+        db.execute("DELETE FROM meta WHERE `key` = 'program_workout_details'")   # as an older copy would be
     assert LibraryStore(path).has_unfinished_work()
     again = LibraryStore(path, sleep=lambda s: None)
     again.sync_map(FakeClient(), lists=False)
@@ -227,3 +227,37 @@ def test_version_goes_up_only_when_the_library_changes(store):
     assert fetched > mapped
     store.sets_for(client, "w1")     # the saved copy: nothing new
     assert store.version == fetched
+
+
+def test_only_one_of_many_sign_ins_at_once_claims_the_day(store):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        claims = list(pool.map(lambda _: store.claim_today(), range(16)))
+    assert claims.count(True) == 1
+
+
+def test_records_come_back_exactly_as_saved(store):
+    movements = [f"{i:036d}" for i in range(60)]   # past MySQL's usual 1,024 characters for GROUP_CONCAT
+    words = "Caf\u00e9 \U0001f4aa 100% \"ready?\" it's \\ " + "x" * 70000   # past what a TEXT column holds
+    client = FakeClient(workouts=[
+        {"id": "w1", "title": "100% Pull? \U0001f4aa", "description": words, "shortDescription": "", "targetArea": "Back",
+         "movementIds": movements[::-1] + movements[:1]},
+        {"id": "W1", "title": "Another", "publishedAt": None}])
+    store.sync_map(client)
+    card = store.cards(["w1"])["w1"]
+    assert card["title"] == "100% Pull? \U0001f4aa" and card["description"] == words and card["targetArea"] == "Back"
+    assert card["movementIds"] == movements[::-1]
+    by_id = {w["id"]: w for w in store.browse()}
+    assert sorted(by_id["w1"]["movements"]) == movements
+    assert by_id["W1"]["title"] == "Another" and by_id["W1"]["movements"] == []   # ids differ by case alone
+
+
+def test_a_failed_change_saves_nothing(store):
+    before = store.version
+    with pytest.raises(ZeroDivisionError):
+        with store._change() as db:
+            store._set_meta(db, "x", "1")
+            1 / 0
+    with store._connect() as db:
+        assert store._meta(db, "x") is None
+    assert store.version == before

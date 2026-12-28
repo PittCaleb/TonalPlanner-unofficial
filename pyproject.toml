@@ -29,12 +29,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest", "httpx", "coverage"]
+mysql = ["PyMySQL>=1.1"]
+test = ["pytest", "httpx", "coverage", "PyMySQL>=1.1"]
 
 [project.scripts]
 tonalweb = "tonalweb.cli:main"
 tonalweb-usage = "tonalweb.usage:main"
 tonalweb-library = "tonalweb.librarydb:main"
+tonalweb-copy-to-mysql = "tonalweb.copydb:main"
 
 [project.urls]
 Homepage = "https://github.com/PittCaleb/TonalPlanner-unofficial"
