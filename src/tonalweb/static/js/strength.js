@@ -176,6 +176,7 @@
       var li = make("li");
       var a = make("a", "", l.name);
       a.href = "/movements/" + encodeURIComponent(l.movement.id);
+      if (l.movement.unlisted) a.setAttribute("data-no-add", "");
       li.appendChild(a);
       li.appendChild(make("span", "callout-value", describe(l)));
       list.appendChild(li);
@@ -277,6 +278,7 @@
     var head = make("div", "lift-head");
     var a = make("a", "lift-name", lift.name);
     a.href = "/movements/" + encodeURIComponent(lift.movement.id);
+    if (lift.movement.unlisted) a.setAttribute("data-no-add", "");
     head.appendChild(a);
     var chip = make("span", "lift-status", STATUS[lift.status].label);
     chip.title = STATUS[lift.status].note;

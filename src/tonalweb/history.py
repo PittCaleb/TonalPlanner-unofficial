@@ -15,7 +15,7 @@ DEFAULT_TZ = "America/New_York"
 # Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
 # keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
 # browser then reads the whole history once more.
-DATA_VERSION = 22
+DATA_VERSION = 23
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -89,6 +89,8 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
         # How its reps are counted.
         "isTwoSided": bool(movement.get("isTwoSided")),
         "isAlternating": bool(movement.get("isAlternating")),
+        # Not in Tonal's own list (see CatalogCache.find), so a custom can't use it and it gets no + button.
+        "unlisted": bool(movement.get("unlisted")) or not _clean(movement.get("name")),
     }
 
 

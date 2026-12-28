@@ -26,6 +26,7 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Union
@@ -40,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 MISSING = {400, 403, 404}
 LIBRARY_FILE = "library.sqlite3"
+MAX_LOOKUPS = 25   # movements looked up one by one at a time, at most
 
 SCHEMA = Schema(tables=(
     """CREATE TABLE IF NOT EXISTS meta (`key` VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL)""",
@@ -99,6 +101,13 @@ SCHEMA = Schema(tables=(
         first_seen_at VARCHAR(64) NOT NULL,
         seen_at VARCHAR(64) NOT NULL,
         retired_at VARCHAR(64)
+    )""",
+    # Movements the library uses that Tonal's own list leaves out: archived ones, and ones for another Tonal model.
+    """CREATE TABLE IF NOT EXISTS movements (
+        id VARCHAR(64) PRIMARY KEY,
+        name TEXT,
+        record MEDIUMTEXT NOT NULL,           -- the movement's own record, JSON
+        fetched_at VARCHAR(64) NOT NULL
     )""",
 ), indexes=(
     Index("workouts_program", "workouts", "program_id"),
@@ -240,6 +249,8 @@ class LibraryStore:
             if ok:
                 self._save_program_sessions(program_id, record or {}, _now())
                 counts["programsMapped"] += 1
+        if lists:
+            self._sync_movements(client)   # last, so it covers the programs' movements too
         return counts
 
     def _sync_lists(self, client, now: str) -> Dict[str, int]:
@@ -257,6 +268,49 @@ class LibraryStore:
         if ok and isinstance(programs, list) and programs:
             counts["programs"] = self._save_program_list(programs, now)
         return counts
+
+    # ---- Movements Tonal's list leaves out ----
+
+    def _sync_movements(self, client) -> None:
+        """Looks up the library's movements that aren't in Tonal's list and aren't saved yet."""
+        ok, listed = self._get(client.get_movement_catalog, "movement list")
+        if not ok or not isinstance(listed, list) or not listed:
+            return
+        have = {m.get("id") for m in listed if isinstance(m, dict)}
+        with self._connect() as db:
+            used = {r["movement_id"] for r in db.execute("SELECT DISTINCT movement_id FROM workout_movements")}
+        missing = used - have
+        for movement_id in sorted(missing - set(self.saved_movements(missing)))[:MAX_LOOKUPS]:
+            self._sleep(self.delay_seconds)
+            ok, record = self._get(lambda: fetch_movement(client, movement_id), f"movement {movement_id}")
+            if ok and record:
+                self.save_movement(record)
+
+    def saved_movements(self, movement_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+        """The saved records of these movements, keyed by id. Ones that aren't saved are left out."""
+        ids = sorted({m for m in movement_ids if m})
+        if not ids:
+            return {}
+        with self._connect() as db:
+            rows = db.execute(f"SELECT id, record FROM movements WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+        return {r["id"]: json.loads(r["record"]) for r in rows}
+
+    def movement_names(self) -> Dict[str, str]:
+        """The names of the movements saved here, keyed by id."""
+        with self._connect() as db:
+            rows = db.execute("SELECT id, name FROM movements WHERE name IS NOT NULL").fetchall()
+        return {r["id"]: r["name"] for r in rows}
+
+    def save_movement(self, record: Dict[str, Any]) -> None:
+        """Keeps a movement's record. One a member made is theirs alone, so it isn't saved in the shared library."""
+        if record.get("customMovement"):
+            return
+        with self._change() as db:
+            db.execute("""
+                INSERT INTO movements (id, name, record, fetched_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, record = excluded.record,
+                    fetched_at = excluded.fetched_at
+            """, (record["id"], _text(record.get("name")), json.dumps(record, separators=(",", ":")), _now()))
 
     def _save_workout_list(self, records: List[Dict[str, Any]], now: str) -> int:
         saved, movements = 0, []
@@ -621,6 +675,17 @@ def _ordered_movements(ordered: Any, saved: Optional[str]) -> List[str]:
     first = [m for m in ordered if isinstance(m, str)] if isinstance(ordered, list) else []
     rest = [m for m in (saved or "").split(",") if m and m not in first]
     return list(dict.fromkeys(first)) + rest
+
+
+def fetch_movement(client, movement_id: str) -> Optional[Dict[str, Any]]:
+    """One movement's own record, which Tonal gives even for movements its list leaves out. None if it's unusable.
+
+    pytonal has no call for it yet (TODO: add get_movement() there), so ask directly.
+    """
+    get = getattr(client, "get_movement", None)
+    record = get(movement_id) if get else client._request(
+        "GET", "/v6/movements/" + quote(movement_id, safe="")).json()
+    return record if isinstance(record, dict) and record.get("id") == movement_id else None
 
 
 def _program_list(client) -> Any:

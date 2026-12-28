@@ -114,7 +114,7 @@
           <article class="workout-movement" data-movement="{{ m.id }}">
             <div class="wm-head">
               <div>
-                <h3><a href="/movements/{{ m.id | urlencode }}">{{ m.name }}</a> <span class="wm-badges"></span></h3>
+                <h3><a href="/movements/{{ m.id | urlencode }}"{% if m.unlisted %} data-no-add{% endif %}>{{ m.name }}</a> <span class="wm-badges"></span></h3>
                 <p class="wm-meta muted">
                   {{ [m.bodyRegion, m.pushPull, ("Arm angle: " ~ m.armAngle) if m.armAngle else None, m.accessory] | select | join(" · ") }}
                   {% if m.sideBySide %} &middot; one side at a time{% endif %}
