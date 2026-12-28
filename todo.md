@@ -12,6 +12,18 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
     matches the app's number (20:35 on that same workout); if so, label it properly. If not, Tonal's formatted workout
     summary has a `timeUnderTension`.
   - Tonal's daily metrics also carry `totalTimeUnderTension` and `density` per day, which could feed a trend chart.
+- **Finish Aero support (Tonal 2).** 0.3.3 names the five Aero movements (Pull, Mini Pull, Twist, Chop, Lunge) and
+  shows each set's resistance level in Plan Workout. Still missing:
+  - **Customs:** Aero movements aren't offered in the custom builder and have no + button, because Tonal's movement
+    list leaves them out. "Make a custom copy" does copy them in, but they have to be removed before sending. Let them
+    be added, with a resistance level and a time per set, and sent to Tonal. First find out whether Tonal accepts them
+    in a custom, and how it stores the level (`prescribedResistanceLevel` on its own workouts). pytonal sends
+    the same level (5) on every timed set, so choosing one probably needs a pytonal release first.
+  - **Finished workouts:** the level isn't shown on the workout page, the movement page or the CSV exports. Check what
+    Tonal records for a finished Aero set, and whether the weight, volume and 1RM we show for one mean anything.
+  - **Progress:** Aero uses levels, not pounds, so decide what a best or a trend looks like (level, time, or both), and
+    how it should count on the Strength, Volume and Balance pages.
+  - **New Aero movements:** check that any Tonal adds later show up by name too.
 - **Custom builder: per-movement notes (or names).** Tested 2026-12-21 with "custom description test" on Caleb's
   account: Tonal keeps text put in a set row's `description` and returns it when the custom is read back. The Tonal
   app shows that text **in place of the movement's name** in the workout's block list, and the header caption shows

@@ -1,0 +1,96 @@
+"""What changed in each release, newest first, for the Release history page and the note on the dashboard.
+
+Every pull request that raises `__version__` adds an entry at the top. Write for people using the site: what they'd
+notice, in a few words. This page is public, so leave out how the site is built, hosted or run.
+"""
+
+from datetime import date
+from typing import NamedTuple, Tuple
+
+
+class Release(NamedTuple):
+    version: str
+    day: date
+    name: str                  # the release's headline feature, also shown on the dashboard
+    changes: Tuple[str, ...]
+
+    @property
+    def released_on(self) -> str:
+        return f"{self.day:%B} {self.day.day}, {self.day.year}"
+
+
+RELEASES: Tuple[Release, ...] = (
+    Release("0.3.4", date(2026, 12, 28), "Release history", (
+        "This page: what's new in each version of Tonal Planner, newest first.",
+        "The latest release is noted at the bottom of the dashboard.",
+    )),
+    Release("0.3.3", date(2026, 12, 28), "Initial Aero support", (
+        "Tonal 2's Aero movements now show up by name: Aero Pull, Aero Mini Pull, Aero Twist, Aero Chop and Aero Lunge.",
+        "Each Aero set shows its resistance level, like \"Level 3\", in a workout's plan and in the image you save.",
+        "Search the Library for workouts with Aero movements.",
+        "Two older movements that showed as \"Unknown movement\" have their names back: Kneeling Cable Crunch and "
+        "Kneeling Oblique Cable Crunch.",
+    )),
+    Release("0.3.2", date(2026, 12, 28), "Behind-the-scenes upkeep", (
+        "Small updates to account records. Nothing looks or works differently.",
+    )),
+    Release("0.3.1", date(2026, 12, 28), "Only your new workouts load", (
+        "After a new workout, only that workout is loaded and added to your saved history, instead of everything again.",
+        "A message says when new workouts have loaded, with a button to show them.",
+    )),
+    Release("0.3.0", date(2026, 12, 28), "Settings and saved history", (
+        "Your workout history is saved in your own browser, so it's there right away the next time you sign in.",
+        "A new Settings page: change your display name, turn saved history off, delete the saved copy, or reload it "
+        "from Tonal.",
+        "The Privacy & data page explains what's saved and where.",
+    )),
+    Release("0.2.0", date(2026, 12, 28), "Behind-the-scenes upkeep", (
+        "Groundwork for future features. Nothing looks or works differently.",
+    )),
+    Release("0.1.2", date(2026, 12, 27), "More reliable PRs", (
+        "On one-side-at-a-time movements, a set logged with all its reps on one side no longer counts toward your "
+        "Best 1RM or PRs when it runs past 15 reps. An ERR badge marks these sets.",
+        "The Volume page shows your next milestone: its projected date, how far to go, and your progress.",
+    )),
+    Release("0.1.1", date(2026, 12, 25), "More accurate weights", (
+        "Barbell movements show the weight of the whole bar, matching the number on your Tonal.",
+        "Off-machine movements, like burpees and pushups, no longer show a weight, volume or 1RM.",
+        "Sets you skipped are left out of set lists, exports and muscle balance.",
+        "Strength Scores and total volume count up or down to show what your last workout changed.",
+        "Export your workouts as a CSV file, one row per set, or your movements, with your last time, best 1RM and "
+        "recent trend for each. Both follow the filters you've set on the page.",
+        "The About page shows the version and when it was last updated.",
+    )),
+    Release("0.1.0", date(2026, 12, 22), "Tonal Planner goes live", (
+        "Tonal Planner opens to everyone at tonalplanner.fit.",
+        "Menus are grouped into History, Progress and Plan.",
+        "Pages fit phones better, and there's an icon for your phone's home screen.",
+        "A Plan button on each finished workout opens its plan, ready to do again.",
+        "New About and Contact sections.",
+    )),
+    Release("0.0.3", date(2026, 12, 21), "Workout library and Plan Workout", (
+        "Browse Tonal's workouts in the Library: filter by coach, type, level or release date, see "
+        "which you've done, and find workouts by the movements in them.",
+        "Plan Workout shows every set of a workout with suggested weights, based on your best and your last session. "
+        "Save it as an image or print it.",
+        "Up next on the dashboard shows the next workouts on your Tonal calendar, and today's Daily Lift.",
+        "Schedule a workout on your Tonal calendar for any of the next seven days.",
+        "Copy a workout into the custom builder, and edit or delete the customs you already have.",
+        "Suggested weights in the custom builder.",
+        "Drop sets no longer count toward your Best 1RM or PRs.",
+    )),
+    Release("0.0.2", date(2026, 12, 20), "Custom workout builder and Weight to match", (
+        "Build a custom workout, with different reps for each set if you like, and send it to your Tonal.",
+        "Weight to match: the weight to set for 6 to 15 reps in each weight mode, worked out from your best lift or "
+        "your last one.",
+        "The Volume page charts your total weight lifted, with milestones and a projected date for the next.",
+        "The Balance page shows where your training goes: push and pull, upper and lower, and each muscle group.",
+    )),
+    Release("0.0.1", date(2026, 12, 19), "Your training history", (
+        "The first version, with every movement and workout you've done, down to each set.",
+        "Charts of your 1RM, volume and weight for each movement.",
+        "Strength Score history, and which lifts are climbing or have stalled.",
+        "A calendar of every day you've trained.",
+        "Pages for your programs and coaches.",
+    )),
+)

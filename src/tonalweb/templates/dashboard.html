@@ -128,6 +128,12 @@
       <a class="btn btn-primary btn-small" href="/tip" rel="nofollow">Leave a tip &rarr;</a>
     </div>
     {% endif %}
+
+    <h2 class="dash-sub">Release history</h2>
+    <div class="feature tip-card" id="latest-release">
+      <p><b>{{ latest_release.name }}</b><br>Version {{ latest_release.version }} &middot; {{ latest_release.released_on }}</p>
+      <a class="btn btn-ghost btn-small" href="/releases">See every release &rarr;</a>
+    </div>
   </div>
 </section>
 

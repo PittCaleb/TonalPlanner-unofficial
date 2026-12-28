@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Release history · Tonal Planner (unofficial){% endblock %}
+{% block content %}
+
+<section class="section">
+  <div class="wrap prose">
+    <p class="section-kicker">What's new</p>
+    <h1>Release history</h1>
+    <p class="lede">What's changed in Tonal Planner, newest first.</p>
+
+    {% for release in releases %}
+    <article class="release">
+      <p class="release-meta"><b>Version {{ release.version }}</b> &middot; <time datetime="{{ release.day.isoformat() }}">{{ release.released_on }}</time></p>
+      <h2>{{ release.name }}</h2>
+      <ul>
+        {% for change in release.changes %}<li>{{ change }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

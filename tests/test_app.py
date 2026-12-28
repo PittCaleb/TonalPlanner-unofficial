@@ -1596,6 +1596,35 @@ def test_about_page_shows_the_version_and_when_it_was_merged(client, monkeypatch
         assert f"Version {__version__}." in client.get("/about").text
 
 
+def test_newest_release_note_is_for_this_version():
+    from tonalweb import __version__
+    from tonalweb.releases import RELEASES
+    assert RELEASES[0].version == __version__   # raising the version means adding its release notes
+    order = [(release.day, tuple(int(part) for part in release.version.split("."))) for release in RELEASES]
+    assert order == sorted(order, reverse=True)
+    assert all(release.name and release.changes for release in RELEASES)
+
+
+def test_release_history_lists_every_release_without_signing_in(client):
+    from markupsafe import escape
+    from tonalweb.releases import RELEASES
+    page = client.get("/releases")
+    assert page.status_code == 200 and page.text.count('<article class="release">') == len(RELEASES)
+    for release in RELEASES:
+        assert str(escape(release.name)) in page.text and release.released_on in page.text
+        assert all(str(escape(change)) in page.text for change in release.changes)
+    assert 'href="/releases"' in client.get("/about").text
+
+
+def test_dashboard_ends_with_the_latest_release(client):
+    from tonalweb.releases import RELEASES
+    sign_in(client)
+    page = client.get("/dashboard").text
+    note = page[page.index('id="latest-release"'):]
+    assert RELEASES[0].name in note and f"Version {RELEASES[0].version}" in note and 'href="/releases"' in note
+    assert page.index('id="tip-jar"') < page.index('id="latest-release"')
+
+
 def test_robots_keeps_crawlers_to_the_public_pages(client):
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
@@ -1642,7 +1671,7 @@ def test_dashboard_ends_with_the_tip_jar_only_when_set(client, fake_tonal, monke
     from tonalweb import app as app_module
     sign_in(client)
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "")
-    assert 'class="feature tip-card"' not in client.get("/dashboard").text
+    assert 'id="tip-jar"' not in client.get("/dashboard").text
     monkeypatch.setitem(app_module.LINKS, "tip_jar", "https://ko-fi.com/example")
     page = client.get("/dashboard").text
     assert page.index(">Explore</h2>") < page.index(">Tip jar</h2>")

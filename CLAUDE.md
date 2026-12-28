@@ -9,6 +9,17 @@
 - The About page shows the version and the date of the last merge. The date is filled in by the deploy workflow;
   there's nothing to update by hand.
 
+## Release notes
+
+- **Every release updates the release history, and Caleb approves the wording first.** Before adding an entry, ask him
+  what he'd like it to say, show him the exact name and bullets you propose, and wait for his OK. Don't push
+  an entry he hasn't approved, and ask again if the wording changes.
+- Every pull request that raises the version adds an entry at the top of `RELEASES` in `src/tonalweb/releases.py`: the
+  same version, the date it's expected to merge, a short name for its main feature, and a bullet for each change. A
+  test fails if the newest entry doesn't match `__version__`. If the merge slips to another day, update the date.
+- The Release history page is public. Write what someone using the site would notice, in plain words, and leave out how
+  the site is built, hosted or run. If there's nothing to notice, use one line saying so.
+
 ## Data version
 
 - People's browsers keep their finished workout history between visits and only add new workouts to it. Raise
