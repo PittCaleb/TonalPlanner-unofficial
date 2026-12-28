@@ -43,6 +43,9 @@ def copy_to_mysql(target: MySqlDatabase, library: Optional[Path], log: Optional[
                         raise CopyError(f"The MySQL table {table} already has rows in it, so nothing was copied.")
                 for table, key in tables.items():
                     copied[table] = _copy_table(source, db, table, key)
+                if tables.get("sign_ins") and "session_count" not in table_columns(source, "users"):
+                    for sql in usage.FILL_USERS:   # an older file: what opening it with this version would have added
+                        db.execute(sql)
                 _copy_table(source, db, "meta", "`key`", replace=True)
             finally:
                 source.close()

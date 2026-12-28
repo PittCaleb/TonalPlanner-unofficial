@@ -1,7 +1,8 @@
 """One row per person who has signed in: when they first and last did, and their settings.
 
 It sits beside the sign-in log (usage.py), in the same database, and a person is known by the same salted hash of
-their email. A new setting gets a column of its own here, with a default, and a field in User.
+their email. A new setting gets a column of its own, with a default: in the CREATE TABLE and the `columns` list in
+usage.py (which adds it to databases that already exist), and a field in User.
 
 The settings travel in the encrypted session cookie, so pages don't read the database: a change made on one device
 reaches the others when they next sign in.
@@ -57,12 +58,17 @@ class Users:
             with self.database.connect(SCHEMA) as db:
                 key = self._log._hash(self._log._salt(db), email)
                 # People who signed in before this table existed are in the log, and get their real first sign-in.
-                before = db.execute("SELECT MIN(signed_in_at) AS first_at FROM sign_ins WHERE email_hash = ?",
-                                    (key,)).fetchone()["first_at"]
-                db.execute("INSERT INTO users (email_hash, first_login_at, last_login_at, display_name, privacy_seen)"
-                           " VALUES (?, ?, ?, ?, ?)"
-                           " ON CONFLICT(email_hash) DO UPDATE SET last_login_at = excluded.last_login_at",
-                           (key, before or now, now, clean_name(tonal_name[:MAX_NAME]), 0 if before else PRIVACY_VERSION))
+                log = db.execute("SELECT MIN(signed_in_at) AS first_at, COUNT(*) AS n FROM sign_ins"
+                                 " WHERE email_hash = ?", (key,)).fetchone()
+                before = log["first_at"]
+                db.execute("INSERT INTO users (email_hash, first_login_at, last_login_at, display_name, privacy_seen,"
+                           " session_count) VALUES (?, ?, ?, ?, ?, ?)"
+                           " ON CONFLICT(email_hash) DO UPDATE SET last_login_at = excluded.last_login_at,"
+                           " session_count = users.session_count + 1,"
+                           " display_name = CASE WHEN users.display_name = '' THEN excluded.display_name"
+                           " ELSE users.display_name END",
+                           (key, before or now, now, clean_name(tonal_name[:MAX_NAME]),
+                            0 if before else PRIVACY_VERSION, log["n"] + 1))
                 row = db.execute("SELECT * FROM users WHERE email_hash = ?", (key,)).fetchone()
             return User(key, row["display_name"], bool(row["save_local_history"]), row["privacy_seen"])
         except (*self.database.errors, ValueError) as error:

@@ -70,9 +70,10 @@ Tonal Planner never stores passwords or tokens:
   added to the copy in the browser (`history-merge.js`); the whole history is read again only if an older workout
   changed, 49 or more are new, or the last full read was over a week ago. People can turn this off, or delete the
   copy, on the Settings page.
-- **On the server:** a `users` table with one row per person: a salted hash of their email, first and last sign-in, and
-  a column per setting (display name, whether to save history in the browser). It's in the same database as the sign-in
-  log below. With `TONALWEB_DATA_DIR=off` there's no table, so there are no settings and history isn't saved.
+- **On the server:** a `users` table with one row per person: a salted hash of their email, first and last sign-in,
+  how many times they've signed in, and a column per setting (display name, whether to save history in the browser).
+  It's in the same database as the sign-in log below. With `TONALWEB_DATA_DIR=off` there's no table, so there are no
+  settings and history isn't saved.
 
 When the privacy page changes in a way people should know about, raise `PRIVACY_VERSION` in `src/tonalweb/users.py`:
 everyone who has signed in before gets a one-time notice at their next sign-in.

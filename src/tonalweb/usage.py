@@ -23,11 +23,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Union
 
-from .database import Database, Index, Schema, SqliteDatabase, as_database, configured_database, data_file
+from .database import Column, Database, Index, Schema, SqliteDatabase, as_database, configured_database, data_file
 
 logger = logging.getLogger(__name__)
 
 USAGE_FILE = "usage.sqlite3"
+
+# Makes `users` agree with the log: how often each person has signed in, and a row for anyone who doesn't have one yet.
+# Their name is left blank, since the log has none; it's filled in at their next sign-in.
+FILL_USERS = (
+    "UPDATE users SET session_count ="
+    " (SELECT COUNT(*) FROM sign_ins WHERE sign_ins.email_hash = users.email_hash)",
+    "INSERT INTO users (email_hash, first_login_at, last_login_at, display_name, session_count)"
+    " SELECT email_hash, MIN(signed_in_at), MAX(signed_in_at), '', COUNT(*) FROM sign_ins"
+    " WHERE email_hash NOT IN (SELECT email_hash FROM users) GROUP BY email_hash",
+)
 
 # In MySQL, `meta` is the library's table too; the log keeps only its salt there.
 SCHEMA = Schema(tables=(
@@ -42,12 +52,15 @@ SCHEMA = Schema(tables=(
         email_hash VARCHAR(64) PRIMARY KEY,      -- the same hash as in sign_ins
         first_login_at VARCHAR(64) NOT NULL,     -- UTC, ISO 8601
         last_login_at VARCHAR(64) NOT NULL,
-        display_name VARCHAR(80) NOT NULL,       -- starts as the first name Tonal has
+        display_name VARCHAR(80) NOT NULL,       -- starts as the first name Tonal has; blank until they sign in
         save_local_history INTEGER NOT NULL DEFAULT 1,   -- keep their history in their own browser between visits
-        privacy_seen INTEGER NOT NULL DEFAULT 0  -- the last privacy notice they closed: see PRIVACY_VERSION
+        privacy_seen INTEGER NOT NULL DEFAULT 0, -- the last privacy notice they closed: see PRIVACY_VERSION
+        session_count INTEGER NOT NULL DEFAULT 0 -- how many times they've signed in
     )""",
 ), indexes=(
     Index("sign_ins_email_hash", "sign_ins", "email_hash"),
+), columns=(
+    Column("users", "session_count", "INTEGER NOT NULL DEFAULT 0", fill=FILL_USERS),
 ))
 
 
