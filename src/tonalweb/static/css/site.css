@@ -891,6 +891,13 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .prose p, .prose li { color: #cdd3da; }
 .prose ul { padding-left: 1.2em; }
 
+/* Release history */
+.release { border-top: 1px solid var(--line); padding: 24px 0 12px; margin-top: 20px; }
+.release h2 { margin: 0 0 .5em; }
+.release li { margin-bottom: .35em; }
+.prose .release-meta { color: var(--muted); font-size: .9rem; margin: 0 0 4px; }
+.prose .release-meta b, #latest-release b { color: var(--text); }
+
 /* Footer */
 .site-footer { border-top: 1px solid var(--line); padding: 40px 0; background: var(--bg-alt); }
 .footer-inner { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; }

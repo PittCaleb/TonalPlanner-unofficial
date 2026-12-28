@@ -26,6 +26,7 @@ from .library import WorkoutLibrary, default_library_path
 from .database import DatabaseUnavailable
 from .librarydb import MAX_LOOKUPS, LibraryStore, default_library_database, fetch_movement
 from .plan import plan_blocks
+from .releases import RELEASES
 from .upnext import planned_workouts
 from .history import (DATA_VERSION, activity_mark, build_movement_history, builder_movement, format_duration,
                       movement_details, workout_detail)
@@ -206,7 +207,7 @@ def create_app(
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/static"):
             response.headers.setdefault("Cache-Control", "no-cache")  # revalidate (a cheap 304) before reuse
-        elif request.url.path not in ("/", "/privacy", "/about", "/robots.txt"):
+        elif request.url.path not in ("/", "/privacy", "/about", "/releases", "/robots.txt"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -240,6 +241,10 @@ def create_app(
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):
         return render(request, "about.html", merged_on=last_merged())
+
+    @app.get("/releases", response_class=HTMLResponse)
+    def release_history(request: Request):
+        return render(request, "releases.html", releases=RELEASES)
 
     @app.get("/tip")
     def tip():
@@ -366,7 +371,8 @@ def create_app(
         finally:
             client.close()
 
-        return render(request, "dashboard.html", session=session, stats=stats, duration=format_duration)
+        return render(request, "dashboard.html", session=session, stats=stats, duration=format_duration,
+                      latest_release=RELEASES[0])
 
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
