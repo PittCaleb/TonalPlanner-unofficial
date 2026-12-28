@@ -445,6 +445,12 @@ th[aria-sort="descending"] .sort-button::after { content: " ▼"; }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .kpi-grid-wide { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .kpi-grid-wide .kpi b { font-size: 1.6rem; }
+/* A finished workout's nine tiles: time and weight in a row of four, then the counts in a row of five. */
+@media (min-width: 941px) {
+  .kpi-grid-workout { grid-template-columns: repeat(20, 1fr); }
+  .kpi-grid-workout .kpi { grid-column: span 4; }
+  .kpi-grid-workout .kpi:nth-child(-n+4) { grid-column: span 5; }
+}
 .kpi-grid-wide .kpi small { display: block; margin: 0; font-size: .8rem; }
 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
 .chart-card { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 10px; min-width: 0; }
