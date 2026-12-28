@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 DEFAULT_TZ = "America/New_York"
 
 # Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 20
+DATA_VERSION = 21
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -56,6 +56,14 @@ def local_datetime(activity: Dict[str, Any]) -> Optional[datetime]:
     except (ZoneInfoNotFoundError, ValueError):
         zone = ZoneInfo(DEFAULT_TZ)
     return moment.astimezone(zone)
+
+
+def activity_mark(activity: Dict[str, Any]) -> str:
+    """Identifies a workout and what was done in it, so a saved copy can be checked against Tonal's."""
+    rows = [row for row in activity.get("workoutSetActivity") or [] if isinstance(row, dict)]
+    return ":".join(str(part) for part in (
+        activity.get("id"), len(rows), sum(int(_number(row.get("repCount"))) for row in rows),
+        round(_number(activity.get("totalVolume")))))
 
 
 def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:

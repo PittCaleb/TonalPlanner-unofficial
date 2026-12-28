@@ -1,7 +1,7 @@
 // Every Tonal Planner page: signing out forgets the workout history this tab holds and tells other open
 // Tonal Planner tabs to forget theirs; and this tab hands its copy to a new tab of the same signed-in user,
-// so opening another tab doesn't re-read Tonal. Tabs talk over a same-origin BroadcastChannel;
-// nothing is written anywhere that outlives the tab.
+// so opening another tab doesn't re-read Tonal. Tabs talk over a same-origin BroadcastChannel.
+// The copy saved between visits (saved-history.js) outlives signing out; it's deleted here once it's turned off.
 (function () {
   "use strict";
 
@@ -23,6 +23,23 @@
     forget();
     if (channel) channel.postMessage({ type: "forget" });
   });
+
+  // Turned off in Settings, maybe on another device: delete what this browser had saved.
+  if (window.TonalWebSavedHistory && document.body.getAttribute("data-save-history") === "0") {
+    window.TonalWebSavedHistory.remove(document.body.getAttribute("data-user"));
+  }
+
+  // The notice that the privacy page changed: shown once, and gone for good however it's closed.
+  var notice = document.getElementById("privacy-notice");
+  if (notice) {
+    notice.addEventListener("close", function () {
+      fetch("/api/privacy-notice-seen", { method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "Content-Type": "application/json" }, body: "{}" }).catch(function () { /* shown once more */ });
+    });
+    notice.querySelector("[data-close]").addEventListener("click", function () { notice.close(); });
+    notice.querySelector("a").addEventListener("click", function () { notice.close(); });
+    notice.showModal();
+  }
 
   // The nav's menus (each a <details>) open by themselves. Keep one open at a time, and close it on a
   // click outside it or on Escape.

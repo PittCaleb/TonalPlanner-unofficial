@@ -16,7 +16,7 @@ from .database import MySqlDatabase, mysql_from_settings, table_columns
 # The tables in each file, with the columns that identify a row.
 LIBRARY_TABLES = {"workouts": "id", "workout_movements": "workout_id, movement_id", "programs": "id",
                   "program_workouts": "program_id, workout_id", "coaches": "id"}
-USAGE_TABLES = {"sign_ins": "id"}
+USAGE_TABLES = {"sign_ins": "id", "users": "email_hash"}
 
 
 class CopyError(Exception):
@@ -36,6 +36,8 @@ def copy_to_mysql(target: MySqlDatabase, library: Optional[Path], log: Optional[
             source.row_factory = sqlite3.Row
             try:
                 source.execute("BEGIN")   # one view of the file throughout
+                # A file from an older version may not have the newer tables yet.
+                tables = {table: key for table, key in tables.items() if table_columns(source, table)}
                 for table in tables:
                     if db.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]:
                         raise CopyError(f"The MySQL table {table} already has rows in it, so nothing was copied.")

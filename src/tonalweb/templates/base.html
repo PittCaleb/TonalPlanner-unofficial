@@ -10,11 +10,12 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="{{ asset('/css/site.css') }}">
+  {% if session %}<script src="{{ asset('/js/saved-history.js') }}" defer></script>{% endif %}
   <script src="{{ asset('/js/site.js') }}" defer></script>
   {% if session %}<script src="{{ asset('/js/custom-draft.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
-<body{% if session %} data-user="{{ session.user_id }}"{% endif %}>
+<body{% if session %} data-user="{{ session.user_id }}" data-sign-in="{{ session.signed_in_id }}" data-save-history="{{ session.save_local_history | int if session.save_local_history is not none else '' }}"{% endif %}>
   <div class="unofficial-bar" role="note">
     Unofficial project &middot; not affiliated with, endorsed by, or connected to Tonal
   </div>
@@ -36,7 +37,7 @@
           {% set nav_groups = [
                ("History", [("/workouts", "Workouts"), ("/calendar", "Calendar"), ("/programs", "Programs"), ("/coaches", "Coaches")]),
                ("Progress", [("/movements", "Movements"), ("/strength", "Strength"), ("/volume", "Volume"), ("/balance", "Balance")]),
-               ("Plan", [("/library", "Library"), ("/custom", "Custom workout"), ("/about", "About")])] %}
+               ("Plan", [("/library", "Library"), ("/custom", "Custom workout"), ("/settings", "Settings"), ("/about", "About")])] %}
           {% set here = request.url.path %}
           {% macro current(href, here) %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}{% endmacro %}
           <div class="nav-links">
@@ -87,6 +88,16 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+
+  {% if session and session.privacy_notice and request.url.path != "/privacy" %}
+  <dialog class="tw-dialog" id="privacy-notice" aria-labelledby="privacy-notice-title">
+    <div class="tw-dialog-head">
+      <h2 id="privacy-notice-title">Our privacy policy has been updated</h2>
+      <button class="dialog-x" type="button" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="tw-dialog-body"><p><a href="/privacy">Read what's changed</a></p></div>
+  </dialog>
+  {% endif %}
 
   <footer class="site-footer">
     <div class="wrap footer-inner">

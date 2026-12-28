@@ -29,8 +29,9 @@ def test_sign_in_is_logged_with_a_hashed_email_and_workout_count_only(tmp_path, 
     assert len(logged) == 2 and [r[2] for r in logged] == [1234, 1234]
     assert len(logged[0][1]) == 32 and logged[0][1] == logged[1][1]   # same person, same hash
     assert datetime.fromisoformat(logged[0][0]).tzinfo is not None
+    # The display name is kept, in the users table; the log itself has none of these.
     dump = "\n".join(sqlite3.connect(path).iterdump()).lower()
-    for secret in ("me@example.com", "example", PASSWORD, "id-token-abc", "user-1", "caleb"):
+    for secret in ("me@example.com", "example", PASSWORD, "id-token-abc", "user-1"):
         assert secret.lower() not in dump
     assert oct(path.stat().st_mode & 0o777) == "0o600"
 

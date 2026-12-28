@@ -3,7 +3,9 @@ import pytest
 from tonalweb import cli, copydb, database
 from tonalweb.database import DatabaseUnavailable, MySqlConnection, MySqlDatabase, SqliteDatabase
 from tonalweb.librarydb import SCHEMA, LibraryStore, default_library_database
+from tonalweb.usage import SCHEMA as USAGE_SCHEMA
 from tonalweb.usage import UsageLog, default_usage_database
+from tonalweb.users import Users
 
 from test_librarydb import FakeClient
 
@@ -100,6 +102,8 @@ def sqlite_files(tmp_path):
     store.sync_map(client)
     store.sets_for(client, "w1")
     log = UsageLog(tmp_path / "usage.sqlite3")
+    me = Users(log).signed_in("me@example.com", "Me")
+    Users(log).save(me.email_hash, "Zoë", False)
     log.record("me@example.com", 5)
     log.record("you@example.com")
     return store, log
@@ -120,6 +124,8 @@ def test_copy_to_mysql_brings_everything_over(mysql, sqlite_files, monkeypatch, 
     assert copy.sets_for(None, "w1") == store.sets_for(None, "w1")   # no Tonal call needed
     assert not copy.has_unfinished_work() and not copy.claim_today()
     assert copied_log.summary() == log.summary()
+    me = Users(copied_log).signed_in("me@example.com", "Me")
+    assert (me.display_name, me.save_local_history) == ("Zoë", False)
     copied_log.record("me@example.com", 6)   # the salt came too, so it's still the same person
     assert copied_log.summary()["people"] == 2 and len(copied_log.sign_ins_for("me@example.com")) == 2
 
@@ -127,6 +133,13 @@ def test_copy_to_mysql_brings_everything_over(mysql, sqlite_files, monkeypatch, 
         copydb.main([])   # a second copy would mix with what's there
     assert "already has rows" in capsys.readouterr().err
     assert copied_log.summary()["sign_ins"] == 3
+
+
+def test_copy_accepts_a_log_from_before_the_users_table(mysql, sqlite_files, tmp_path):
+    with SqliteDatabase(tmp_path / "usage.sqlite3").connect(USAGE_SCHEMA) as db:
+        db.execute("DROP TABLE users")
+    copied = copydb.copy_to_mysql(mysql, None, tmp_path / "usage.sqlite3")
+    assert copied == {"sign_ins": 2}
 
 
 def test_a_copy_that_does_not_match_saves_nothing(mysql, sqlite_files, monkeypatch, tmp_path):

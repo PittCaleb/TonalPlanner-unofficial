@@ -1,6 +1,9 @@
-// Loads movement history from Tonal Planner's server and keeps it in this browser tab only
+// Loads movement history from Tonal Planner's server and keeps it in this browser tab
 // (sessionStorage), so moving between the table and a movement page doesn't re-read Tonal.
 // A new tab borrows the copy an open Tonal Planner tab already has (see site.js) instead of reloading.
+// Unless it's turned off in Settings, a copy also stays in this browser between visits (saved-history.js).
+// A copy from before this sign-in is shown at once, then one small request asks whether there's anything
+// newer; only if there is does the whole history load again, behind the page.
 (function () {
   "use strict";
 
@@ -18,6 +21,83 @@
   function writeCache(userId, data) {
     try { window.sessionStorage.setItem(storageKey(userId), JSON.stringify(data)); }
     catch (e) { /* Too big for this tab's storage: it just reloads next time. */ }
+  }
+
+  // ---- Kept between visits, and checked once per sign-in ----
+
+  var CHECKED = "tw-checked:";                // + userId: the sign-in this tab last checked its copy in
+  var FULL_RELOAD_MS = 7 * 24 * 3600 * 1000;  // renames and the like don't show up in the check
+  var Saved = window.TonalWebSavedHistory;
+
+  function saving() { return !!Saved && document.body.getAttribute("data-save-history") === "1"; }
+  function signIn() { return document.body.getAttribute("data-sign-in") || ""; }
+
+  function isChecked(userId) {
+    try { return window.sessionStorage.getItem(CHECKED + userId) === signIn(); } catch (e) { return true; }
+  }
+
+  function setChecked(userId) {
+    try { window.sessionStorage.setItem(CHECKED + userId, signIn()); } catch (e) { /* checked again next page */ }
+  }
+
+  // data.check is missing when part of it couldn't be read from Tonal: fine to show, but not worth keeping.
+  function save(userId, data) {
+    return saving() && data.check ? Saved.put(userId, data) : Promise.resolve();
+  }
+
+  function fromSaved(userId, version) {
+    if (!saving()) return Promise.resolve(null);
+    return Saved.get(userId).then(function (data) {
+      if (!data || data.userId !== userId || String(data.version) !== String(version) || !data.check) return null;
+      writeCache(userId, data);
+      return data;
+    });
+  }
+
+  // Hands the page its copy now, and looks for anything newer behind it.
+  function current(userId, version, data) {
+    if (saving()) Saved.has(userId).then(function (there) { if (!there) save(userId, data); });
+    if (!isChecked(userId)) lookForNew(userId, version, data);
+    return data;
+  }
+
+  function lookForNew(userId, version, data) {
+    if (!data.check) return;
+    var old = Date.now() - new Date(data.loadedAt).getTime() > FULL_RELOAD_MS;
+    var url = "/api/history-check?count=" + data.check.count + "&last=" + encodeURIComponent(data.check.last);
+    (old ? Promise.resolve({ current: false }) : fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (response) { return response.ok ? response.json() : null; })
+    ).then(function (answer) {
+      if (!answer) return null;   // couldn't check: the next page tries again
+      if (answer.current) { setChecked(userId); return null; }
+      return fetchHistory(userId, version, true).then(function (fresh) {
+        forgetTotals(userId);
+        if (!fresh.check || fresh.check.count !== data.check.count || fresh.check.last !== data.check.last) offerNew();
+      });
+    }).catch(function () { /* the page already has a copy to show */ });
+  }
+
+  // The volume and strength pages keep small totals of their own, now out of date.
+  function forgetTotals(userId) {
+    ["volume:", "score:"].forEach(function (kind) {
+      try { window.sessionStorage.removeItem(PREFIX + kind + userId); } catch (e) { /* storage unavailable */ }
+    });
+  }
+
+  function offerNew() {
+    var box = document.createElement("div");
+    box.className = "history-toast";
+    box.setAttribute("role", "status");
+    var text = document.createElement("span");
+    text.textContent = "Your Tonal history has changed.";
+    var show = document.createElement("button");
+    show.type = "button";
+    show.className = "btn btn-primary btn-tiny";
+    show.textContent = "Show the latest";
+    show.addEventListener("click", function () { window.location.reload(); });
+    box.appendChild(text);
+    box.appendChild(show);
+    document.body.appendChild(box);
   }
 
   function clearAll() {
@@ -92,19 +172,24 @@
   function load(userId, force, version) {
     if (!force) {
       var cached = readCache(userId);
-      if (cached && cached.userId === userId && String(cached.version) === String(version)) return Promise.resolve(cached);
+      if (cached && cached.userId === userId && String(cached.version) === String(version)) {
+        return Promise.resolve(current(userId, version, cached));
+      }
       return fromOtherTab(userId, version).then(function (shared) {
-        return shared || fetchHistory(userId, version);
+        return shared || fromSaved(userId, version);
+      }).then(function (found) {
+        return found ? current(userId, version, found) : fetchHistory(userId, version);
       });
     }
     return fetchHistory(userId, version);
   }
 
-  function fetchHistory(userId, version) {
+  // quiet: behind a page that already has a copy, so an ended session is left for the next page to notice.
+  function fetchHistory(userId, version, quiet) {
     loading[userId] = version;
     return fetch("/api/movement-history", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (response) {
-        if (response.status === 401) {
+        if (response.status === 401 && !quiet) {
           clearAll();
           window.location.href = "/login";
           throw new Error("Your session ended. Please sign in again.");
@@ -115,6 +200,8 @@
       .then(function (data) {
         data.loadedAt = new Date().toISOString();
         writeCache(userId, data);
+        setChecked(userId);
+        save(userId, data);
         delete loading[userId];
         if (asked[userId] && channel) {
           delete asked[userId];

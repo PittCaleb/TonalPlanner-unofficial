@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Settings · Tonal Planner (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ asset('/js/settings.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section">
+  <div class="wrap settings">
+    <p class="section-kicker">Your account</p>
+    <h1>Settings</h1>
+    {% if not available %}
+      <div class="alert alert-warn">This Tonal Planner server is set up to keep nothing, so there are no settings to save.</div>
+    {% elif not session.email_hash %}
+      <div class="alert alert-warn">To change your settings, sign out and sign in again.</div>
+    {% else %}
+      <form id="settings-form" class="settings-form">
+        <div class="setting">
+          <label for="display-name">Display name</label>
+          <input id="display-name" type="text" maxlength="{{ max_name }}" autocomplete="nickname" value="{{ session.name }}"
+                 placeholder="{{ session.first_name }}" aria-describedby="display-name-help">
+          <p class="muted small" id="display-name-help">What Tonal Planner calls you. Leave it empty to use the name on
+            your Tonal account.</p>
+        </div>
+        <div class="setting">
+          <label class="setting-check" for="save-history">
+            <input id="save-history" type="checkbox"{% if session.save_local_history %} checked{% endif %}
+                   aria-describedby="save-history-help">
+            <span>Save my workout history in this browser</span>
+          </label>
+          <p class="muted small" id="save-history-help">Pages open right away on your next visit, and Tonal is only asked
+            for your whole history again when there's something new. It's stored in your own browser, <b>not on our
+            server</b>, and stays after you sign out. On a computer you share, turn this off: anyone using this browser
+            could get at it. Turning it off deletes the copy here now, and on your other devices when you next sign in
+            there.</p>
+          <p class="small setting-status"><span id="saved-status" role="status"></span>
+            <button class="link-btn" type="button" id="delete-saved" hidden>Delete it</button></p>
+        </div>
+        <button class="btn btn-primary" type="submit">Save settings</button>
+        <div id="settings-result" class="alert" role="status" hidden></div>
+      </form>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}
