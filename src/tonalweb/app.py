@@ -55,6 +55,9 @@ LINKS = {
 # read and built, and Python keeps the most it ever needed, so overlapping loads would raise the server's use for good.
 HISTORY_LOADS_AT_ONCE = 2
 
+UPDATE_PAGE = 50     # workouts read when adding to a saved history; with this many or more new, it's all read again
+SUMMARY_PAGE = 100
+
 SECURITY_HEADERS = {
     # Everything is served from this site: no third-party scripts, fonts, analytics or trackers.
     "Content-Security-Policy": (
@@ -467,12 +470,28 @@ def create_app(
         with history_slots:
             return load_history(session)
 
-    def load_history(session: Session) -> Response:
-        # Each independent read gets its own client (its own connection pool) and they run at once;
-        # only the program and coach names wait, since they need the workouts first.
-        clients = [client_for(session) for _ in range(5)]
-        missed: List[str] = []
+    def reading_tonal(session: Session, how_many: int, what: str, read) -> Any:
+        """read(clients)'s result, or the error response to send. Each independent read gets its own client (its own
+        connection pool) so they can run at once."""
+        clients = [client_for(session) for _ in range(how_many)]
         try:
+            return read(clients)
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except requests.RequestException as error:
+            logger.warning("%s could not reach Tonal: %s", what, type(error).__name__)
+            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+        finally:
+            for each in clients:
+                each.close()
+
+    def load_history(session: Session) -> Response:
+        missed: List[str] = []
+
+        def read(clients):
+            # Only the program and coach names wait, since they need the workouts first.
             with ThreadPoolExecutor(max_workers=len(clients)) as pool:
                 movements_job = pool.submit(catalog.get, clients[0])
                 activities_job = pool.submit(all_workout_activities, clients[1])
@@ -485,50 +504,63 @@ def create_app(
                 summaries, feed = summaries_job.result(), feed_job.result()
                 custom_ids = [w.get("id") for w in custom_job.result()]
             names = library.labels(clients[0], guided_workout_ids(activities, summaries, custom_ids))
-        except TonalAuthError:
-            response = JSONResponse({"error": "signed_out"}, status_code=401)
-            response.delete_cookie(COOKIE_NAME, path="/")
-            return response
-        except requests.RequestException as error:
-            logger.warning("Movement history could not reach Tonal: %s", type(error).__name__)
-            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
-        finally:
-            for each in clients:
-                each.close()
+            return activities, movements, summaries, feed, custom_ids, names
 
+        found = reading_tonal(session, 5, "Movement history", read)
+        if isinstance(found, Response):
+            return found
         # One build at a time: it's all processor work, so overlapping ones would finish no sooner and need more memory.
         with history_build_lock:
-            history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
+            history = build_movement_history(*found)
             history["userId"] = session.user_id
-            # For the browser's copy and /api/history-check. Left out if something's missing, so that copy isn't kept.
+            # For the browser's copy and /api/history-update. Left out if something's missing, so that copy isn't kept.
+            activities = found[0]
             if not missed:
                 history["check"] = {"count": len(activities), "last": activity_mark(activities[-1]) if activities else ""}
             # Made into a response here because FastAPI would first copy the whole history, piece by piece.
             return JSONResponse(history)
 
-    @app.get("/api/history-check")
-    def history_check(request: Request, count: int, last: str = ""):
-        """Whether a saved history (its "check" values) still has every workout, for one small request to Tonal.
+    @app.get("/api/history-update")
+    def history_update(request: Request, count: int, last: str = ""):
+        """What a saved history (its "check" values) is missing: {"current": true} for nothing, the new workouts to
+        add to it ("added" says how many), or {"full": true} when it can't just be added to and has to be read again.
 
-        Tonal lists workouts oldest first, so starting at the last one saved gives that one alone when nothing is
-        new. A new workout comes after it; one added or deleted earlier in the list moves it.
+        Tonal lists workouts oldest first, so the list from the last one saved has that one, then any new ones. If
+        something else is there, a workout earlier in the list was added, deleted or changed.
         """
         session = current_session(request)
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
-        client = client_for(session)
-        try:
-            found = _entries(client.get_workout_activities(offset=max(0, count - 1), limit=2))
-        except TonalAuthError:
-            response = JSONResponse({"error": "signed_out"}, status_code=401)
-            response.delete_cookie(COOKIE_NAME, path="/")
-            return response
-        except requests.RequestException as error:
-            logger.warning("The check for new workouts could not reach Tonal: %s", type(error).__name__)
-            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
-        finally:
-            client.close()
-        return {"current": [activity_mark(a) for a in found] == ([last] if count > 0 else [])}
+        missed: List[str] = []
+
+        def read(clients):
+            activities = _entries(clients[0].get_workout_activities(offset=max(0, count - 1), limit=UPDATE_PAGE))
+            if count <= 0:
+                return {"full": True} if activities else {"current": True}
+            if not activities or activity_mark(activities[0]) != last or len(activities) >= UPDATE_PAGE:
+                return {"full": True}
+            new = activities[1:]
+            if not new:
+                return {"current": True}
+            # The newest page of each list is enough: there are fewer new workouts than that.
+            with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+                movements_job = pool.submit(catalog.get, clients[0])
+                summaries_job = pool.submit(optional_list, clients[1].get_workout_summaries, "Workout names",
+                                            0, SUMMARY_PAGE, missed=missed)
+                feed_job = pool.submit(optional_list, getattr(clients[2], "get_activities", list),
+                                       "Program and coach names", missed=missed)
+                custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[3], missed=missed)
+                movements, summaries, feed = movements_job.result(), summaries_job.result(), feed_job.result()
+                custom_ids = [w.get("id") for w in custom_job.result()]
+            names = library.labels(clients[0], guided_workout_ids(new, summaries, custom_ids))
+            update = build_movement_history(new, movements, summaries, feed, custom_ids, names, only_new=True)
+            update.update(userId=session.user_id, added=len(new))
+            if not missed:
+                update["check"] = {"count": count + len(new), "last": activity_mark(new[-1])}
+            return update
+
+        found = reading_tonal(session, 4, "The check for new workouts", read)
+        return found if isinstance(found, Response) else JSONResponse(found)
 
     @app.get("/workouts", response_class=HTMLResponse)
     def workouts_page(request: Request):

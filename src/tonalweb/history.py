@@ -12,8 +12,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_TZ = "America/New_York"
 
-# Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
-DATA_VERSION = 21
+# Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
+# keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
+# browser then reads the whole history once more.
+DATA_VERSION = 22
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -383,12 +385,17 @@ def build_movement_history(
         feed: Optional[Iterable[Dict[str, Any]]] = None,
         custom_workout_ids: Optional[Iterable[str]] = None,
         library: Optional[Dict[str, Dict[str, Any]]] = None,
+        only_new: bool = False,
 ) -> Dict[str, Any]:
     """Groups every set of every workout by movement, and lists every workout.
 
     Movements from the catalog that were never done are included with no sessions, so the page
     can also browse the whole movement library. A session is a 1RM PR when it beat every earlier
     session of that movement; a movement's first session is never a PR.
+
+    Each movement's `best` is its best 1RM so far, unrounded, for judging later workouts against. With only_new the
+    activities are just the newest ones, to be added to a history the browser already has (history-merge.js): PRs can't
+    be told without the rest, so none are marked, and `bests` has each session's unrounded 1RM for working them out.
     """
     catalog_by_id = {m["id"]: m for m in catalog if isinstance(m, dict) and m.get("id")}
     summaries_by_id = {s["id"]: s for s in summaries or [] if isinstance(s, dict) and s.get("id")}
@@ -408,6 +415,7 @@ def build_movement_history(
 
     sessions_by_movement: Dict[str, List[list]] = {}
     best_so_far: Dict[str, float] = {}
+    bests: Dict[str, List[float]] = {}
     workouts = []
 
     for date, time, activity in dated:
@@ -422,7 +430,8 @@ def build_movement_history(
             volume = sum(s["volume"] for s in sets)
             best = working_1rm(sets)
             previous = best_so_far.get(movement_id)
-            is_pr = previous is not None and best > previous
+            is_pr = previous is not None and best > previous and not only_new
+            bests.setdefault(movement_id, []).append(best)
             if best > 0:
                 best_so_far[movement_id] = max(previous or 0.0, best)
             if is_pr:
@@ -459,8 +468,12 @@ def build_movement_history(
     for movement_id in set(catalog_by_id) | set(sessions_by_movement):
         info = movement_info(catalog_by_id.get(movement_id) or {"id": movement_id})
         info["sessions"] = sessions_by_movement.get(movement_id, [])
+        if only_new:
+            info["bests"] = bests.get(movement_id, [])
+        else:
+            info["best"] = best_so_far.get(movement_id)
         movements.append(info)
-    movements.sort(key=lambda m: (-len(m["sessions"]), m["name"].lower()))
+    movements.sort(key=lambda m: (-len(m["sessions"]), m["name"].lower(), m["id"]))
 
     dates = [w["date"] for w in workouts if w["date"]]
     return {
