@@ -12,7 +12,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_TZ = "America/New_York"
 
-# Bump when the shape sent to the browser changes, so copies cached in a tab are refetched.
+# Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
+# keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
+# browser then reads the whole history once more.
 DATA_VERSION = 22
 
 # Each session is sent to the browser as a compact row, in this column order.
