@@ -36,9 +36,18 @@ class Index(NamedTuple):
     column: str
 
 
+class Column(NamedTuple):
+    """A column added to a table after its first release. It's in the CREATE TABLE too, for new databases."""
+    table: str
+    name: str
+    definition: str
+    fill: Sequence[str] = ()   # statements to run once, right after it's added to an existing table
+
+
 class Schema(NamedTuple):
     tables: Sequence[str]      # CREATE TABLE IF NOT EXISTS statements
     indexes: Sequence[Index]
+    columns: Sequence[Column] = ()
 
 
 class SqliteDatabase:
@@ -72,12 +81,25 @@ class SqliteDatabase:
             db.execute("PRAGMA journal_mode=WAL")
             for table in schema.tables:
                 db.execute(table)
+            for column in schema.columns:
+                if column.name not in table_columns(db, column.table):
+                    self._add(db, column)
             for index in schema.indexes:
                 db.execute(f"CREATE INDEX IF NOT EXISTS {index.name} ON {index.table} ({index.column})")
             with db:
                 yield db
         finally:
             db.close()
+
+    @staticmethod
+    def _add(db: sqlite3.Connection, column: Column) -> None:
+        """Adds and fills the column, or neither. Another connection may get there first, so it looks again."""
+        db.execute("BEGIN IMMEDIATE")
+        with db:
+            if column.name not in table_columns(db, column.table):
+                db.execute(f"ALTER TABLE {column.table} ADD COLUMN {column.name} {column.definition}")
+                for sql in column.fill:
+                    db.execute(sql)
 
 
 class MySqlDatabase:
@@ -156,6 +178,15 @@ class MySqlDatabase:
                     # A binary collation compares and sorts text exactly, as SQLite does.
                     db.execute(table.rstrip().rstrip(";")
                                + " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin")
+            columns = {(row["t"], row["c"]) for row in db.execute(
+                "SELECT table_name AS t, column_name AS c FROM information_schema.columns"
+                " WHERE table_schema = DATABASE()")}
+            for column in schema.columns:
+                if (column.table, column.name) not in columns:
+                    db.execute(f"ALTER TABLE {column.table} ADD COLUMN {column.name} {column.definition}")
+                    for sql in column.fill:
+                        db.execute(sql)
+                    db.commit()   # MySQL keeps the new column whatever happens next, so keep what fills it as well
             indexes = {(row["t"], row["i"]) for row in db.execute(
                 "SELECT DISTINCT table_name AS t, index_name AS i FROM information_schema.statistics"
                 " WHERE table_schema = DATABASE()")}
@@ -182,6 +213,9 @@ class MySqlConnection:
         cursor = self._raw.cursor()
         cursor.execute(self.translate(sql), tuple(parameters))
         return cursor
+
+    def commit(self) -> None:
+        self._raw.commit()
 
     def executemany(self, sql: str, rows: Sequence[Sequence[Any]]) -> None:
         """An INSERT for many rows, in batches, since each statement is a trip to the server."""

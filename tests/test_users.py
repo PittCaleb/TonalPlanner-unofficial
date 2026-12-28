@@ -131,3 +131,73 @@ def test_cookies_from_before_settings_still_work():
     old = codec._fernet.encrypt(json.dumps({"t": "tok", "u": "user-1", "n": "Caleb", "e": time.time() + 60}).encode()).decode()
     session = codec.decode(old)
     assert (session.name, session.email_hash, session.save_local_history, session.privacy_notice) == ("Caleb", None, None, False)
+
+
+# --- Counting sessions, and databases from before that ---
+
+def test_each_sign_in_is_counted(site, log, fake_tonal):
+    for _ in range(3):
+        sign_in(site)
+    row, = user_rows(log.database)
+    assert row["session_count"] == 3 == log.summary()["sign_ins"]
+    site.get("/dashboard")
+    save(site, "Coach C")
+    row, = user_rows(log.database)
+    assert (row["session_count"], row["display_name"]) == (3, "Coach C")   # only sign-ins count
+
+
+def before_session_count(database):
+    """A 0.3.1 database: "me" has a row with a chosen name, "you" and "them" are only in the log."""
+    log = UsageLog(database)
+    for email, when in (("me", EARLY), ("you", EARLY), ("me", LATER), ("you", LATER), ("them", LATER)):
+        log.record(email + "@example.com", 5, when=when)
+    me = Users(log).signed_in("me@example.com", "Caleb", when=LATER)
+    Users(log).save(me.email_hash, "Coach C", False)
+    with database.connect(SCHEMA) as db:
+        db.execute("ALTER TABLE users DROP COLUMN session_count")
+    if hasattr(database, "_ready"):
+        database._ready.clear()   # as after a restart
+    return log
+
+
+def test_an_older_database_gets_everyone_and_their_counts_once(usage_database):
+    log = before_session_count(usage_database)
+    rows = {r["email_hash"]: r for r in user_rows(usage_database)}
+    key = {email: log._hash(salt(log), email + "@example.com") for email in ("me", "you", "them")}
+    assert {e: rows[k]["session_count"] for e, k in key.items()} == {"me": 2, "you": 2, "them": 1} and len(rows) == 3
+    me, you = rows[key["me"]], rows[key["you"]]
+    assert (me["display_name"], me["save_local_history"], me["privacy_seen"]) == ("Coach C", 0, 0)
+    assert (you["display_name"], you["save_local_history"], you["privacy_seen"]) == ("", 1, 0)
+    assert you["first_login_at"] == "2026-12-20T00:00:00+00:00" and you["last_login_at"] == "2026-12-28T00:00:00+00:00"
+
+    # Their next sign-in fills in a blank name, and never replaces a chosen one.
+    users = Users(log)
+    user = users.signed_in("you@example.com", "Val")
+    assert (user.display_name, user.save_local_history, user.privacy_seen) == ("Val", True, 0)
+    assert users.signed_in("me@example.com", "Caleb").display_name == "Coach C"
+    if hasattr(usage_database, "_ready"):
+        usage_database._ready.clear()
+    counts = {r["email_hash"]: r["session_count"] for r in user_rows(usage_database)}
+    assert (counts[key["you"]], counts[key["me"]], counts[key["them"]]) == (3, 3, 1)   # not filled a second time
+
+
+def salt(log):
+    with log.database.connect(SCHEMA) as db:
+        return log._salt(db)
+
+
+def test_many_first_connections_at_once_add_the_column_once(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    database = SqliteDatabase(tmp_path / "usage.sqlite3")
+    before_session_count(database)
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: len(user_rows(database)), range(24)))
+    assert results == [3] * 24
+
+
+def test_copying_an_older_file_to_mysql_brings_everyone(mysql, tmp_path):
+    from tonalweb import copydb
+    before_session_count(SqliteDatabase(tmp_path / "usage.sqlite3"))
+    copydb.copy_to_mysql(mysql, None, tmp_path / "usage.sqlite3")
+    rows = user_rows(mysql)
+    assert sorted((r["display_name"], r["session_count"]) for r in rows) == [("", 1), ("", 2), ("Coach C", 2)]
