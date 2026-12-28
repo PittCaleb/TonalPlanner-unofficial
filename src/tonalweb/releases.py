@@ -21,10 +21,10 @@ class Release(NamedTuple):
 
 RELEASES: Tuple[Release, ...] = (
     Release("0.3.5", date(2026, 12, 28), "Time Under Tension", (
-        "Exported files now have your name in the file name.",
         "Added time under tension and workout density to the workout display.",
         "The Workouts page shows your total and average time under tension.",
         "The workouts export includes time under tension and density.",
+        "Exported files now have your name in the file name.",
     )),
     Release("0.3.4", date(2026, 12, 28), "Release history", (
         "This page: what's new in each version of Tonal Planner, newest first.",
