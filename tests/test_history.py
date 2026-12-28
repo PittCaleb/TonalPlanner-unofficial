@@ -43,7 +43,7 @@ def test_movement_details_adds_text_and_flags():
 def test_build_movement_history_orders_sessions_and_movements():
     catalog = [{"id": "a", "name": "Alpha"}, {"id": "b", "name": "Beta"}, {"id": "c", "name": "Unused"}]
     activities = [
-        {"id": "w2", "beginTime": "2026-02-01T12:00:00Z", "timezone": "UTC",
+        {"id": "w2", "beginTime": "2026-02-01T12:00:00Z", "timezone": "UTC", "activeDuration": 926,
          "workoutSetActivity": [{"movementId": "a", "repCount": 5, "totalVolume": 500, "maxWeight": 100,
                                  "oneRepMax": 120}]},
         {"id": "w1", "beginTime": "2026-01-01T12:00:00Z", "timezone": "UTC",
@@ -58,6 +58,7 @@ def test_build_movement_history_orders_sessions_and_movements():
     assert history["workoutCount"] == 2
     assert history["firstDate"] == "2026-01-01"
     assert history["lastDate"] == "2026-02-01"
+    assert [w["timeUnderTension"] for w in history["workouts"]] == [926, None]   # newest first
     names = [m["name"] for m in history["movements"]]
     assert names[0] == "Alpha"
     assert "Unknown movement" in names

@@ -98,6 +98,7 @@
       coach: workout.coach || "",
       source: workout.source || "",
       duration: workout.duration,
+      tension: workout.timeUnderTension,
       movementCount: workout.movements.length,
       sets: workout.sets,
       volume: workout.volume,
@@ -159,9 +160,10 @@
   }
 
   function renderKpis(rows) {
-    var seconds = 0, volume = 0, prs = 0, weeks = {};
+    var seconds = 0, volume = 0, prs = 0, tension = 0, tensionCount = 0, weeks = {};
     rows.forEach(function (r) {
       seconds += r.duration || 0; volume += r.volume || 0; prs += r.prCount;
+      if (r.tension) { tension += r.tension; tensionCount += 1; }   // the average skips workouts Tonal has none for
       var d = new Date(r.workout.date + "T12:00:00");
       d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
       weeks[d.toDateString()] = true;
@@ -170,6 +172,7 @@
     els.kpis.replaceChildren(
       kpi("Workouts", H.fmtNumber(rows.length), weekCount ? (rows.length / weekCount).toFixed(1) + " per active week" : ""),
       kpi("Time trained", fmtDuration(seconds), rows.length ? "avg " + fmtDuration(seconds / rows.length) : ""),
+      kpi("Time under tension", fmtDuration(tension), tensionCount ? "avg " + fmtDuration(tension / tensionCount) : ""),
       kpi("Volume (lbs)", H.fmtNumber(volume), rows.length ? "avg " + H.fmtNumber(volume / rows.length) : ""),
       kpi("1RM PRs", H.fmtNumber(prs), "")
     );

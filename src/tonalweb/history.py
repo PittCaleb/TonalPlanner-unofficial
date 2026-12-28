@@ -15,7 +15,7 @@ DEFAULT_TZ = "America/New_York"
 # Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
 # keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
 # browser then reads the whole history once more.
-DATA_VERSION = 23
+DATA_VERSION = 24
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
@@ -453,6 +453,7 @@ def build_movement_history(
             "date": date,
             "time": time,
             "duration": _optional_number(activity.get("totalDuration")),
+            "timeUnderTension": _optional_number(activity.get("activeDuration")),
             "volume": round(_number(activity.get("totalVolume")) or workout_volume),
             "sets": workout_sets,
             "reps": workout_reps,
