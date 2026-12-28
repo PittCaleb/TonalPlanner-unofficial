@@ -56,12 +56,25 @@ Tonal Planner never stores passwords or tokens:
 
 - The email and password are passed straight to Tonal's sign-in, used once, and dropped. It asks for no refresh
   token (`offline_access=False` in pytonal-unofficial).
-- The short-lived ID token, Tonal user ID and first name live only in an encrypted, HTTP-only cookie in the user's
-  browser. The server keeps no session state.
+- The short-lived ID token lives only in an encrypted, HTTP-only cookie in the user's browser, with their Tonal user
+  ID, name and settings. The server keeps no session state.
 - Each request rebuilds a client with `TonalClient.from_token()`. When the token expires (a few hours; Tonal sets it), the user
   signs in again.
 - Sign-in attempts are rate-limited per IP, and pages send a strict Content-Security-Policy with no third-party
   assets.
+
+## What's kept where
+
+- **In the user's own browser:** their workout history (IndexedDB, base64 but not encrypted), under their Tonal user
+  ID. After signing in, the saved copy is shown at once and one small request checks for new workouts; the whole
+  history is read again only if there are some, or once the copy is a week old. People can turn this off, or delete the
+  copy, on the Settings page.
+- **On the server:** a `users` table with one row per person: a salted hash of their email, first and last sign-in, and
+  a column per setting (display name, whether to save history in the browser). It's in the same database as the sign-in
+  log below. With `TONALWEB_DATA_DIR=off` there's no table, so there are no settings and history isn't saved.
+
+When the privacy page changes in a way people should know about, raise `PRIVACY_VERSION` in `src/tonalweb/users.py`:
+everyone who has signed in before gets a one-time notice at their next sign-in.
 
 ## Running it
 
@@ -86,7 +99,8 @@ export TONALWEB_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_ur
 
 `TONALWEB_DATA_DIR` is where the sign-in log goes (default `~/.local/share/tonalweb`). The log is
 `usage.sqlite3`, with one row per sign-in: the UTC time, a salted HMAC of the sign-in email (lowercased) and the
-account's workout count. It holds no email, password, name or IP address, and is kept at mode 600. `tonalweb-usage`
+account's workout count. The file also holds the `users` table. It has no email, password or IP address, and is kept
+at mode 600. `tonalweb-usage`
 prints how many people have signed in; `tonalweb-usage --check someone@example.com` says whether, and when, that
 address has. Or open it with any SQLite tool:
 `sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT email_hash), COUNT(*) FROM sign_ins"`.

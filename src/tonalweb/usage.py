@@ -1,9 +1,10 @@
 """A small sign-in log, so the owner can see how much Tonal Planner is used.
 
-One row per sign-in: when (UTC), a scrambled form of the email used to sign in, and how many
-workouts that account had. No email, password, name, token or IP address.
+One row per sign-in: when (UTC), a hash of the email used to sign in, and how many workouts that
+account had. The `users` table beside it (users.py) has one row per person, under the same hash,
+with their settings and display name. Neither has an email, password, token or IP address.
 
-The scrambled form is an HMAC of the email (trimmed and lowercased) with a random salt made when the
+The hash is an HMAC of the email (trimmed and lowercased) with a random salt made when the
 log is created and kept inside it. The same email always gives the same hash, so distinct users can
 be counted, and the owner can check whether a particular address has signed in
 (`tonalweb-usage --check someone@example.com`), but the file doesn't list anyone. Anyone holding the
@@ -36,6 +37,14 @@ SCHEMA = Schema(tables=(
         signed_in_at VARCHAR(64) NOT NULL,   -- UTC, ISO 8601
         email_hash VARCHAR(64) NOT NULL,     -- HMAC-SHA256 of the lowercased email, first 32 hex characters
         workouts INTEGER                     -- the account's workout count at sign-in; NULL if Tonal didn't say
+    )""",
+    """CREATE TABLE IF NOT EXISTS users (
+        email_hash VARCHAR(64) PRIMARY KEY,      -- the same hash as in sign_ins
+        first_login_at VARCHAR(64) NOT NULL,     -- UTC, ISO 8601
+        last_login_at VARCHAR(64) NOT NULL,
+        display_name VARCHAR(80) NOT NULL,       -- starts as the first name Tonal has
+        save_local_history INTEGER NOT NULL DEFAULT 1,   -- keep their history in their own browser between visits
+        privacy_seen INTEGER NOT NULL DEFAULT 0  -- the last privacy notice they closed: see PRIVACY_VERSION
     )""",
 ), indexes=(
     Index("sign_ins_email_hash", "sign_ins", "email_hash"),

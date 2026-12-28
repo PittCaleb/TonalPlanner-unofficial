@@ -278,7 +278,7 @@ def test_splash_has_the_key_messages(client):
     page = client.get("/").text
     for text in [
         "Your Tonal data", "Workout details", "Movement history", "Mine your data",
-        "We never store your password", "We never store tokens", "unless we explicitly ask",
+        "We never store your password", "We never store tokens", "saved in your own browser, not on our server",
         "pip install pytonal-unofficial", "pip install tonalweb-unofficial",
         "https://pypi.org/project/pytonal-unofficial/", "https://github.com/PittCaleb/pytonal-unofficial",
         "https://pypi.org/project/tonalweb-unofficial/", "https://github.com/PittCaleb/TonalPlanner-unofficial",
@@ -484,7 +484,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert 'id="movements-table"' in page.text
     assert 'id="export-history"' in page.text and 'id="export-dialog"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="20"' in page.text
+    assert 'data-version="21"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -493,7 +493,7 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 20
+    assert data["version"] == 21
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
@@ -615,7 +615,7 @@ def test_workouts_page_renders_the_table_shell(client):
     assert 'id="workouts-table"' in page
     assert 'id="export-history"' in page
     assert "/js/history-export.js" in page
-    assert 'data-version="20"' in page
+    assert 'data-version="21"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):
@@ -928,7 +928,7 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     assert links == ["/workouts", "/movements", "/library",
                      "/workouts", "/calendar", "/programs", "/coaches",
                      "/movements", "/strength", "/volume", "/balance",
-                     "/library", "/custom", "/about"]
+                     "/library", "/custom", "/settings", "/about"]
     assert 'class="nav-group-toggle is-current">Progress' in bar   # Balance is under Progress
     assert bar.count("is-current") == 1
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
@@ -1028,7 +1028,7 @@ def test_signed_in_pages_load_the_custom_draft_and_nav_link(client):
     sign_in(client)
     page = client.get("/movements")
     assert "/static/js/custom-draft.js" in page.text
-    assert '<body data-user="user-1">' in page.text
+    assert '<body data-user="user-1" ' in page.text
     assert 'href="/custom"' in page.text
 
 

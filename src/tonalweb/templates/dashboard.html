@@ -14,14 +14,17 @@
     <div class="dash-head">
       <div>
         <p class="section-kicker">Signed in</p>
-        <h1 class="dash-title">Hi, {{ session.first_name }}.</h1>
+        <h1 class="dash-title">Hi, {{ session.name }}.</h1>
         <p class="muted">
           Your session ends on its own in about {{ (session.seconds_left / 60) | round | int }} minutes, or when you sign out.
         </p>
       </div>
-      <form method="post" action="/logout">
-        <button class="btn btn-ghost" type="submit">Sign out</button>
-      </form>
+      <div class="dash-actions">
+        <a class="btn btn-ghost" href="/settings">Settings</a>
+        <form method="post" action="/logout">
+          <button class="btn btn-ghost" type="submit">Sign out</button>
+        </form>
+      </div>
     </div>
 
     {% if stats %}
@@ -63,7 +66,7 @@
           <p class="milestone-note">Based on past {{ p.days }} days of activity{% if p.date %}: {{ p.workouts_per_week }} workouts a week{% if p.volume_per_workout %}, {{ "{:,}".format(p.volume_per_workout) }} lbs per workout on average{% endif %}{% endif %}. <a href="/volume">See every milestone</a></p>
         </div>
       {% endif %}
-      <p class="fine-print">Read live from Tonal just now. Nothing here was saved.</p>
+      <p class="fine-print">Read live from Tonal just now.</p>
     {% else %}
       <div class="alert alert-warn">We couldn't load your numbers from Tonal just now. Try refreshing in a minute.</div>
     {% endif %}

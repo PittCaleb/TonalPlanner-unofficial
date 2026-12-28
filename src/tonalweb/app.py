@@ -26,11 +26,12 @@ from .database import DatabaseUnavailable
 from .librarydb import LibraryStore, default_library_database
 from .plan import plan_blocks
 from .upnext import planned_workouts
-from .history import (DATA_VERSION, build_movement_history, builder_movement, format_duration, movement_details,
-                      workout_detail)
+from .history import (DATA_VERSION, activity_mark, build_movement_history, builder_movement, format_duration,
+                      movement_details, workout_detail)
 from .ratelimit import AttemptLimiter
 from .session import COOKIE_NAME, Session, SessionCodec
 from .usage import UsageLog, default_usage_database
+from .users import MAX_NAME, PRIVACY_VERSION, Users, clean_name
 from .strength_score import (HISTORY_COLUMNS, gender_label, shape_current, shape_distribution,
                              shape_history)
 
@@ -122,6 +123,7 @@ def create_app(
     if usage is None:
         usage_database = default_usage_database()
         usage = UsageLog(usage_database) if usage_database else None
+    users = Users(usage) if usage else None
     if library_db is None:
         library_database = default_library_database()
         library_db = LibraryStore(library_database) if library_database else None
@@ -245,6 +247,12 @@ def create_app(
             client.close()
             del password
 
+        user = users.signed_in(email, session.first_name) if users else None
+        if user:
+            session.email_hash, session.display_name = user.email_hash, user.display_name
+            session.save_local_history = user.save_local_history
+            session.privacy_notice = user.privacy_seen < PRIVACY_VERSION
+
         response = RedirectResponse("/dashboard", status_code=303)
         set_session_cookie(request, response, session)
         if usage:
@@ -297,6 +305,72 @@ def create_app(
             client.close()
 
         return render(request, "dashboard.html", session=session, stats=stats, duration=format_duration)
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        session = current_session(request)
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return render(request, "settings.html", session=session, available=bool(users), max_name=MAX_NAME)
+
+    def not_from_this_site(request: Request) -> Optional[JSONResponse]:
+        """Only this site's own pages may change things: a JSON body plus a same-origin check (the cookie is
+        SameSite=Lax too)."""
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"error": "bad_origin"}, status_code=403)
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "json_only"}, status_code=415)
+        return None
+
+    def save_user(request: Request, session: Session, save, *args) -> Response:
+        """Saves to the user's row, then sends the cookie again so this browser's pages follow it at once."""
+        try:
+            save(session.email_hash, *args)
+        except users.database.errors as error:
+            logger.warning("Settings could not be saved to %s: %s", users.database, error)
+            return JSONResponse({"error": "unavailable", "message": "Your settings couldn't be saved just now. "
+                                 "Please try again in a few minutes."}, status_code=503)
+        response = JSONResponse({"displayName": session.name, "saveLocalHistory": session.save_local_history})
+        set_session_cookie(request, response, session)
+        return response
+
+    @app.post("/api/settings")
+    async def save_settings(request: Request):
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        refused = not_from_this_site(request)
+        if refused:
+            return refused
+        if not users or not session.email_hash:
+            return JSONResponse({"error": "unavailable", "message": "Settings aren't available for this sign-in. "
+                                 "Sign out and in again, then try once more."}, status_code=503)
+        try:
+            wanted = await request.json()
+            if not isinstance(wanted, dict) or not isinstance(wanted.get("saveLocalHistory"), bool):
+                raise ValueError("Those settings couldn't be read. Reload the page and try again.")
+            # An empty name goes back to the one Tonal has.
+            session.display_name = clean_name(wanted.get("displayName")) or session.first_name
+        except ValueError as error:
+            message = str(error) if type(error) is ValueError else "Those settings couldn't be read."
+            return JSONResponse({"error": "bad_settings", "message": message}, status_code=400)
+        session.save_local_history = wanted["saveLocalHistory"]
+        return await run_in_threadpool(save_user, request, session, users.save, session.display_name,
+                                       session.save_local_history)
+
+    @app.post("/api/privacy-notice-seen")
+    def privacy_notice_seen(request: Request):
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        refused = not_from_this_site(request)
+        if refused:
+            return refused
+        session.privacy_notice = False
+        if not users or not session.email_hash:
+            return JSONResponse({"error": "unavailable"}, status_code=503)
+        return save_user(request, session, users.privacy_notice_seen)
 
     def signed_out() -> RedirectResponse:
         response = RedirectResponse("/login", status_code=303)
@@ -397,15 +471,16 @@ def create_app(
         # Each independent read gets its own client (its own connection pool) and they run at once;
         # only the program and coach names wait, since they need the workouts first.
         clients = [client_for(session) for _ in range(5)]
+        missed: List[str] = []
         try:
             with ThreadPoolExecutor(max_workers=len(clients)) as pool:
                 movements_job = pool.submit(catalog.get, clients[0])
                 activities_job = pool.submit(all_workout_activities, clients[1])
-                summaries_job = pool.submit(all_workout_summaries, clients[2])
+                summaries_job = pool.submit(all_workout_summaries, clients[2], missed=missed)
                 # get_all_activities is newer than some pytonal installs; without it, names just stay off.
                 feed_job = pool.submit(optional_list, getattr(clients[3], "get_all_activities", list),
-                                       "Program and coach names")
-                custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[4])
+                                       "Program and coach names", missed=missed)
+                custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[4], missed=missed)
                 movements, activities = movements_job.result(), activities_job.result()
                 summaries, feed = summaries_job.result(), feed_job.result()
                 custom_ids = [w.get("id") for w in custom_job.result()]
@@ -425,8 +500,35 @@ def create_app(
         with history_build_lock:
             history = build_movement_history(activities, movements, summaries, feed, custom_ids, names)
             history["userId"] = session.user_id
+            # For the browser's copy and /api/history-check. Left out if something's missing, so that copy isn't kept.
+            if not missed:
+                history["check"] = {"count": len(activities), "last": activity_mark(activities[-1]) if activities else ""}
             # Made into a response here because FastAPI would first copy the whole history, piece by piece.
             return JSONResponse(history)
+
+    @app.get("/api/history-check")
+    def history_check(request: Request, count: int, last: str = ""):
+        """Whether a saved history (its "check" values) still has every workout, for one small request to Tonal.
+
+        Tonal lists workouts oldest first, so starting at the last one saved gives that one alone when nothing is
+        new. A new workout comes after it; one added or deleted earlier in the list moves it.
+        """
+        session = current_session(request)
+        if not session:
+            return JSONResponse({"error": "signed_out"}, status_code=401)
+        client = client_for(session)
+        try:
+            found = _entries(client.get_workout_activities(offset=max(0, count - 1), limit=2))
+        except TonalAuthError:
+            response = JSONResponse({"error": "signed_out"}, status_code=401)
+            response.delete_cookie(COOKIE_NAME, path="/")
+            return response
+        except requests.RequestException as error:
+            logger.warning("The check for new workouts could not reach Tonal: %s", type(error).__name__)
+            return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
+        finally:
+            client.close()
+        return {"current": [activity_mark(a) for a in found] == ([last] if count > 0 else [])}
 
     @app.get("/workouts", response_class=HTMLResponse)
     def workouts_page(request: Request):
@@ -965,12 +1067,9 @@ def create_app(
         session = current_session(request)
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
-        # Only this site's own page may send: a JSON body plus a same-origin check (the cookie is SameSite=Lax too).
-        origin = request.headers.get("origin")
-        if origin and origin != str(request.base_url).rstrip("/"):
-            return JSONResponse({"error": "bad_origin"}, status_code=403)
-        if not request.headers.get("content-type", "").startswith("application/json"):
-            return JSONResponse({"error": "json_only"}, status_code=415)
+        refused = not_from_this_site(request)
+        if refused:
+            return refused
         try:
             draft = await request.json()
         except ValueError:
@@ -1150,8 +1249,8 @@ def all_workout_activities(client: TonalClient, page_size: int = 50, workers: in
     return fetch_pages(lambda offset: client.get_workout_activities(offset=offset, limit=page_size), page_size, workers)
 
 
-def all_workout_summaries(client: TonalClient, page_size: int = 100) -> list:
-    """Every workout summary (names, types, target areas). Optional: on an error, returns what it has."""
+def all_workout_summaries(client: TonalClient, page_size: int = 100, missed: Optional[list] = None) -> list:
+    """Every workout summary (names, types, target areas). Optional: on an error, returns what it has and adds to `missed`."""
     summaries: list = []
     try:
         summaries = fetch_pages(lambda offset: client.get_workout_summaries(offset=offset, limit=page_size),
@@ -1160,17 +1259,21 @@ def all_workout_summaries(client: TonalClient, page_size: int = 100) -> list:
         raise
     except requests.RequestException as error:
         logger.warning("Workout names could not be loaded: %s", type(error).__name__)
+        if missed is not None:
+            missed.append("Workout names")
     return summaries
 
 
-def optional_list(fetch, what: str, *args) -> list:
-    """Calls fetch, but a failure only leaves that extra detail out."""
+def optional_list(fetch, what: str, *args, missed: Optional[list] = None) -> list:
+    """Calls fetch, but a failure only leaves that extra detail out, and adds it to `missed`."""
     try:
         result = fetch(*args)
     except TonalAuthError:
         raise
     except requests.RequestException as error:
         logger.warning("%s could not be loaded: %s", what, type(error).__name__)
+        if missed is not None:
+            missed.append(what)
         return []
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
 
