@@ -171,7 +171,8 @@ class FakeTonalClient:
             raise TonalApiError(404, "GET", "/x", "not found")
         if activity_id == "broken":
             raise requests.ConnectionError("down")
-        return self.get_all_workout_activities()[0] | {"totalDuration": 1800, "totalVolume": 1520}
+        return self.get_all_workout_activities()[0] | {"totalDuration": 1800, "activeDuration": 926,
+                                                          "totalVolume": 1520}
 
     def get_strength_history(self, **kwargs):
         if FakeTonalClient.score_error:
@@ -642,6 +643,8 @@ def test_workout_page_lays_out_blocks_movements_and_sets(client):
     assert page.status_code == 200
     text = page.text
     assert "Block 1" in text
+    assert "<span>Time under tension</span><b>15:26</b>" in text
+    assert "<span>Density (lbs/min)</span><b>51</b>" in text
     assert "Bench Press" in text
     assert 'href="/movements/m-bench"' in text
     assert "30m" in text
