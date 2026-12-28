@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 
 import pytest
-import requests
 from fastapi.testclient import TestClient
 
 from tonalweb import users as users_module
@@ -132,52 +131,3 @@ def test_cookies_from_before_settings_still_work():
     old = codec._fernet.encrypt(json.dumps({"t": "tok", "u": "user-1", "n": "Caleb", "e": time.time() + 60}).encode()).decode()
     session = codec.decode(old)
     assert (session.name, session.email_hash, session.save_local_history, session.privacy_notice) == ("Caleb", None, None, False)
-
-
-# --- The check for new workouts ---
-
-def check(site, count, last):
-    return site.get("/api/history-check", params={"count": count, "last": last})
-
-
-def test_history_check_spots_new_changed_and_deleted_workouts(site, fake_tonal, monkeypatch):
-    first = fake_tonal().get_all_workout_activities()[0]
-    second = {**first, "id": "w-2", "beginTime": "2026-12-02T15:00:00Z"}
-    listed = [first, second]
-    monkeypatch.setattr(fake_tonal, "get_all_workout_activities", lambda self: list(listed))
-    assert check(site, 2, "x").status_code == 401
-    sign_in(site)
-    saved = site.get("/api/movement-history").json()["check"]
-    assert saved["count"] == 2 and saved["last"].startswith("w-2:2:18:")
-
-    fake_tonal.activity_pages.clear()
-    assert check(site, **saved).json() == {"current": True}
-    assert fake_tonal.activity_pages == [1]    # one request
-    third = {**first, "id": "w-3"}
-    for now in ([first, second, third], [first], [first, third, second], [second], [],
-                [first, {**second, "workoutSetActivity": second["workoutSetActivity"][:1]}]):
-        listed[:] = now
-        assert check(site, **saved).json() == {"current": False}, now
-
-    listed[:] = []
-    empty = site.get("/api/movement-history").json()["check"]
-    assert empty == {"count": 0, "last": ""} and check(site, **empty).json() == {"current": True}
-    listed[:] = [first]
-    assert check(site, **empty).json() == {"current": False}
-
-
-def test_history_check_reports_tonal_trouble(site, fake_tonal, monkeypatch):
-    sign_in(site)
-
-    def down(self, offset=0, limit=20):
-        raise requests.ConnectionError("down")
-    monkeypatch.setattr(fake_tonal, "get_workout_activities", down)
-    assert check(site, 1, "x").status_code == 502
-
-
-@pytest.mark.parametrize("part", ["summaries_error", "feed_error"])
-def test_a_history_with_parts_missing_is_not_marked_for_keeping(site, fake_tonal, part):
-    sign_in(site)
-    setattr(fake_tonal, part, requests.ConnectionError("down"))
-    history = site.get("/api/movement-history")
-    assert history.status_code == 200 and "check" not in history.json()

@@ -4,17 +4,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 ## Tonal Planner
 
-### After launch
-
-- **Fetch only new workouts.** History is now saved in the browser, and one small request checks for new workouts, but
-  a new one still reads the whole history again.
-  - The server works out the history from every workout at once and keeps nothing, so either it returns just the new
-    sessions and the browser merges them (bests, totals and "last" have to be redone), or the building moves to the
-    browser.
-  - Tonal lists workout activities oldest first, so asking from the saved count onward returns only new ones. The check
-    (`/api/history-check`) already spots deleted or late-synced workouts; reload in full on those.
-  - Summaries, the feed and customs are separate lists; work out what each needs.
-
 ### Ideas
 - **Report each workout's time under tension and density.** Tonal's app shows both on a finished workout's overview.
   - Density is volume per minute of the whole workout: 19,545 lbs over 1:58:09 is Tonal's 165 lbs/min. We already have

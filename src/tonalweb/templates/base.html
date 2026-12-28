@@ -10,7 +10,8 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="{{ asset('/css/site.css') }}">
-  {% if session %}<script src="{{ asset('/js/saved-history.js') }}" defer></script>{% endif %}
+  {% if session %}<script src="{{ asset('/js/saved-history.js') }}" defer></script>
+  <script src="{{ asset('/js/history-merge.js') }}" defer></script>{% endif %}
   <script src="{{ asset('/js/site.js') }}" defer></script>
   {% if session %}<script src="{{ asset('/js/custom-draft.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}

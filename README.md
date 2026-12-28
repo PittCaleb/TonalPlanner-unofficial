@@ -66,8 +66,9 @@ Tonal Planner never stores passwords or tokens:
 ## What's kept where
 
 - **In the user's own browser:** their workout history (IndexedDB, base64 but not encrypted), under their Tonal user
-  ID. After signing in, the saved copy is shown at once and one small request checks for new workouts; the whole
-  history is read again only if there are some, or once the copy is a week old. People can turn this off, or delete the
+  ID. After signing in, the saved copy is shown at once and one small request asks for anything newer. New workouts are
+  added to the copy in the browser (`history-merge.js`); the whole history is read again only if an older workout
+  changed, 49 or more are new, or the last full read was over a week ago. People can turn this off, or delete the
   copy, on the Settings page.
 - **On the server:** a `users` table with one row per person: a salted hash of their email, first and last sign-in, and
   a column per setting (display name, whether to save history in the browser). It's in the same database as the sign-in
@@ -251,6 +252,8 @@ To use a MySQL you already have, leave out the `mysql` service and `depends_on`,
 
 Tonal is mocked in the tests, so no real account is used. CI runs them on every pull request and comments the
 coverage on the PR.
+
+The test that adds new workouts to a saved history runs the browser's own code, so it needs Node (it's skipped without).
 
 The database tests run on SQLite, and on MySQL too when there's one to use (CI always does both). Every table in that
 database is dropped, so its name must contain `test`:

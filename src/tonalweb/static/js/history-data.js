@@ -3,7 +3,8 @@
 // A new tab borrows the copy an open Tonal Planner tab already has (see site.js) instead of reloading.
 // Unless it's turned off in Settings, a copy also stays in this browser between visits (saved-history.js).
 // A copy from before this sign-in is shown at once, then one small request asks whether there's anything
-// newer; only if there is does the whole history load again, behind the page.
+// newer. New workouts come back in the answer and are added to the copy (history-merge.js), behind the page; the
+// whole history loads again only when an older workout changed, or once a week.
 (function () {
   "use strict";
 
@@ -63,18 +64,35 @@
 
   function lookForNew(userId, version, data) {
     if (!data.check) return;
-    var old = Date.now() - new Date(data.loadedAt).getTime() > FULL_RELOAD_MS;
-    var url = "/api/history-check?count=" + data.check.count + "&last=" + encodeURIComponent(data.check.last);
-    (old ? Promise.resolve({ current: false }) : fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+    var old = Date.now() - new Date(data.fullAt).getTime() > FULL_RELOAD_MS;
+    var url = "/api/history-update?count=" + data.check.count + "&last=" + encodeURIComponent(data.check.last);
+    (old ? Promise.resolve({ full: true }) : fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (response) { return response.ok ? response.json() : null; })
     ).then(function (answer) {
       if (!answer) return null;   // couldn't check: the next page tries again
       if (answer.current) { setChecked(userId); return null; }
+      var merged = answer.full ? null : window.TonalWebHistoryMerge.merge(data, answer);
+      if (merged) {
+        merged.loadedAt = new Date().toISOString();
+        keep(userId, merged);
+        forgetTotals(userId);
+        offerNew(answer.added === 1 ? "1 new workout loaded." : answer.added + " new workouts loaded.");
+        return null;
+      }
       return fetchHistory(userId, version, true).then(function (fresh) {
         forgetTotals(userId);
-        if (!fresh.check || fresh.check.count !== data.check.count || fresh.check.last !== data.check.last) offerNew();
+        if (!fresh.check || fresh.check.count !== data.check.count || fresh.check.last !== data.check.last) {
+          offerNew("Your Tonal history has changed.");
+        }
       });
     }).catch(function () { /* the page already has a copy to show */ });
+  }
+
+  // The latest history, for this tab and the next visit.
+  function keep(userId, data) {
+    writeCache(userId, data);
+    setChecked(userId);
+    save(userId, data);
   }
 
   // The volume and strength pages keep small totals of their own, now out of date.
@@ -84,12 +102,12 @@
     });
   }
 
-  function offerNew() {
+  function offerNew(message) {
     var box = document.createElement("div");
     box.className = "history-toast";
     box.setAttribute("role", "status");
     var text = document.createElement("span");
-    text.textContent = "Your Tonal history has changed.";
+    text.textContent = message;
     var show = document.createElement("button");
     show.type = "button";
     show.className = "btn btn-primary btn-tiny";
@@ -198,10 +216,8 @@
         return response.json();
       })
       .then(function (data) {
-        data.loadedAt = new Date().toISOString();
-        writeCache(userId, data);
-        setChecked(userId);
-        save(userId, data);
+        data.loadedAt = data.fullAt = new Date().toISOString();   // fullAt stays when workouts are added later
+        keep(userId, data);
         delete loading[userId];
         if (asked[userId] && channel) {
           delete asked[userId];
