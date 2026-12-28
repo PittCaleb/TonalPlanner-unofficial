@@ -121,13 +121,20 @@
     return csv(lines);
   }
 
-  function save(name, text) {
+  // The signed-in person's name as part of a file name, so exports from people sharing a computer can be told apart:
+  // lowercase, with accented letters kept and anything a file name might not allow left out. Empty if nothing is left.
+  function namePart(name) {
+    return (name || "").normalize("NFC").toLowerCase().replace(/['\u2019]/g, "")
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  }
+
+  function save(kind, text) {
     // The leading mark tells Excel the file is UTF-8, so accented names come through.
     var blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
-    var today = new Date();
+    var today = new Date(), who = namePart(document.body.getAttribute("data-name"));
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = name + "-" + today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") +
+    a.download = kind + (who ? "-" + who : "") + "-" + today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") +
       "-" + String(today.getDate()).padStart(2, "0") + ".csv";
     document.body.appendChild(a);
     a.click();
