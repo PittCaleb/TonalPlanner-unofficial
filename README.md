@@ -100,38 +100,53 @@ A workout's sets are fetched only when someone opens that workout, then kept. Re
 how much is saved. It's a single SQLite file, so to move it to another server, stop Tonal Planner and copy the file.
 `TONALWEB_DATA_DIR=off` turns it off too.
 
-### SQLite or MySQL
-
-The library and the sign-in log are kept in SQLite files unless you say otherwise; there's nothing to set up. To keep
-them in a MySQL database instead (8.0.19 or newer; MariaDB isn't supported):
-
-1. Install the driver: `.venv/bin/pip install -e ".[mysql]"` (the Docker image has it).
-2. Create a database and a user for it. Tonal Planner makes its own tables.
-
-   ```sql
-   CREATE DATABASE tonalplanner;
-   CREATE USER 'tonalplanner'@'%' IDENTIFIED BY '...';
-   GRANT ALL PRIVILEGES ON tonalplanner.* TO 'tonalplanner'@'%';
-   ```
-3. Say where it is, writing special characters in the password as `%XX`, and start with the switch:
-
-   ```bash
-   export TONALWEB_MYSQL_URL="mysql://tonalplanner:PASSWORD@127.0.0.1:3306/tonalplanner"
-   .venv/bin/tonalweb --database mysql           # or --database sqlite to go back to the files
-   ```
-
-`TONALWEB_DATABASE=mysql` does the same as the switch, for Docker; the switch wins if both are set. `tonalweb-library`
-and `tonalweb-usage` follow `TONALWEB_DATABASE` too. The connection isn't encrypted, so keep MySQL on the same machine
-or a private network. If MySQL can't be reached, sign-in and everything read live from Tonal carry on; only the
-library pages wait for it.
-
-To bring your SQLite data along, stop Tonal Planner and run `.venv/bin/tonalweb-copy-to-mysql` before starting on MySQL. It
-checks every row, only reads the files, and won't copy into tables that already have data. The two aren't kept in step
-afterwards: what's saved in one isn't in the other.
-
 `TONALWEB_SECRET_KEY` encrypts the session cookie. If it isn't set, a random key is used and everyone is signed out
 whenever the server restarts. In production, run it behind HTTPS (for example Caddy). The cookie is marked `Secure`
 whenever the request arrives over HTTPS.
+
+### Using MySQL instead of SQLite
+
+You don't need this: the library and the sign-in log are kept in SQLite files with nothing to set up. To keep them in
+MySQL (8.0.19 or newer; MariaDB isn't supported) instead:
+
+1. Install the driver:
+
+   ```bash
+   .venv/bin/pip install -e ".[mysql]"
+   ```
+2. In MySQL, as an administrator, create an empty database and a user for it, with a password of your own. Tonal
+   Planner makes its own tables.
+
+   ```sql
+   CREATE DATABASE tonalplanner;
+   CREATE USER 'tonalplanner'@'%' IDENTIFIED BY 'PASSWORD';
+   GRANT ALL PRIVILEGES ON tonalplanner.* TO 'tonalplanner'@'%';
+   ```
+3. Tell Tonal Planner where it is. A password with only letters and digits is easiest; write anything else as `%XX`
+   (`@` is `%40`, `/` is `%2F`).
+
+   ```bash
+   export TONALWEB_MYSQL_URL="mysql://tonalplanner:PASSWORD@127.0.0.1:3306/tonalplanner"
+   ```
+4. Only if you've been using SQLite and want to keep what it saved: stop Tonal Planner and copy it over. This checks
+   every row, leaves the SQLite files as they are, and won't copy into tables that already have data.
+
+   ```bash
+   .venv/bin/tonalweb-copy-to-mysql
+   ```
+5. Start with the switch. `--database sqlite` goes back to the files, but the two aren't kept in step: what's saved in
+   one isn't in the other.
+
+   ```bash
+   .venv/bin/tonalweb --database mysql
+   ```
+
+To check it's working, `TONALWEB_DATABASE=mysql .venv/bin/tonalweb-library` prints how much is saved in MySQL (all
+zeros until the first sign-in). Setting `TONALWEB_DATABASE=mysql` does the same as the switch; the switch wins if both
+are set.
+
+The connection isn't encrypted, so keep MySQL on the same machine or a private network. If MySQL can't be reached,
+sign-in and everything read live from Tonal carry on; only the library pages wait for it.
 
 ### In Docker, behind a reverse proxy
 
@@ -149,6 +164,70 @@ Behind a proxy that ends HTTPS (Caddy, nginx), the app only knows the visitor us
 `X-Forwarded-Proto` header. Set `FORWARDED_ALLOW_IPS` (read by uvicorn) to the proxy's address, or `*` when nothing
 but the proxy can reach the app. Without it, cookies aren't marked `Secure` and every send, schedule and delete
 fails the same-origin check with a 403.
+
+### In Docker, with MySQL
+
+This runs Tonal Planner and its own MySQL together, with no database setup. Save it as `compose.yaml` in your copy of
+this repository:
+
+```yaml
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tonalplanner
+      MYSQL_USER: tonalplanner
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: ["mysql:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 -u tonalplanner --silent"]
+      interval: 5s
+      retries: 30
+
+  tonalplanner:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql: {condition: service_healthy}
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      TONAL_CLIENT_ID: ${TONAL_CLIENT_ID}
+      TONALWEB_SECRET_KEY: ${TONALWEB_SECRET_KEY}
+      TONALWEB_DATABASE: mysql
+      TONALWEB_MYSQL_URL: mysql://tonalplanner:${MYSQL_PASSWORD}@mysql:3306/tonalplanner
+      # Behind an HTTPS proxy, also set FORWARDED_ALLOW_IPS (see above).
+    volumes: ["data:/data"]
+
+volumes:
+  mysql:
+  data:
+```
+
+Put the settings in a file called `.env` next to it (git ignores it), then start both:
+
+```bash
+cat > .env <<EOF
+TONAL_CLIENT_ID=...
+TONALWEB_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
+MYSQL_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+EOF
+docker compose up -d --build                  # http://127.0.0.1:8000
+docker compose exec tonalplanner tonalweb-library
+```
+
+To bring SQLite data along, do it before the first sign-in, with the folder that holds the `.sqlite3` files in place of
+`/path/to/data`:
+
+```bash
+docker compose stop tonalplanner
+docker compose run --rm --user 0 -v /path/to/data:/old -e TONALWEB_DATA_DIR=/old tonalplanner tonalweb-copy-to-mysql
+docker compose up -d
+```
+
+To use a MySQL you already have, leave out the `mysql` service and `depends_on`, and put its address in
+`TONALWEB_MYSQL_URL`. Inside a container `127.0.0.1` is the container itself, so use the server's name or address.
 
 ## Tests
 
