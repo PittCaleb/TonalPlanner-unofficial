@@ -25,10 +25,10 @@ def _number(value: Any) -> Optional[int]:
 
 
 def plan_blocks(sets: List[Dict[str, Any]], movements: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """[{number, movements: [{movementId, name, alternating, onMachine, timed, sets: [...]}]}] in workout order.
+    """[{number, movements: [{movementId, name, alternating, onMachine, unlisted, timed, sets: [...]}]}] in workout order.
 
     Each set: reps (per side for alternating movements), seconds (timed sets), pct (Tonal's weightPercentage,
-    100 when not given), mode, warmUp, dropSet, burnout, spotter.
+    100 when not given), level (Aero's resistance level, else None), mode, warmUp, dropSet, burnout, spotter.
     """
     rows = [r for r in sets or [] if isinstance(r, dict) and r.get("movementId")]
     rows.sort(key=lambda r: (r.get("blockNumber") or 0, r.get("round") or 0, r.get("sortOrder") or 0))
@@ -45,6 +45,7 @@ def plan_blocks(sets: List[Dict[str, Any]], movements: Dict[str, Dict[str, Any]]
                 "name": info.get("name") or "Unknown movement",
                 "alternating": bool(info.get("isAlternating")),
                 "onMachine": info.get("onMachine") is not False,
+                "unlisted": bool(info.get("unlisted")) or not info,
                 "timed": False,
                 "sets": [],
             }
@@ -60,6 +61,7 @@ def plan_blocks(sets: List[Dict[str, Any]], movements: Dict[str, Dict[str, Any]]
             "reps": reps,
             "seconds": seconds,
             "pct": _number(row.get("weightPercentage")) or 100,
+            "level": _number(row.get("prescribedResistanceLevel")),
             "mode": _mode(row),
             "warmUp": bool(row.get("warmUp")),
             "dropSet": bool(row.get("dropSet")),

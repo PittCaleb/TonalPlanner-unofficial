@@ -22,7 +22,7 @@ def test_blocks_movements_and_sets_in_workout_order():
     first = blocks[0]["movements"]
     assert [m["name"] for m in first] == ["Bench Press", "Plank", "Alt Curl"]
     bench = first[0]["sets"]
-    assert bench[0] == {"reps": 6, "seconds": None, "pct": 60, "mode": "", "warmUp": True, "dropSet": False,
+    assert bench[0] == {"reps": 6, "seconds": None, "pct": 60, "level": None, "mode": "", "warmUp": True, "dropSet": False,
                         "burnout": False, "spotter": False}
     assert bench[1]["mode"] == "E" and bench[1]["pct"] == 85
     assert first[1]["timed"] and first[1]["sets"][0]["seconds"] == 30 and not first[1]["onMachine"]
@@ -38,3 +38,10 @@ def test_unknown_movements_and_empty_input():
     blocks = plan_blocks([row("z", 1, 2, prescribedReps=10, chains=True)], {})
     assert blocks[0]["movements"][0]["name"] == "Unknown movement"
     assert blocks[0]["movements"][0]["sets"][0]["mode"] == "C"
+
+
+def test_aero_sets_carry_their_resistance_level():
+    sets = [row("a", 1, 1, prescribedDuration=60, prescribedResistanceLevel=3),
+            row("a", 1, 2, prescribedDuration=90, prescribedResistanceLevel=0)]
+    made = plan_blocks(sets, MOVES)[0]["movements"][0]["sets"]
+    assert [s["level"] for s in made] == [3, None]

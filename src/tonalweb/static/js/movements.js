@@ -101,7 +101,7 @@
     var cols = data.sessionColumns;
     var iDate = cols.indexOf("date"), iVol = cols.indexOf("volume"), i1rm = cols.indexOf("best1rm");
     var row = {
-      id: movement.id, name: movement.name, bodyRegion: movement.bodyRegion, pushPull: movement.pushPull,
+      id: movement.id, name: movement.name, unlisted: movement.unlisted, bodyRegion: movement.bodyRegion, pushPull: movement.pushPull,
       armAngle: movement.armAngle, muscles: movement.muscleGroups.join(", "), movement: movement,
       count: 0, volume: 0, max1rm: 0, last1rm: null, lastDate: null,
       library: libraryCounts[movement.id] ? libraryCounts[movement.id].workouts : null
@@ -196,6 +196,7 @@
       nameCell.className = "col-name";
       var link = document.createElement("a");
       link.href = "/movements/" + encodeURIComponent(row.id);
+      if (row.unlisted) link.setAttribute("data-no-add", "");
       link.textContent = row.name;
       nameCell.appendChild(link);
       tr.appendChild(nameCell);

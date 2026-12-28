@@ -78,7 +78,7 @@
 
   function sameLift(a, b) {
     return a.warmUp === b.warmUp && a.reps === b.reps && a.seconds === b.seconds && a.mode === b.mode &&
-      a.dropSet === b.dropSet && a.pct === b.pct;
+      a.dropSet === b.dropSet && a.pct === b.pct && a.level === b.level;
   }
 
   // A movement's sets as lines: warm-ups, then runs of identical working sets ("Sets 1–2").
@@ -137,6 +137,7 @@
   // "Ecc · Light 85%" for the compact view and image; "" for a plain set.
   function shortTags(set) {
     var tags = [];
+    if (set.level) tags.push("Level " + set.level);
     if (set.mode) tags.push(MODE_SHORT[set.mode]);
     if (set.dropSet) tags.push("Drop");
     if (isLight(set)) tags.push(lightName(set));
@@ -147,6 +148,11 @@
 
   function modeTags(set) {
     var frag = document.createDocumentFragment();
+    if (set.level) {
+      var level = make("span", "tag-inline plan-tag", "Level " + set.level);
+      level.title = "The Aero resistance level Tonal sets for this set. Aero uses levels, not pounds.";
+      frag.appendChild(level);
+    }
     if (set.mode) frag.appendChild(make("span", "tag-inline plan-tag", MODE_NAMES[set.mode]));
     if (set.dropSet) frag.appendChild(make("span", "tag-inline plan-tag", "Drop set"));
     if (isLight(set)) {
@@ -187,6 +193,7 @@
             var name = make("div", "plan-move");
             var link = make("a", null, m.movement.name);
             link.href = "/movements/" + encodeURIComponent(m.movement.movementId);
+            if (m.movement.unlisted) link.setAttribute("data-no-add", "");
             name.appendChild(link);
             name.appendChild(make("small", "muted plan-source", m.note));
             cell(tr, name, "plan-move-cell").rowSpan = m.groups.length;

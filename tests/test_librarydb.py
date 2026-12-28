@@ -40,6 +40,14 @@ class FakeClient:
         self.calls.append("coaches")
         return [{"id": "c1", "firstName": "Pat", "lastName": "Lee"}]
 
+    def get_movement_catalog(self):
+        self.calls.append("movements")
+        return [{"id": "m1", "name": "Bench Press"}, {"id": "m2", "name": "Row"}]
+
+    def get_movement(self, movement_id):
+        self.calls.append(f"movement:{movement_id}")
+        return {"id": movement_id, "name": "Kneeling Cable Crunch", "publishState": "archived"}
+
     def get_program(self, program_id):
         self.calls.append(f"program:{program_id}")
         return self.details[program_id]
@@ -261,3 +269,19 @@ def test_a_failed_change_saves_nothing(store):
     with store._connect() as db:
         assert store._meta(db, "x") is None
     assert store.version == before
+
+
+def test_sync_looks_up_movements_tonals_list_leaves_out_once(store):
+    client = FakeClient()
+    store.sync_map(client)
+    assert [c for c in client.calls if c.startswith("movement:")] == ["movement:m3"]   # a program session's movement
+    assert store.movement_names() == {"m3": "Kneeling Cable Crunch"}
+    assert store.saved_movements(["m1", "m3"])["m3"]["publishState"] == "archived"
+    again = FakeClient()
+    store.sync_map(again)
+    assert not [c for c in again.calls if c.startswith("movement:")]
+
+
+def test_a_members_own_movement_is_not_saved(store):
+    store.save_movement({"id": "mine", "name": "My Move", "customMovement": True})
+    assert store.movement_names() == {}

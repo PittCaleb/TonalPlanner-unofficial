@@ -94,6 +94,18 @@ class FakeTonalClient:
             {"id": "m-row", "name": "Bent Over Row", "bodyRegion": "Upper", "pushPull": "Pull", "muscleGroups": ["Lats"]},
         ]
 
+    movements: dict = {}         # movements Tonal has but its list leaves out
+    movement_calls: list = []
+    movement_error = None
+
+    def get_movement(self, movement_id):
+        FakeTonalClient.movement_calls.append(movement_id)
+        if FakeTonalClient.movement_error:
+            raise FakeTonalClient.movement_error
+        if movement_id not in FakeTonalClient.movements:
+            raise TonalApiError(404, "GET", "/x", "not found")
+        return FakeTonalClient.movements[movement_id]
+
     def get_workout_summaries(self, offset=0, limit=20):
         if FakeTonalClient.summaries_error:
             raise FakeTonalClient.summaries_error
@@ -252,6 +264,9 @@ def fake_tonal(monkeypatch):
     FakeTonalClient.coaches_error = None
     FakeTonalClient.daily_error = None
     FakeTonalClient.catalog_calls = 0
+    FakeTonalClient.movements = {}
+    FakeTonalClient.movement_calls = []
+    FakeTonalClient.movement_error = None
     FakeTonalClient.benchmark_genders = []
     FakeTonalClient.score_error = None
     FakeTonalClient.activity_pages = []
@@ -487,7 +502,7 @@ def test_movements_page_renders_the_table_shell(client):
     assert 'id="movements-table"' in page.text
     assert 'id="export-history"' in page.text and 'id="export-dialog"' in page.text
     assert 'data-user="user-1"' in page.text
-    assert 'data-version="22"' in page.text
+    assert 'data-version="23"' in page.text
     assert "never saved on our server" in page.text
     assert page.headers["cache-control"] == "no-store"
 
@@ -496,7 +511,7 @@ def test_movement_history_api_groups_sets_by_movement(client):
     sign_in(client)
     data = client.get("/api/movement-history").json()
     assert data["userId"] == "user-1"
-    assert data["version"] == 22
+    assert data["version"] == 23
     assert data["workoutCount"] == 1
     bench = next(m for m in data["movements"] if m["id"] == "m-bench")
     assert bench["armAngle"] == "Low"
@@ -618,7 +633,7 @@ def test_workouts_page_renders_the_table_shell(client):
     assert 'id="workouts-table"' in page
     assert 'id="export-history"' in page
     assert "/js/history-export.js" in page
-    assert 'data-version="22"' in page
+    assert 'data-version="23"' in page
 
 
 def test_workout_page_lays_out_blocks_movements_and_sets(client):
@@ -1756,3 +1771,75 @@ def test_a_database_outage_only_takes_the_library_away(monkeypatch, fake_tonal):
     assert page.status_code == 503 and "try again" in page.text and "db:3306" not in page.text
     assert app_module.workout_plan_href({"workoutId": "w1", "source": "Custom"}, "a1", LibraryStore(down)) \
         == "/customs/w1?from=workout&activity=a1"
+
+
+CRUNCH = {"id": "m-crunch", "name": "Kneeling Cable Crunch", "publishState": "archived", "onMachine": True,
+          "onMachineInfo": {"accessory": "Rope"}, "descriptionHow": "Kneel facing Tonal."}
+
+
+def library_with_crunch(store, monkeypatch):
+    store.claim_today()
+    with store._connect() as db:
+        db.execute("INSERT INTO workouts (id, title, first_seen_at, seen_at) VALUES ('w1', 'Core', 'x', 'x')")
+    monkeypatch.setattr(store, "sets_for", lambda client, workout_id: [
+        {"movementId": "m-crunch", "blockNumber": 1, "round": 1, "prescribedDuration": 60,
+         "prescribedResistanceLevel": 3}])
+    return TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=store), follow_redirects=False)
+
+
+def test_a_movement_missing_from_tonals_list_is_looked_up_once_and_saved(library_store, monkeypatch):
+    FakeTonalClient.movements = {"m-crunch": CRUNCH}
+    c = library_with_crunch(library_store, monkeypatch)
+    sign_in(c)
+    for _ in range(2):
+        movement = c.get("/api/library/w1").json()["blocks"][0]["movements"][0]
+        assert movement["name"] == "Kneeling Cable Crunch" and movement["sets"][0]["level"] == 3
+    page = c.get("/movements/m-crunch")
+    assert page.status_code == 200 and "Kneel facing Tonal." in page.text
+    assert "add-move-lg" not in page.text and "add-move-lg" in c.get("/movements/m-bench").text
+    assert FakeTonalClient.movement_calls == ["m-crunch"]
+    assert c.get("/api/library").json()["movementNames"] == {"m-crunch": "Kneeling Cable Crunch"}
+    # The builder only offers what Tonal lists.
+    assert "m-crunch" not in [m["id"] for m in c.get("/api/movement-catalog").json()["movements"]]
+    # After a restart, the saved copy is used.
+    again = TestClient(create_app(secret_key=SECRET, client_id="cid", library_db=library_store), follow_redirects=False)
+    sign_in(again)
+    assert again.get("/api/library/w1").json()["blocks"][0]["movements"][0]["name"] == "Kneeling Cable Crunch"
+    assert FakeTonalClient.movement_calls == ["m-crunch"]
+
+
+def test_a_failed_lookup_leaves_the_page_working_and_is_tried_again(library_store, monkeypatch):
+    c = library_with_crunch(library_store, monkeypatch)
+    sign_in(c)
+    FakeTonalClient.movement_error = TonalApiError(503, "GET", "/x", "busy")
+    name = lambda: c.get("/api/library/w1").json()["blocks"][0]["movements"][0]["name"]  # noqa: E731
+    assert name() == "Unknown movement"
+    FakeTonalClient.movement_error = None
+    FakeTonalClient.movements = {"m-crunch": CRUNCH}
+    assert name() == "Kneeling Cable Crunch"
+
+
+def test_a_movement_tonal_does_not_have_is_asked_for_once(client):
+    sign_in(client)
+    assert client.get("/movements/m-gone").status_code == 404
+    assert client.get("/movements/m-gone").status_code == 404
+    assert FakeTonalClient.movement_calls == ["m-gone"]
+
+
+def test_a_members_own_movement_is_never_kept(client):
+    FakeTonalClient.movements = {"m-own": {"id": "m-own", "name": "My Move", "customMovement": True}}
+    sign_in(client)
+    assert client.get("/movements/m-own").status_code == 200
+    assert client.get("/movements/m-own").status_code == 200
+    assert FakeTonalClient.movement_calls == ["m-own", "m-own"]
+
+
+def test_history_names_a_movement_missing_from_tonals_list(client, monkeypatch):
+    FakeTonalClient.movements = {"m-crunch": CRUNCH}
+    done = FakeTonalClient().get_all_workout_activities()
+    done[0]["workoutSetActivity"][0]["movementId"] = "m-crunch"
+    monkeypatch.setattr(FakeTonalClient, "get_all_workout_activities", lambda self: done)
+    sign_in(client)
+    names = {m["id"]: m["name"] for m in client.get("/api/movement-history").json()["movements"]}
+    assert names["m-crunch"] == "Kneeling Cable Crunch"
+    assert 'href="/movements/m-crunch" data-no-add>Kneeling Cable Crunch' in client.get("/workouts/w-1").text

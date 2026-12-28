@@ -551,6 +551,10 @@
     return response.json();
   }).then(function (result) {
     library = result.workouts || [];
+    // Movements Tonal's list leaves out, so your history may not name them.
+    Object.keys(result.movementNames || {}).forEach(function (id) {
+      if (!movementNames[id]) movementNames[id] = result.movementNames[id];
+    });
     if (!library.length && filters.src.value === "tonal") {
       els.summary.textContent = "The library hasn't been downloaded yet. It fills in after the next sign-in.";
       return;

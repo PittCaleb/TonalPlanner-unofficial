@@ -332,6 +332,7 @@
       var tr = make("tr");
       var a = make("a", "", r.name);
       a.href = "/movements/" + encodeURIComponent(r.movement.id);
+      if (r.movement.unlisted) a.setAttribute("data-no-add", "");
       cell(tr, a);
       cell(tr, H.fmtNumber(r.count), "col-num");
       cell(tr, H.fmtNumber(r.first, 1), "col-num");

@@ -3,12 +3,13 @@
 import logging
 import math
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import quote
 
 import requests
@@ -23,7 +24,7 @@ from . import __version__
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .database import DatabaseUnavailable
-from .librarydb import LibraryStore, default_library_database
+from .librarydb import MAX_LOOKUPS, LibraryStore, default_library_database, fetch_movement
 from .plan import plan_blocks
 from .upnext import planned_workouts
 from .history import (DATA_VERSION, activity_mark, build_movement_history, builder_movement, format_duration,
@@ -80,6 +81,8 @@ class CatalogCache:
 
     def __init__(self, ttl_seconds: int = 6 * 3600):
         self.ttl_seconds = ttl_seconds
+        self.library_db: Optional[LibraryStore] = None   # where movements missing from the list are kept
+        self._missing: Dict[str, Optional[Dict[str, Any]]] = {}   # looked up one by one; None if Tonal has no such one
         self._lock = threading.Lock()
         self._movements: Optional[list] = None
         self._loaded_at = 0.0
@@ -90,7 +93,62 @@ class CatalogCache:
                 movements = client.get_movement_catalog()
                 self._movements = [m for m in movements if isinstance(m, dict)] if isinstance(movements, list) else []
                 self._loaded_at = time.monotonic()
+                self._missing = {}
             return self._movements
+
+    def find(self, client: TonalClient, movement_ids: Iterable[Any]) -> Dict[str, Dict[str, Any]]:
+        """These movements' records, keyed by id.
+
+        Tonal's list leaves out some movements its workouts use: archived ones, and ones for another Tonal model.
+        Those are looked up one by one, then kept. Any that can't be had are left out of the result.
+        """
+        wanted = {m for m in movement_ids if isinstance(m, str) and re.fullmatch(r"[A-Za-z0-9-]{1,64}", m)}
+        found = {m["id"]: m for m in self.get(client) if m.get("id") in wanted}
+        missing = sorted(wanted - set(found))
+        if not missing:
+            return found
+        with self._lock:
+            known = {m: self._missing[m] for m in missing if m in self._missing}
+        unknown = [m for m in missing if m not in known]
+        if unknown:
+            looked_up = self._look_up(client, unknown)
+            with self._lock:
+                # A movement a member made is theirs alone, so it's used for this request but not kept.
+                self._missing.update({k: r for k, r in looked_up.items() if not (r and r.get("customMovement"))})
+            known.update(looked_up)
+        found.update({k: dict(r, unlisted=True) for k, r in known.items() if r})
+        return found
+
+    def with_missing(self, client: TonalClient, movement_ids: Iterable[Any]) -> list:
+        """Tonal's list, plus any of these movements it leaves out."""
+        listed = self.get(client)
+        have = {m.get("id") for m in listed}
+        return listed + [m for k, m in self.find(client, movement_ids).items() if k not in have]
+
+    def _look_up(self, client: TonalClient, movement_ids: List[str]) -> Dict[str, Optional[Dict[str, Any]]]:
+        found: Dict[str, Optional[Dict[str, Any]]] = {}
+        try:
+            if self.library_db:
+                found.update(self.library_db.saved_movements(movement_ids))
+        except DatabaseUnavailable as error:
+            logger.warning("Saved movements can't be read: %s", error)
+        for movement_id in [m for m in movement_ids if m not in found][:MAX_LOOKUPS]:
+            try:
+                record = found[movement_id] = fetch_movement(client, movement_id)
+                if record and self.library_db:
+                    self.library_db.save_movement(record)
+            except TonalApiError as error:
+                if error.status in (400, 403, 404):
+                    found[movement_id] = None
+                    continue
+                logger.warning("A movement could not be looked up: %s", error.status)
+                break   # Tonal is having trouble: the page goes on without these names, and they're tried again later
+            except (requests.RequestException, ValueError) as error:
+                logger.warning("A movement could not be looked up: %s", type(error).__name__)
+                break
+            except DatabaseUnavailable as error:
+                logger.warning("A movement can't be saved: %s", error)
+        return found
 
 
 def create_app(
@@ -130,6 +188,7 @@ def create_app(
     if library_db is None:
         library_database = default_library_database()
         library_db = LibraryStore(library_database) if library_database else None
+    catalog.library_db = library_db
 
     @app.exception_handler(DatabaseUnavailable)
     def database_unavailable(request: Request, error: DatabaseUnavailable):
@@ -400,7 +459,7 @@ def create_app(
         movement: Optional[Dict[str, Any]] = None
         load_error = False
         try:
-            found = next((m for m in catalog.get(client) if m.get("id") == movement_id), None)
+            found = catalog.find(client, [movement_id]).get(movement_id)
             movement = movement_details(found) if found else None
         except TonalAuthError:
             return signed_out()
@@ -500,9 +559,11 @@ def create_app(
                 feed_job = pool.submit(optional_list, getattr(clients[3], "get_all_activities", list),
                                        "Program and coach names", missed=missed)
                 custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[4], missed=missed)
-                movements, activities = movements_job.result(), activities_job.result()
+                movements_job.result()   # kept by the catalog, for with_missing below
+                activities = activities_job.result()
                 summaries, feed = summaries_job.result(), feed_job.result()
                 custom_ids = [w.get("id") for w in custom_job.result()]
+            movements = catalog.with_missing(clients[0], movements_done(activities))
             names = library.labels(clients[0], guided_workout_ids(activities, summaries, custom_ids))
             return activities, movements, summaries, feed, custom_ids, names
 
@@ -550,8 +611,10 @@ def create_app(
                 feed_job = pool.submit(optional_list, getattr(clients[2], "get_activities", list),
                                        "Program and coach names", missed=missed)
                 custom_job = pool.submit(optional_list, all_custom_workouts, "Custom workouts", clients[3], missed=missed)
-                movements, summaries, feed = movements_job.result(), summaries_job.result(), feed_job.result()
+                movements_job.result()   # kept by the catalog, for with_missing below
+                summaries, feed = summaries_job.result(), feed_job.result()
                 custom_ids = [w.get("id") for w in custom_job.result()]
+            movements = catalog.with_missing(clients[0], movements_done(new))
             names = library.labels(clients[0], guided_workout_ids(new, summaries, custom_ids))
             update = build_movement_history(new, movements, summaries, feed, custom_ids, names, only_new=True)
             update.update(userId=session.user_id, added=len(new))
@@ -592,7 +655,8 @@ def create_app(
         with library_json_lock:
             version = library_db.version   # read first: a change during the build means building again next time
             if library_json["version"] != version:
-                body = JSONResponse({"workouts": library_db.browse(), "status": library_db.status()}).body
+                body = JSONResponse({"workouts": library_db.browse(), "status": library_db.status(),
+                                     "movementNames": library_db.movement_names()}).body
                 library_json.update(version=version, body=body)
             return Response(library_json["body"], media_type="application/json")
 
@@ -656,7 +720,7 @@ def create_app(
                 return JSONResponse({"error": "not_found"}, status_code=404)
             sets = [s for s in record.get("sets") or [] if isinstance(s, dict)]
             wanted = {s.get("movementId") for s in sets}
-            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            movements = {k: builder_movement(m) for k, m in catalog.find(client, wanted).items()}
             return {"workout": daily_lift_info(record), "blocks": plan_blocks(sets, movements)}
         return catalog_json(request, load)
 
@@ -732,7 +796,7 @@ def create_app(
                 return JSONResponse({"error": "not_found"}, status_code=404)
             sets = [s for s in record.get("sets") or [] if isinstance(s, dict)]
             wanted = {s.get("movementId") for s in sets}
-            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            movements = {k: builder_movement(m) for k, m in catalog.find(client, wanted).items()}
             info = {"id": record.get("id"), "title": record.get("title") or "Custom", "program": None,
                     "programId": None, "week": None, "day": None, "coach": "Your custom", "level": None,
                     "duration": record.get("duration"), "type": None, "targetArea": record.get("targetArea"),
@@ -873,7 +937,7 @@ def create_app(
             if sets is None:
                 return JSONResponse({"error": "tonal_unavailable"}, status_code=502)
             wanted = {s.get("movementId") for s in sets if isinstance(s, dict)}
-            movements = {m["id"]: builder_movement(m) for m in catalog.get(client) if m.get("id") in wanted}
+            movements = {k: builder_movement(m) for k, m in catalog.find(client, wanted).items()}
             fresh = library_db.workout(workout_id) or info   # the sets fetch can fill in its title and time
             return {"workout": fresh, "blocks": plan_blocks(sets, movements)}
         return catalog_json(request, load)
@@ -1051,7 +1115,7 @@ def create_app(
                             "movementIds": row["movements"],
                             "href": "/customs/" + quote(item["workoutId"], safe="") + "?from=dashboard"}
             wanted = {m for d in details.values() for m in d["movementIds"]}
-            names = {m["id"]: m.get("name") for m in catalog.get(client) if m.get("id") in wanted} if wanted else {}
+            names = {k: m.get("name") for k, m in catalog.find(client, wanted).items()} if wanted else {}
             for item in planned:
                 info = details.get(item["workoutId"])
                 item["inLibrary"] = bool(info) and not item["dailyLift"] and not item["custom"]
@@ -1214,7 +1278,8 @@ def create_app(
             workout = None
             if isinstance(activity, dict):
                 names = library.labels(client, [activity.get("workoutId")])
-                workout = workout_detail(activity, catalog.get(client), library=names.get(activity.get("workoutId")))
+                movements = catalog.with_missing(client, movements_done([activity]))
+                workout = workout_detail(activity, movements, library=names.get(activity.get("workoutId")))
         except TonalAuthError:
             return signed_out()
         except TonalApiError as error:
@@ -1324,6 +1389,12 @@ def batch_pause(seconds: float) -> None:
 MAX_BATCH_DELETE = 50      # customs deleted in one go from the Library
 BATCH_DELETE_PAUSE = 0.25  # seconds between Tonal deletes in a batch, to go easy on Tonal
 CUSTOMS_SECONDS = 300      # how long a user's list of customs is reused (forgotten when they send one)
+
+
+def movements_done(activities: Iterable[Any]) -> set:
+    """The ids of every movement in these workouts."""
+    return {row.get("movementId") for a in activities if isinstance(a, dict)
+            for row in a.get("workoutSetActivity") or [] if isinstance(row, dict)}
 
 
 def workout_plan_href(workout: Optional[Dict[str, Any]], activity_id: str, library_db: Any) -> Optional[str]:
