@@ -20,6 +20,11 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.8", date(2026, 12, 29), "Ready for more people at once", (
+        "Server changes to handle more people using the site at the same time.",
+        "If Tonal is too busy to sign you in, you're now asked to try again in a minute, instead of being told your "
+        "email and password weren't accepted.",
+    )),
     Release("0.3.7", date(2026, 12, 29), "Projected Volume", (
         "The custom builder shows the total volume to expect from your workout, based on your 1RM and on your last "
         "session, and updates as you make changes.",

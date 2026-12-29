@@ -415,6 +415,13 @@ def test_tonal_unreachable(client, fake_tonal):
     assert response.status_code == 502 and "reach Tonal just now" in response.text
 
 
+def test_busy_tonal_is_not_shown_as_a_wrong_password(client, fake_tonal):
+    fake_tonal.login_error = TonalApiError(429, "POST", "/oauth/token", "too_many_requests")
+    response = sign_in(client)
+    assert response.status_code == 502 and "reach Tonal just now" in response.text
+    assert "accept that email and password" not in response.text
+
+
 def test_login_is_rate_limited():
     app = create_app(secret_key=SECRET, client_id="cid", limiter=AttemptLimiter(max_attempts=2, window_seconds=60))
     c = TestClient(app, follow_redirects=False)
@@ -1751,16 +1758,43 @@ def test_history_loads_take_turns_and_free_their_turn_after_an_error(monkeypatch
             running[0] -= 1
         return []
     app = create_app(secret_key=SECRET, client_id="cid")
-    c = TestClient(app, follow_redirects=False)
-    sign_in(c)
-    fake_tonal.history_error = requests.ConnectionError("down")
-    assert c.get("/api/movement-history").status_code == 502
-    fake_tonal.history_error = None
-    monkeypatch.setattr(app_module, "all_workout_activities", activities)
-    with ThreadPoolExecutor(3) as pool:
-        codes = list(pool.map(lambda _: c.get("/api/movement-history").status_code, range(3)))
+    with TestClient(app, follow_redirects=False) as c:   # "with": one event loop for every request, as on a server
+        sign_in(c)
+        fake_tonal.history_error = requests.ConnectionError("down")
+        assert c.get("/api/movement-history").status_code == 502
+        fake_tonal.history_error = None
+        monkeypatch.setattr(app_module, "all_workout_activities", activities)
+        with ThreadPoolExecutor(3) as pool:
+            codes = list(pool.map(lambda _: c.get("/api/movement-history").status_code, range(3)))
     assert codes == [200, 200, 200]
     assert most[0] == 1
+
+
+def test_pages_still_open_while_a_crowd_waits_for_histories(monkeypatch, fake_tonal):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    release, crowd = threading.Event(), 60   # more people than the server has request threads (40)
+
+    def activities(client):
+        release.wait(30)
+        return []
+    monkeypatch.setattr(app_module, "all_workout_activities", activities)
+    app = create_app(secret_key=SECRET, client_id="cid")
+    asked = threading.Semaphore(0)
+    session_of = app_module.SessionCodec.decode
+    monkeypatch.setattr(app_module.SessionCodec, "decode", lambda *a: (asked.release(), session_of(*a))[1])
+    with TestClient(app, follow_redirects=False) as c, ThreadPoolExecutor(crowd + 1) as pool:
+        sign_in(c)
+        while asked.acquire(blocking=False):
+            pass
+        try:
+            loads = [pool.submit(c.get, "/api/movement-history") for _ in range(crowd)]
+            for _ in range(40):   # as many as could ever have got in if waiting held a thread
+                assert asked.acquire(timeout=10)
+            assert pool.submit(c.get, "/healthz").result(timeout=5).status_code == 200
+        finally:
+            release.set()
+        assert {load.result(timeout=30).status_code for load in loads} == {200}
 
 
 def test_last_day_volume_is_the_latest_day_with_any():
