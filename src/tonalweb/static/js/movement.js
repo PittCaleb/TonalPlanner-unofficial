@@ -24,6 +24,7 @@
   };
 
   var allSessions = [];
+  var timed = false;   // done for time, not reps (planks, marches): it has a time, but no reps, volume or 1RM
   var range = "all";
   var sessionSort = { index: 0, dir: "desc" };
 
@@ -49,11 +50,13 @@
   }
 
   // Round tick values from lo to at least hi. Bars always start at zero; lines may start higher.
-  function niceTicks(lo, hi, count) {
+  // steps: the step sizes to pick from, for measures that don't count in tens.
+  function niceTicks(lo, hi, count, steps) {
     if (!(hi > lo)) { hi = lo + 1; }
     var raw = (hi - lo) / count;
     var magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
     var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * magnitude; }).find(function (s) { return s >= raw; });
+    step = (steps || []).find(function (s) { return s >= raw; }) || step;
     var start = Math.floor(lo / step) * step;
     var ticks = [];
     for (var v = start; v < hi + step * 0.999; v += step) ticks.push(Math.round(v * 1000) / 1000);
@@ -94,7 +97,7 @@
     var maxValue = Math.max.apply(null, values);
     var minValue = Math.min.apply(null, values);
     var lo = spec.kind === "bar" ? 0 : Math.max(0, minValue - (maxValue - minValue) * 0.15 - maxValue * 0.02);
-    var ticks = niceTicks(lo, maxValue, 4);
+    var ticks = niceTicks(lo, maxValue, 4, spec.steps);
     var bottom = ticks[0], top = ticks[ticks.length - 1];
 
     function x(day) { return pad.left + ((day - minDay) / (maxDay - minDay)) * innerW; }
@@ -105,7 +108,7 @@
     ticks.forEach(function (tick) {
       el("line", { x1: pad.left, x2: width - pad.right, y1: y(tick), y2: y(tick) }, grid);
       var label = el("text", { x: pad.left - 8, y: y(tick) + 4, "text-anchor": "end", class: "chart-axis" }, svg);
-      label.textContent = shortTick(tick);
+      label.textContent = tick && spec.tick ? spec.tick(tick) : shortTick(tick);
     });
 
     // A few date labels along the bottom.
@@ -230,15 +233,25 @@
 
   function renderKpis(sessions) {
     var cards = [];
-    var volume = 0, reps = 0, best = null, heaviest = null;
+    var volume = 0, reps = 0, seconds = 0, best = null, heaviest = null;
     sessions.forEach(function (s) {
-      volume += s.volume; reps += s.reps;
+      volume += s.volume; reps += s.reps; seconds += s.seconds || 0;
       if (!best || s.best1rm > best.best1rm) best = s;
       if (!heaviest || s.maxWeight > heaviest.maxWeight) heaviest = s;
     });
     var last = sessions[sessions.length - 1];
     cards.push(kpi("Sessions", H.fmtNumber(sessions.length),
       sessions.length ? H.fmtDate(sessions[0].date) + " – " + H.fmtDate(last.date) : ""));
+    if (timed) {
+      var longest = sessions.reduce(function (most, s) { return !most || s.seconds > most.seconds ? s : most; }, null);
+      cards.push(kpi("Heaviest weight", heaviest && heaviest.maxWeight ? H.fmtNumber(heaviest.maxWeight, 1) : "—",
+        heaviest && heaviest.maxWeight ? H.fmtDate(heaviest.date) : ""));
+      cards.push(kpi("Total time", H.fmtClock(seconds)));
+      cards.push(kpi("Longest session", H.fmtClock(longest && longest.seconds),
+        longest && longest.seconds ? H.fmtDate(longest.date) : ""));
+      els.kpis.replaceChildren.apply(els.kpis, cards);
+      return;
+    }
     cards.push(kpi("Best 1RM", best && best.best1rm ? H.fmtNumber(best.best1rm, 1) : "—",
       best && best.best1rm ? H.fmtDate(best.date) : ""));
     var lastNote = "";
@@ -315,7 +328,7 @@
   }
 
   function renderSessions(sessions) {
-    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr"];
+    var keys = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr", "recovery", "seconds"];
     var key = keys[sessionSort.index];
     var rows = sessions.slice().sort(function (a, b) {
       var r = key === "date" ? (a.date + a.time).localeCompare(b.date + b.time) : a[key] - b[key];
@@ -332,10 +345,10 @@
       dateLink.href = "/workouts/" + encodeURIComponent(s.activityId);
       dateLink.textContent = H.fmtDate(s.date);
       dateLink.title = "Open this workout";
-      [[dateLink, ""], [H.fmtNumber(s.sets), "col-num"],
-        [setListCell(s.setList), "col-perset"],
-        [volume, "col-num"], [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"],
-        [best, "col-num"]].forEach(function (c) {
+      var heaviest = [s.maxWeight ? H.fmtNumber(s.maxWeight, 1) : "—", "col-num"];
+      [[dateLink, ""], [H.fmtNumber(s.sets), "col-num"], [setListCell(s.setList), "col-perset"]].concat(
+        timed ? [heaviest, [H.fmtClock(s.seconds), "col-num"]] : [[volume, "col-num"], heaviest, [best, "col-num"]]
+      ).forEach(function (c) {
         var td = document.createElement("td");
         if (c[0] instanceof Node) td.appendChild(c[0]); else td.textContent = c[0];
         if (c[1]) td.className = c[1];
@@ -399,6 +412,11 @@
       value: function (s) { return s.reps; },
       rows: function (s) { return [[H.fmtNumber(s.reps), "reps"], [s.sets + " sets", ""]]; }
     });
+    drawChart(document.getElementById("chart-time"), sessions, {
+      label: "Time per session", kind: "bar", tick: H.fmtClock, steps: [15, 30, 60, 120, 300, 600, 900, 1800, 3600],
+      value: function (s) { return s.seconds || 0; },
+      rows: function (s) { return [[H.fmtClock(s.seconds), "time"], [s.sets + " sets", ""]]; }
+    });
     renderSessions(sessions);
   }
 
@@ -427,10 +445,14 @@
     allSessions = H.sessionsOf(movement, data.sessionColumns);
     if (window.TonalWebWeightGrid && window.TonalWebWeightGrid.show) window.TonalWebWeightGrid.show(allSessions);
     els.history.hidden = false;
-    // Off the machine there's no weight, volume or 1RM, so those charts would only ever be empty.
-    ["chart-1rm", "chart-volume", "chart-weight"].forEach(function (id) {
-      document.getElementById(id).closest("figure").hidden = !!movement.noWeight;
-    });
+    timed = !!movement.timed;
+    // Charts that could only ever be empty: weight, volume and 1RM off the machine; volume, 1RM and reps when timed.
+    var hide = { "chart-1rm": movement.noWeight || timed, "chart-volume": movement.noWeight || timed,
+      "chart-weight": movement.noWeight, "chart-reps": timed, "chart-time": !timed };
+    Object.keys(hide).forEach(function (id) { document.getElementById(id).closest("figure").hidden = !!hide[id]; });
+    els.sessionsTable.querySelectorAll(".col-counted").forEach(function (th) { th.hidden = timed; });
+    els.sessionsTable.querySelectorAll(".col-timed").forEach(function (th) { th.hidden = !timed; });
+    if (timed) document.getElementById("perset-label").textContent = "Each set: time" + (movement.noWeight ? "" : " @ lbs");
     renderAll();
   }).catch(function (error) {
     els.error.textContent = error.message;

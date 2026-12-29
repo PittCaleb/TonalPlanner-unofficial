@@ -46,6 +46,7 @@ CATALOG = [
     {"id": "one", "name": "single row", "onMachine": True, "isTwoSided": True},
     {"id": "off", "name": "Burpee", "onMachine": False},
     {"id": "b2", "name": "Same Name", "onMachine": True}, {"id": "b1", "name": "same name", "onMachine": True},
+    {"id": "hold", "name": "Pallof Hold", "onMachine": True, "countReps": False},
     {"id": "never", "name": "Never Done", "onMachine": True},
 ]
 
@@ -56,10 +57,10 @@ def random_activities(rng, count):
     for n in range(count):
         moment += timedelta(minutes=rng.choice([0, 0, 90, 60 * 24, 60 * 50]))
         rows = []
-        for movement in rng.sample(["bar", "one", "off", "b1", "b2", "gone"], rng.randint(0, 5)):
+        for movement in rng.sample(["bar", "one", "off", "b1", "b2", "gone", "hold"], rng.randint(0, 6)):
             for repetition in range(1, rng.randint(2, 4)):
                 rows.append({"movementId": movement, "blockNumber": 1, "repetition": repetition,
-                             "repCount": rng.choice([0, 5, 10, 20]), "totalVolume": rng.uniform(0, 900),
+                             "repCount": rng.choice([0, 5, 10, 20]), "prescribedDuration": rng.choice([0, 30]), "totalVolume": rng.uniform(0, 900),
                              "maxWeight": rng.uniform(5, 90), "baseWeight": rng.choice([0, 40.5]),
                              "oneRepMax": rng.choice([0, 100, 100.01, 100.02, 100.04, 100.06, rng.uniform(90, 110)]),
                              "warmUp": rng.random() < .2, "eccentric": rng.random() < .2})

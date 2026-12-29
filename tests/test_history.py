@@ -220,6 +220,44 @@ def test_off_machine_movements_have_no_weight_volume_or_1rm():
     assert detail["muscles"] == [("Chest", 1)]  # the skipped set trained nothing
 
 
+def _suitcase_march(count_reps):
+    row = {"movementId": "s", "blockNumber": 1, "prescribedDuration": 30, "repCount": 0, "totalVolume": 600,
+           "baseWeight": 60, "maxWeight": 60, "oneRepMax": 60}
+    skipped = dict(row, repetition=2, totalVolume=0, baseWeight=0, maxWeight=0, oneRepMax=0)
+    lighter = dict(row, repetition=1, baseWeight=50, maxWeight=50, oneRepMax=50)
+    activities = [
+        {"id": "w1", "beginTime": "2026-11-01T12:00:00Z", "timezone": "UTC", "totalVolume": 0,
+         "workoutSetActivity": [lighter, lighter]},
+        {"id": "w2", "beginTime": "2026-11-08T12:00:00Z", "timezone": "UTC", "totalVolume": 0,
+         "workoutSetActivity": [dict(row, repetition=1, duration=31), dict(row, repetition=1), skipped, skipped]}]   # a row per side
+    return activities, [{"id": "s", "name": "Suitcase March", "bodyRegionDisplay": "Core", "muscleGroups": ["Obliques"],
+                         "onMachine": True, "isTwoSided": True, "countReps": count_reps}]
+
+
+def test_timed_movements_keep_their_weight_but_have_no_volume_1rm_or_prs():
+    activities, catalog = _suitcase_march(count_reps=False)
+    history = build_movement_history(activities, catalog)
+    movement, cols = history["movements"][0], history["sessionColumns"]
+    assert movement["timed"] is True and movement["best"] is None
+    last = dict(zip(cols, movement["sessions"][1]))
+    assert (last["volume"], last["best1rm"], last["pr"], last["maxWeight"]) == (0, 0.0, False, 60.0)
+    assert last["seconds"] == 61   # 31s really spent, 30s where that's not recorded, nothing for the skipped set
+    assert last["setList"] == [[0, 60.0, [], 0.0, 0.0, 60.0, 31], [0, 0.0, [], 0.0, 0.0, 0.0, None]]
+    assert [(w["volume"], w["prs"]) for w in history["workouts"]] == [(0, []), (0, [])]
+    detail = workout_detail(activities[1], catalog)
+    entry = detail["blocks"][0]["movements"][0]
+    assert (entry["volume"], entry["best1rm"], entry["maxWeight"], entry["seconds"]) == (0, 0.0, 60.0, 61)
+    assert (detail["blocks"][0]["volume"], detail["regions"][0]["volume"]) == (0, 0)
+    assert detail["muscles"] == [("Obliques", 1)]
+
+
+def test_lifts_counted_in_reps_keep_everything_when_done_for_time():
+    activities, catalog = _suitcase_march(count_reps=True)
+    history = build_movement_history(activities, catalog)
+    last = dict(zip(history["sessionColumns"], history["movements"][0]["sessions"][1]))
+    assert (last["volume"], last["best1rm"], last["pr"], last["seconds"]) == (1200, 60.0, True, 0)
+
+
 def test_weights_stay_when_the_catalog_does_not_say_a_movement_is_off_the_machine():
     for fields in ({"onMachine": True}, {}):
         activity, catalog = _timed_burpee(**fields)

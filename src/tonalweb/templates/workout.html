@@ -122,10 +122,15 @@
                 </p>
               </div>
               <dl class="wm-totals">
-                <div><dt>Volume</dt><dd>{{ num(m.volume) }}</dd></div>
-                <div><dt>Reps</dt><dd>{{ num(m.reps) }}</dd></div>
-                <div><dt>Heaviest</dt><dd>{{ num(m.maxWeight, 1) }}</dd></div>
-                <div><dt>Best 1RM</dt><dd>{{ num(m.best1rm, 1) }}</dd></div>
+                {% if m.timed %}
+                  <div title="The time you actually spent, both sides together"><dt>Time</dt><dd>{{ clock(m.seconds) or "—" }}</dd></div>
+                  {% if not m.noWeight %}<div><dt>Heaviest</dt><dd>{{ num(m.maxWeight, 1) }}</dd></div>{% endif %}
+                {% else %}
+                  <div><dt>Volume</dt><dd>{{ num(m.volume) }}</dd></div>
+                  <div><dt>Reps</dt><dd>{{ num(m.reps) }}</dd></div>
+                  <div><dt>Heaviest</dt><dd>{{ num(m.maxWeight, 1) }}</dd></div>
+                  <div><dt>Best 1RM</dt><dd>{{ num(m.best1rm, 1) }}</dd></div>
+                {% endif %}
               </dl>
             </div>
             <p class="wm-compare muted" hidden></p>
@@ -142,7 +147,7 @@
                   {% else %}
                   <tr class="{{ 'set-warmup' if 'W' in s.modes }}">
                     <td>{{ s.number }}</td>
-                    <td class="col-num">{% if not s.reps and s.targetSeconds %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% else %}{{ num(s.reps) }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% endif %}{% endif %}</td>
+                    <td class="col-num">{% if not s.reps and (s.sideSeconds or s.targetSeconds) %}{% if s.sideSeconds %}{{ s.sideSeconds }}s{% if s.targetSeconds %}<span class="muted"> / {{ s.targetSeconds | int }}s</span>{% endif %}{% else %}<span class="muted">{{ s.targetSeconds | int }}s</span>{% endif %}{% else %}{{ num(s.reps) }}{% if s.targetReps %}<span class="muted"> / {{ s.targetReps | int }}</span>{% endif %}{% endif %}</td>
                     <td class="col-num">{{ num(s.baseWeight or [s.maxWeight - s.extra, 0] | max, 1) }}</td>
                     <td>{% for code in s.modes %}<span class="mode mode-{{ code | lower }}" title="{{ mode_names[code] }}">{{ code }}</span>{% endfor %}</td>
                     <td class="col-num">{{ num(s.volume) }}</td>

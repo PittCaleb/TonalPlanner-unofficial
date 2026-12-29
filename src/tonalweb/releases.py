@@ -20,6 +20,13 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.6", date(2026, 12, 29), "Timed movements", (
+        "Weighted movements done for time, like Suitcase March and Pallof Hold, no longer show a 1RM, 1RM PRs or "
+        "volume. Tonal doesn't count their volume, and the 1RM was only the weight you used. Your PR count may drop "
+        "a little.",
+        "Movements done for time now show your total time, your longest session and a chart of time per session.",
+        "The workout page compares them with last time by weight and time.",
+    )),
     Release("0.3.5", date(2026, 12, 28), "Time Under Tension", (
         "Added time under tension and workout density to the workout display.",
         "The Workouts page shows your total and average time under tension.",

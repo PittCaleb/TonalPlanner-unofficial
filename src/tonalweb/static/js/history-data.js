@@ -240,7 +240,7 @@
     });
   }
 
-  // Sets with no reps carry a 7th value: null when the set wasn't done, else the seconds it was set for (0: unknown).
+  // Sets with no reps carry a 7th value: null when the set wasn't done, else the seconds it was done for (0: unknown).
   function setDone(set) { return set[0] > 0 || (set[6] !== null && set[6] !== undefined); }
   function repsText(set) { return set[0] ? String(set[0]) : set[6] ? set[6] + "s" : "timed"; }
 
@@ -280,6 +280,15 @@
     return hours ? hours + "h " + String(minutes % 60).padStart(2, "0") + "m" : minutes + "m";
   }
 
+  // Short times to the second: "45s", "4:30" or "1:05:00".
+  function fmtClock(seconds) {
+    if (!seconds) return "—";
+    var s = Math.round(seconds), minutes = Math.floor(s / 60), hours = Math.floor(minutes / 60);
+    if (!minutes) return s + "s";
+    var rest = ":" + String(s % 60).padStart(2, "0");
+    return hours ? hours + ":" + String(minutes % 60).padStart(2, "0") + rest : minutes + rest;
+  }
+
   // Tonal's catalog records (coaches, programs) as JSON; a 401 sends you to sign in.
   function getJson(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (response) {
@@ -314,6 +323,7 @@
   window.TonalWebHistory = {
     sessionsDone: sessionsDone,
     fmtDuration: fmtDuration,
+    fmtClock: fmtClock,
     getJson: getJson,
     load: load,
     clearAll: clearAll,

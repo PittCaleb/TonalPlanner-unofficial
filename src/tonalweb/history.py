@@ -15,11 +15,11 @@ DEFAULT_TZ = "America/New_York"
 # Raise this when the history sent to the browser changes: its shape, or how anything in it is worked out. Browsers
 # keep the finished numbers and only add new workouts to them, so without it old and new math would be mixed. Each
 # browser then reads the whole history once more.
-DATA_VERSION = 24
+DATA_VERSION = 25
 
 # Each session is sent to the browser as a compact row, in this column order.
 SESSION_COLUMNS = ["date", "time", "activityId", "sets", "reps", "volume", "maxWeight", "best1rm", "setList", "pr",
-                   "recovery"]
+                   "recovery", "seconds"]
 
 # Set modes, in the order their badges are shown: (set field, badge code). Burnout is left out (Caleb's call): the
 # flag only says it was switched on, and the weight rarely drops (2 of 102 burnout sets sampled), so a badge on
@@ -86,6 +86,8 @@ def movement_info(movement: Dict[str, Any]) -> Dict[str, Any]:
         "onMachine": bool(movement.get("onMachine")),
         # Known to be off the machine, so Tonal can't have measured a weight. False when the catalog doesn't say.
         "noWeight": movement.get("onMachine") is False,
+        # Always done for time, never reps, like planks and marches. The weight is real if it's on the machine.
+        "timed": movement.get("countReps") is False,
         # How its reps are counted.
         "isTwoSided": bool(movement.get("isTwoSided")),
         "isAlternating": bool(movement.get("isAlternating")),
@@ -179,6 +181,9 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         key = (row.get("movementId"), block, row.get("setGroup") or 0, repetition) \
             if block is not None and repetition is not None else ("row", index)
         volume = _number(row.get("totalVolume")) or _number(row.get("volume"))
+        # The time really spent, or the time it was set for if Tonal didn't record that. Tonal bases a timed row's
+        # volume on the time spent, so a row without any wasn't done.
+        seconds = int(_number(row.get("duration")) or _number(row.get("prescribedDuration"))) if volume > 0 else 0
         modes = [code for field, code in SET_MODES if row.get(field)]
         extra = max(_number(row.get("eccentricWeight")), _number(row.get("chainsWeight")),
                     _number(row.get("romWeight")))
@@ -195,6 +200,8 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "oneRepMax": _number(row.get("oneRepMax")),
                 "baseWeight": _number(row.get("baseWeight")),
                 "volume": volume,
+                "seconds": seconds,       # both sides together
+                "sideSeconds": seconds,   # the longer side
                 "modes": modes,
                 "extra": extra,
                 "sides": 1,
@@ -207,6 +214,8 @@ def performed_sets(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         current["oneRepMax"] = max(current["oneRepMax"], _number(row.get("oneRepMax")))
         current["baseWeight"] = max(current["baseWeight"], _number(row.get("baseWeight")))
         current["volume"] += volume
+        current["seconds"] += seconds
+        current["sideSeconds"] = max(current["sideSeconds"], seconds)
         current["modes"] = [code for _, code in SET_MODES if code in current["modes"] or code in modes]
         current["extra"] = max(current["extra"], extra)
         current["sides"] += 1
@@ -252,6 +261,16 @@ def without_made_up_weight(sets: List[Dict[str, Any]], no_weight: bool) -> List[
     return sets
 
 
+def without_timed_estimates(sets: List[Dict[str, Any]], timed: bool) -> List[Dict[str, Any]]:
+    """Clears 1RMs and volume for timed movements like Suitcase March, and keeps the weight, which is real. With no
+    reps to go by, Tonal's 1RM is just the weight that was on (all 225 sets checked), and it leaves their volume out
+    of its own workout totals (all 77 workouts checked). Lifts counted in reps that were done for time aren't these."""
+    if timed:
+        for s in sets:
+            s["oneRepMax"] = s["volume"] = 0.0
+    return sets
+
+
 # When Tonal misses the switch to the other side, it logs both sides' reps as one long side (10 + 10 becomes 20) and
 # works out a 1RM from all of them. A set over this many reps with nothing on the other side is taken for one of those.
 # Shorter one-sided sets are kept, since they could be real; long sets with reps on both sides are real and still count.
@@ -277,6 +296,7 @@ def real_sets(rows: Iterable[Dict[str, Any]], info: Dict[str, Any], recovery: bo
     for s in sets:
         s["done"] = set_done(s, info["noWeight"])  # before the weights are cleared: a timed set may have nothing else to show for it
     sets = without_made_up_weight(as_shown_on_tonal(sets, info["accessory"]), info["noWeight"])
+    sets = without_timed_estimates(sets, info["timed"])
     sets = without_missed_switch_1rm(sets, info)
     return mark_recovery(sets, recovery)
 
@@ -292,17 +312,24 @@ def heaviest(sets: List[Dict[str, Any]]) -> float:
     return round(max((dialed_weight(s) for s in sets), default=0.0), 1)
 
 
+def held_seconds(sets: List[Dict[str, Any]], timed: bool) -> int:
+    """How long a timed movement was done for in a workout, both sides together. It can differ a little from the
+    times the sets were set for. 0 for movements counted in reps."""
+    return sum(s["seconds"] for s in sets) if timed else 0
+
+
 def set_summary(performed: Dict[str, Any]) -> list:
     """One performed set as [reps, weight, mode codes, extra weight, 1RM, base weight]: the weight is
     the set's heaviest, the extra weight is what eccentric, chains or Smart Flex added on top, the 1RM
     is Tonal's estimate for the set, and the base weight is the weight that was dialed in.
 
-    Sets with no reps carry one more value: None if the set wasn't done, or the seconds it was set for (0 if unknown)."""
+    Sets with no reps carry one more value: None if the set wasn't done, or the seconds it was really done for: the
+    longer side's if there are two, or the time it was set for if Tonal didn't record that (0 if unknown)."""
     summary = [performed["reps"], round(performed["maxWeight"], 1), performed["modes"], round(performed["extra"], 1),
                round(performed["oneRepMax"], 1), round(performed["baseWeight"], 1)]
     if not performed["reps"]:
         done = performed.get("done", set_done(performed))
-        summary.append(int(performed["targetSeconds"] or 0) if done else None)
+        summary.append(int(performed["sideSeconds"] or performed["targetSeconds"] or 0) if done else None)
     return summary
 
 
@@ -427,7 +454,8 @@ def build_movement_history(
         movement_ids = []
         recovery = is_recovery(activity)
         for movement_id, rows in _rows_by_movement(activity).items():
-            sets = real_sets(rows, movement_info(catalog_by_id.get(movement_id) or {}), recovery)
+            about = movement_info(catalog_by_id.get(movement_id) or {})
+            sets = real_sets(rows, about, recovery)
             reps = sum(s["reps"] for s in sets)
             volume = sum(s["volume"] for s in sets)
             best = working_1rm(sets)
@@ -445,7 +473,7 @@ def build_movement_history(
             sessions_by_movement.setdefault(movement_id, []).append([
                 date, time, activity.get("id"), len(sets), reps, round(volume),
                 heaviest(sets), round(best, 1),
-                [set_summary(s) for s in sets], is_pr, recovery,
+                [set_summary(s) for s in sets], is_pr, recovery, held_seconds(sets, about["timed"]),
             ])
 
         workout = {
@@ -520,6 +548,7 @@ def workout_detail(activity: Dict[str, Any], catalog: Iterable[Dict[str, Any]],
             volume=round(volume),
             reps=sum(s["reps"] for s in sets),
             maxWeight=heaviest(sets),
+            seconds=held_seconds(sets, info["timed"]),
             best1rm=round(working_1rm(sets), 1),
             sideBySide=any(s["sides"] > 1 for s in sets),
         )
