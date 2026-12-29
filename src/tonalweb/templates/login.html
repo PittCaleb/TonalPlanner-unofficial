@@ -65,5 +65,19 @@
   </div>
 </section>
 
+<dialog class="tw-dialog line-dialog" id="line-dialog" aria-labelledby="line-title">
+  <div class="tw-dialog-head"><h2 id="line-title">You're in line</h2></div>
+  <div class="tw-dialog-body">
+    <div data-line-waiting>
+      <p>We're seeing a lot of new users today, so we're letting people in only a few at a time.</p>
+      <p class="line-ahead" id="line-ahead" role="status"></p>
+      <p>Keep this page open and we'll sign you in automatically when it's your turn.</p>
+      <p>You'll only ever wait like this on your very first login.</p>
+    </div>
+    <p class="line-ahead" id="line-go" role="status" hidden>It's your turn. Signing you in&hellip;</p>
+  </div>
+  <div class="tw-dialog-actions"><button class="btn btn-ghost btn-small" type="button" id="line-leave">Leave the line</button></div>
+</dialog>
+
 <script src="{{ asset('/js/login.js') }}" defer></script>
 {% endblock %}

@@ -57,6 +57,10 @@ SCHEMA = Schema(tables=(
         privacy_seen INTEGER NOT NULL DEFAULT 0, -- the last privacy notice they closed: see PRIVACY_VERSION
         session_count INTEGER NOT NULL DEFAULT 0 -- how many times they've signed in
     )""",
+    """CREATE TABLE IF NOT EXISTS config (
+        name VARCHAR(64) PRIMARY KEY,        -- a setting for the whole site: see config.py
+        value TEXT NOT NULL
+    )""",
 ), indexes=(
     Index("sign_ins_email_hash", "sign_ins", "email_hash"),
 ), columns=(

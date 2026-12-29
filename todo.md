@@ -48,12 +48,6 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 
 - **Post Tonal Planner to Reddit's Tonal group** over the New Year's weekend, January 2-3, 2027, while people are home
   to see it. Before posting:
-  - **Load test.** Run it on a laptop against a pretend Tonal, never the real one or the live site, with the same memory
-    limit as the server. Have a crowd of first-time visitors sign in and load a full history at once, since that's the
-    heaviest thing the site does. Watch memory, errors and how long the last person waits. Decide beforehand what's
-    acceptable, and leave time to fix what isn't.
-  - **Tonal pushing back.** Every visitor's requests reach Tonal from one address, so a crowd could get slowed or refused.
-    Check that the site then backs off and shows a clear message instead of retrying or looking broken.
   - **A real new workout.** After the next workout, check on the live site that it's added to the saved history
     correctly: sets, PRs, and time under tension.
   - **A first visit.** Sign in on a phone and in a private window, with nothing saved. Also try an account with few or no

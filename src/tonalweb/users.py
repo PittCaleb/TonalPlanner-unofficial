@@ -11,7 +11,7 @@ reaches the others when they next sign in.
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 from .usage import SCHEMA, UsageLog, _normalize
 
@@ -46,6 +46,18 @@ class Users:
     def __init__(self, log: UsageLog):
         self._log = log
         self.database = log.database
+
+    def find(self, email: str) -> Tuple[Optional[str], bool]:
+        """(their id, whether they've signed in before). The id is None if the database isn't working."""
+        try:
+            with self.database.connect(SCHEMA) as db:
+                key = self._log._hash(self._log._salt(db), _normalize(email))
+                known = any(db.execute(f"SELECT 1 AS found FROM {table} WHERE email_hash = ? LIMIT 1", (key,)).fetchone()
+                            for table in ("users", "sign_ins"))
+            return key, known
+        except (*self.database.errors, ValueError) as error:
+            logger.warning("Couldn't check for an earlier sign-in in %s: %s", self.database, error)
+            return None, False
 
     def signed_in(self, email: str, tonal_name: str, when: Optional[datetime] = None) -> Optional[User]:
         """Notes a sign-in and returns the person's row, made if this is their first. Call it before the log records

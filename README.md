@@ -108,6 +108,10 @@ address has. Or open it with any SQLite tool:
 `sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT email_hash), COUNT(*) FROM sign_ins"`.
 Set `TONALWEB_DATA_DIR=off` to keep no log.
 
+Its `config` table holds settings that can be changed while the site runs, with no restart. `tonalweb-config` lists
+them. There's one so far: once 20 people's histories are loading, people signing in for the first time wait in a line.
+`tonalweb-config new_user_line_at 30` changes that number within 10 seconds, and 0 turns the line off.
+
 The same folder holds `library.sqlite3`, a permanent copy of Tonal's workout library (every guided workout, program
 and coach) shared by all users. It holds nothing about any user. It refreshes at most once a day: the first person to
 sign in each day lends their session to a background job that reads Tonal's workout and program lists and maps any

@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import quote
 
 import requests
@@ -22,9 +22,11 @@ from starlette.concurrency import run_in_threadpool
 from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build_workout_sets
 
 from . import __version__
+from .config import Config
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .database import DatabaseUnavailable
+from .line import SIGN_IN_SECONDS, HOLD_SECONDS, NewUserLine, Place
 from .librarydb import MAX_LOOKUPS, LibraryStore, default_library_database, fetch_movement
 from .plan import plan_blocks
 from .releases import RELEASES
@@ -187,6 +189,9 @@ def create_app(
         usage_database = default_usage_database()
         usage = UsageLog(usage_database) if usage_database else None
     users = Users(usage) if usage else None
+    config = Config(usage.database if usage else None)
+    line = NewUserLine()
+    line_limiter = AttemptLimiter(max_attempts=30, window_seconds=600)   # per address, so nobody can fill the line
     if library_db is None:
         library_database = default_library_database()
         library_db = LibraryStore(library_database) if library_database else None
@@ -279,6 +284,46 @@ def create_app(
             return RedirectResponse("/dashboard", status_code=303)
         return render(request, "login.html", configured=bool(tonal_client_id))
 
+    async def line_limit() -> int:
+        if config.due():
+            await run_in_threadpool(config.refresh)
+        return config.number("new_user_line_at")
+
+    def ask_to_sign_in(email: str, limit: int) -> Tuple[Optional[str], Place]:
+        """(their id, let in or a place in line). Only people new to Tonal Planner wait, and only when it's busy. If
+        there's no way to tell who's new, everyone's let in."""
+        who, known = users.find(email) if users else (None, False)
+        return who, Place() if known or not who else line.ask(who, limit)
+
+    @app.post("/api/line")
+    async def line_api(request: Request):
+        """The sign-in page asks this before it sends the password. {"email"} asks to sign in; {"ticket"} checks on a
+        place in line; {"leave"} gives it up. Answers {"go": true}, {"ticket", "ahead"} to wait and check again, or
+        {"gone": true} if the place was lost. Async, so a long line doesn't use up the server's request threads."""
+        refused = not_from_this_site(request)
+        if refused:
+            return refused
+        try:
+            asked = await request.json()
+        except ValueError:
+            asked = None
+        if not isinstance(asked, dict):
+            return JSONResponse({"error": "bad_request"}, status_code=400)
+        if isinstance(asked.get("leave"), str):
+            line.leave(asked["leave"])
+            return JSONResponse({"gone": True})
+        if isinstance(asked.get("ticket"), str):
+            place = line.check(asked["ticket"], await line_limit())
+            if place is None:
+                return JSONResponse({"gone": True})
+        elif isinstance(asked.get("email"), str) and asked["email"].strip():
+            if not line_limiter.allow(request.client.host if request.client else "unknown"):
+                return JSONResponse({"error": "too_many"}, status_code=429)
+            _, place = await run_in_threadpool(ask_to_sign_in, asked["email"], await line_limit())
+        else:
+            return JSONResponse({"error": "bad_request"}, status_code=400)
+        return JSONResponse({"go": True} if place.let_in else {"ticket": place.ticket, "ahead": place.ahead})
+
     @app.post("/login", response_class=HTMLResponse)
     def login(request: Request, background: BackgroundTasks, email: str = Form(...), password: str = Form(...)):
         email = email.strip()
@@ -292,6 +337,16 @@ def create_app(
             return fail("This Tonal Planner server isn't set up for sign-in yet (TONAL_CLIENT_ID is missing).", 503)
         if not limiter.allow(request.client.host if request.client else "unknown"):
             return fail("Too many sign-in attempts. Please wait a few minutes and try again.", 429)
+
+        # The page has normally asked already and waited its turn. This is for one that couldn't (no JavaScript, say).
+        if config.due():
+            config.refresh()
+        who, place = ask_to_sign_in(email, config.number("new_user_line_at"))
+        if not place.let_in:
+            return fail("We're seeing a lot of new users today, so we're letting people in only a few at a time. "
+                        "Please try again in a minute.", 503)
+        if who:
+            line.hold(who, SIGN_IN_SECONDS)   # kept if this fails, so a mistyped password doesn't mean waiting again
 
         # The password goes to Tonal's sign-in and nowhere else. offline_access=False means
         # Tonal sends back only a short-lived ID token, never a long-lived refresh token.
@@ -320,6 +375,9 @@ def create_app(
             session.email_hash, session.display_name = user.email_hash, user.display_name
             session.save_local_history = user.save_local_history
             session.privacy_notice = user.privacy_seen < PRIVACY_VERSION
+
+        if who:
+            line.hold(who, HOLD_SECONDS)   # until the dashboard asks for their history
 
         response = RedirectResponse("/dashboard", status_code=303)
         set_session_cookie(request, response, session)
@@ -535,8 +593,9 @@ def create_app(
             return JSONResponse({"error": "signed_out"}, status_code=401)
         # Async, so people waiting their turn don't hold any of the server's 40 request threads: with those used up,
         # every page stops for everyone.
-        async with history_slots:
-            return await run_in_threadpool(load_history, session)
+        with line.loading(session.email_hash or session.user_id):
+            async with history_slots:
+                return await run_in_threadpool(load_history, session)
 
     def reading_tonal(session: Session, how_many: int, what: str, read) -> Any:
         """read(clients)'s result, or the error response to send. Each independent read gets its own client (its own
