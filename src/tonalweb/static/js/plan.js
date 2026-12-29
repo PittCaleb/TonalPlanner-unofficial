@@ -23,6 +23,8 @@
     title: document.getElementById("plan-title"),
     meta: document.getElementById("plan-meta"),
     made: document.getElementById("plan-made"),
+    volumeTop: document.getElementById("plan-volume-top"),
+    volumeBottom: document.getElementById("plan-volume-bottom"),
     print: document.getElementById("plan-print"),
     image: document.getElementById("plan-image"),
     copy: document.getElementById("plan-copy"),
@@ -132,6 +134,23 @@
         })
       };
     });
+  }
+
+  // The whole workout's projected volume, as text to show; null until the history is in.
+  function volumeText() {
+    var P = window.TonalWebProjectedVolume;
+    if (!P || !history) return null;
+    var moves = [];
+    plan.blocks.forEach(function (block) { moves = moves.concat(block.movements); });
+    return P.describe(P.project(moves, history));
+  }
+
+  // Full view has it on top and Compact at the bottom, where the image has it too. Printing always puts it at the bottom.
+  function renderVolume() {
+    var text = volumeText(), P = window.TonalWebProjectedVolume;
+    els.volumeTop.replaceChildren.apply(els.volumeTop, text && view === "full" ? [P.element(text)] : []);
+    els.volumeBottom.replaceChildren.apply(els.volumeBottom,
+      text ? [P.element(text, view === "full" ? "print-only" : "")] : []);
   }
 
   // "Ecc · Light 85%" for the compact view and image; "" for a plain set.
@@ -329,12 +348,17 @@
       });
     });
 
+    // The projected volume goes at the bottom, its notes wrapped under it.
+    var volume = volumeText();
+    var volumeNotes = volume && volume.notes.length ? wrap(volume.notes.join(" "), F.foot, WIDTH - PAD * 2) : [];
+
     var height = PAD;
     head.forEach(function (l) { height += l.h; });
     layout.forEach(function (rows) {
       height += 26 + 44;   // gap and block heading
       rows.forEach(function (r) { height += r.h; });
     });
+    if (volume) height += 30 + 44 + volumeNotes.length * 32;
     height += 30 + 30 + PAD;   // gap and footer
 
     canvas.width = WIDTH; canvas.height = Math.ceil(height);
@@ -382,6 +406,21 @@
         y += r.h;
       });
     });
+
+    if (volume) {
+      y += 30;
+      var vx = PAD;
+      [["Projected volume", F.key, C.accent, 24], ["1RM", F.label, C.muted, 10], [volume.best, F.weight, C.text, 28],
+        ["Last", F.label, C.muted, 10], [volume.last, F.weight, C.text, 0]].forEach(function (piece) {
+        ctx.fillStyle = piece[2];
+        var w = width(piece[0], piece[1]);
+        ctx.fillText(piece[0], vx, y + 22);
+        vx += w + piece[3];
+      });
+      y += 44;
+      ctx.font = F.foot; ctx.fillStyle = C.muted;
+      volumeNotes.forEach(function (row) { ctx.fillText(row, PAD, y + 16); y += 32; });
+    }
 
     y += 30;
     ctx.font = F.foot; ctx.fillStyle = C.faint;
@@ -674,6 +713,7 @@
     current = model(plan, history);
     blocksEl.replaceChildren(view === "compact" ? renderCompact(current) : renderFull(current));
     els.views.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-plan-view") === view)); });
+    renderVolume();
     if (els.key) els.key.hidden = view === "compact";
 
     // Explain the Light badge only when this workout has such a set, using its own percentage.

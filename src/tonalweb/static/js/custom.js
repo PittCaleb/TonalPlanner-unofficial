@@ -16,6 +16,7 @@
   var els = {
     title: document.getElementById("custom-title"),
     summary: document.getElementById("custom-summary"),
+    volume: document.getElementById("custom-volume"),
     blocks: document.getElementById("blocks"),
     addBlock: document.getElementById("add-block"),
     clear: document.getElementById("clear-custom"),
@@ -564,8 +565,29 @@
       ? moves + " movement" + (moves === 1 ? "" : "s") + " · " + draft.blocks.length + " block" +
         (draft.blocks.length === 1 ? "" : "s") + " · " + totalSets + " sets in all"
       : "No movements yet. Add some below, or with the + next to any movement on Tonal Planner.";
+    renderVolume();
     renderTargets();
     renderSend();
+  }
+
+  // The whole custom's projected volume at the suggested weights; nothing until the history is in.
+  function renderVolume() {
+    var P = window.TonalWebProjectedVolume;
+    if (!els.volume || !P) return;
+    var text = null;
+    if (liftHistory && catalog) {
+      var moves = [];
+      draft.blocks.forEach(function (b) {
+        b.items.forEach(function (it) {
+          var m = movementOf(it), timed = isTimed(it), mode = modeCode(it);
+          var sets = it.targets.map(function (n) { return { reps: timed ? null : n, seconds: timed ? n : null, mode: mode, pct: 100 }; });
+          if (it.warmUp) sets.unshift(Object.assign({}, sets[0], { pct: 60 }));
+          moves.push({ movementId: it.movementId, alternating: !!(m && m.isAlternating), sets: sets });
+        });
+      });
+      text = P.describe(P.project(moves, { byId: liftHistory, columns: historyColumns }));
+    }
+    els.volume.replaceChildren.apply(els.volume, text ? [P.element(text, "pv-heading")] : []);
   }
 
   // ---- Sending to Tonal ----

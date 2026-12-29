@@ -1052,7 +1052,7 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .tw-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 20px 18px; }
 .dialog-name { color: var(--accent); font-weight: 800; }
 #send-result, #catalog-error { max-width: 980px; }
-.alert-note { display: block; margin-top: 4px; font-weight: 500; opacity: .85; }
+.alert .alert-note { display: block; margin-top: 4px; font-weight: 500; opacity: .85; }
 .tw-dialog-danger #confirm-ok { background: #ff6b6b; color: #170404; }
 .modes-guide { padding-bottom: 18px; }
 .modes-guide h3 { margin: 18px 0 6px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
@@ -1228,7 +1228,21 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .plan-compact-tags { color: var(--muted); font-size: .78rem; }
 .plan-compact-tags.is-light, .plan-compact-weight.is-light { color: #f5b83d; }
 .plan-compact-weight { font-variant-numeric: tabular-nums; }
+/* Projected volume: the custom builder and Plan Workout */
+.projected-volume { margin: 10px 0 18px; font-variant-numeric: tabular-nums; }
+.projected-volume p { margin: 0; }
+.projected-volume b { font-size: 1.1rem; }
+.pv-label { color: var(--accent); font-weight: 700; margin-right: 8px; }
+.pv-source { color: var(--muted); }
+/* Above the builder's blocks: the label matches their headings. */
+.pv-heading { margin: 22px 0 14px; }
+.pv-heading .pv-label { font-size: 1rem; font-weight: 850; text-transform: uppercase; letter-spacing: .08em; margin-right: 12px; }
+.projected-volume .pv-note { margin-top: 4px; }
+.print-only { display: none; }
+
 @media print {
+  .print-only { display: block; }
+  .pv-label, .pv-source, .pv-note { color: #000; }
   .site-nav, .site-footer, .no-print, .banner-unofficial, .plan-key { display: none !important; }
   body { background: #fff; color: #000; }
   .table-wrap { border: none; background: none; overflow: visible; }

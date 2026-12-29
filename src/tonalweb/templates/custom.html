@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
+  <script src="{{ asset('/js/projected-volume.js') }}" defer></script>
   <script src="{{ asset('/js/custom.js') }}" defer></script>
   <script src="{{ asset('/js/schedule.js') }}" defer></script>
 
@@ -46,6 +47,7 @@
     <div class="alert alert-error" id="catalog-error" hidden></div>
     <div class="alert" id="send-result" role="status" aria-live="polite" hidden></div>
 
+    <div id="custom-volume" aria-live="polite"></div>
     <div id="blocks" class="custom-blocks" data-no-add></div>
     <button class="add-block" type="button" id="add-block">+ Add block</button>
     <p class="visually-hidden" id="drag-status" role="status" aria-live="polite"></p>
@@ -142,6 +144,8 @@
       <li>Warm-ups and drop sets aren't used to pick the starting set.</li>
       <li>It's Tonal's own math for reps and weight modes, the same as Weight to match on the movement's page. Tonal
         still picks its own weight on the machine, which often starts from a more recent working set.</li>
+      <li><strong>Projected volume</strong> adds up every set, warm-ups included, at these weights, the way Tonal has
+        counted each movement for you before. Lifts done for time are estimated at 3 seconds a rep.</li>
     </ul>
   </div>
 </dialog>
