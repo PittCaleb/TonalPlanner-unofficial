@@ -1,5 +1,6 @@
 """Tonal Planner web app: splash page, pass-through sign-in, and a signed-in landing page."""
 
+import asyncio
 import logging
 import math
 import os
@@ -524,16 +525,18 @@ def create_app(
             "gender": gender_label(user.get("gender")),
         }
 
-    history_slots = threading.BoundedSemaphore(HISTORY_LOADS_AT_ONCE)
+    history_slots = asyncio.BoundedSemaphore(HISTORY_LOADS_AT_ONCE)
     history_build_lock = threading.Lock()
 
     @app.get("/api/movement-history")
-    def movement_history(request: Request):
+    async def movement_history(request: Request):
         session = current_session(request)
         if not session:
             return JSONResponse({"error": "signed_out"}, status_code=401)
-        with history_slots:
-            return load_history(session)
+        # Async, so people waiting their turn don't hold any of the server's 40 request threads: with those used up,
+        # every page stops for everyone.
+        async with history_slots:
+            return await run_in_threadpool(load_history, session)
 
     def reading_tonal(session: Session, how_many: int, what: str, read) -> Any:
         """read(clients)'s result, or the error response to send. Each independent read gets its own client (its own
