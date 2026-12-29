@@ -24,6 +24,7 @@ RELEASES: Tuple[Release, ...] = (
         "The custom builder shows the total volume to expect from your workout, based on your 1RM and on your last "
         "session, and updates as you make changes.",
         "Plan Workout shows it too, and it's included when you save, copy or print a plan.",
+        "The estimate includes the extra volume you get from Chains, Eccentric and Smart Flex.",
         "Lifts done for time are estimated, and marked as approximate.",
     )),
     Release("0.3.6", date(2026, 12, 29), "Weighted Static Movement Support", (
