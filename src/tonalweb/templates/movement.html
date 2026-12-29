@@ -97,6 +97,10 @@
           <figcaption><h2 class="info-title">Reps per session</h2></figcaption>
           <div class="chart" id="chart-reps"></div>
         </figure>
+        <figure class="chart-card" hidden>
+          <figcaption><h2 class="info-title">Time per session</h2></figcaption>
+          <div class="chart" id="chart-time"></div>
+        </figure>
       </div>
 
       {% if movement and movement.onMachine and movement.countReps %}
@@ -168,10 +172,11 @@
             <tr>
               <th scope="col" data-sort="0" class="col-text">Date</th>
               <th scope="col" data-sort="3" class="col-num">Sets</th>
-              <th scope="col" class="col-perset">Each set: reps @ lbs</th>
-              <th scope="col" data-sort="5" class="col-num">Volume (lbs)</th>
+              <th scope="col" class="col-perset" id="perset-label">Each set: reps @ lbs</th>
+              <th scope="col" data-sort="5" class="col-num col-counted">Volume (lbs)</th>
               <th scope="col" data-sort="6" class="col-num">Heaviest (lbs)</th>
-              <th scope="col" data-sort="7" class="col-num">Best 1RM</th>
+              <th scope="col" data-sort="7" class="col-num col-counted">Best 1RM</th>
+              <th scope="col" data-sort="11" class="col-num col-timed" title="The time you actually spent, both sides together" hidden>Time</th>
             </tr>
           </thead>
           <tbody></tbody>

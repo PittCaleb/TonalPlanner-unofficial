@@ -132,7 +132,9 @@
       // with no working sets (only the warm-up, or nothing done) has nothing to compare.
       var isRecovery = function (row) { return idx.recovery !== undefined && !!row[idx.recovery]; };
       var worked = function (row) {
-        return (row[idx.setList] || []).some(function (s) { return s[0] > 0 && (s[2] || []).indexOf("W") < 0; });
+        return (row[idx.setList] || []).some(function (s) {
+          return (movement.timed ? H.setDone(s) : s[0] > 0) && (s[2] || []).indexOf("W") < 0;
+        });
       };
       var prev = null, skipped = 0;
       for (var p = at - 1; p >= 0; p--) {
@@ -162,10 +164,18 @@
       }
       compare.appendChild(document.createTextNode(skipped ? "Last regular session, " : "Last time, "));
       compare.appendChild(link);
-      compare.appendChild(document.createTextNode(prevText + ". Volume "));
-      compare.appendChild(delta(now[idx.volume], prev[idx.volume], 0, " lbs"));
-      compare.appendChild(document.createTextNode(" · best 1RM "));
-      compare.appendChild(delta(now[idx.best1rm], prev[idx.best1rm], 1));
+      if (movement.timed) {
+        // No volume or 1RM to compare: Tonal has neither for a movement done for time.
+        compare.appendChild(document.createTextNode(prevText + ". Heaviest "));
+        compare.appendChild(delta(now[idx.maxWeight], prev[idx.maxWeight], 1, " lbs"));
+        compare.appendChild(document.createTextNode(" · time "));
+        compare.appendChild(delta(now[idx.seconds], prev[idx.seconds], 0, "s"));
+      } else {
+        compare.appendChild(document.createTextNode(prevText + ". Volume "));
+        compare.appendChild(delta(now[idx.volume], prev[idx.volume], 0, " lbs"));
+        compare.appendChild(document.createTextNode(" · best 1RM "));
+        compare.appendChild(delta(now[idx.best1rm], prev[idx.best1rm], 1));
+      }
       if (skipped) compare.appendChild(document.createTextNode(" · skipped " + skipped + " recovery-mode session" + (skipped === 1 ? "" : "s")));
       compare.appendChild(document.createTextNode(counter));
       compare.hidden = false;
