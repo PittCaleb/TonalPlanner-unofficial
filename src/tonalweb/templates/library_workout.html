@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/weight-grid.js') }}" defer></script>
+  <script src="{{ asset('/js/projected-volume.js') }}" defer></script>
   <script src="{{ asset('/js/plan.js') }}" defer></script>
   <script src="{{ asset('/js/schedule.js') }}" defer></script>
 {% endblock %}
@@ -68,7 +69,9 @@
           marks a working set Tonal programs below your usual weight on purpose; its big number is that lighter
           weight, with the full weight under it.</span>
         </p>
+        <div id="plan-volume-top" class="no-print"></div>
         <div id="plan-blocks"></div>
+        <div id="plan-volume-bottom"></div>
         <p class="fine-print" id="plan-made"></p>
       </div>
     {% endif %}

@@ -20,6 +20,12 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.7", date(2026, 12, 29), "Projected Volume", (
+        "The custom builder shows the total volume to expect from your workout, based on your 1RM and on your last "
+        "session, and updates as you make changes.",
+        "Plan Workout shows it too, and it's included when you save, copy or print a plan.",
+        "Lifts done for time are estimated, and marked as approximate.",
+    )),
     Release("0.3.6", date(2026, 12, 29), "Weighted Static Movement Support", (
         "Weighted movements done for time, like Suitcase March and Pallof Hold, no longer show a 1RM, 1RM PRs or "
         "volume. Tonal doesn't count their volume, and the 1RM was only the weight you used. Your PR count may drop "
