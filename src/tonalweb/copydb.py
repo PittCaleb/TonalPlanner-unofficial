@@ -16,7 +16,7 @@ from .database import MySqlDatabase, mysql_from_settings, table_columns
 # The tables in each file, with the columns that identify a row.
 LIBRARY_TABLES = {"workouts": "id", "workout_movements": "workout_id, movement_id", "programs": "id",
                   "program_workouts": "program_id, workout_id", "coaches": "id", "movements": "id"}
-USAGE_TABLES = {"sign_ins": "id", "users": "email_hash"}
+USAGE_TABLES = {"sign_ins": "id", "users": "email_hash", "config": "name"}
 
 
 class CopyError(Exception):

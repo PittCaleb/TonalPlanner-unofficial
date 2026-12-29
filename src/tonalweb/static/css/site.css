@@ -1050,6 +1050,8 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .tw-dialog-body { padding: 10px 20px 4px; }
 .tw-dialog-body p { margin: 0 0 12px; }
 .tw-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 20px 18px; }
+.line-ahead { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+.tw-dialog .line-ahead { margin: 18px 0; }
 .dialog-name { color: var(--accent); font-weight: 800; }
 #send-result, #catalog-error { max-width: 980px; }
 .alert .alert-note { display: block; margin-top: 4px; font-weight: 500; opacity: .85; }

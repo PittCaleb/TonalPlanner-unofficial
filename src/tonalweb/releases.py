@@ -24,6 +24,9 @@ RELEASES: Tuple[Release, ...] = (
         "Server changes to handle more people using the site at the same time.",
         "If Tonal is too busy to sign you in, you're now asked to try again in a minute, instead of being told your "
         "email and password weren't accepted.",
+        "When a lot of new people join at once, first-time sign-ins wait in a short line. You'll see how many people are "
+        "ahead of you, and you're signed in automatically when it's your turn.",
+        "If you've signed in before, you never wait in line.",
     )),
     Release("0.3.7", date(2026, 12, 29), "Projected Volume", (
         "The custom builder shows the total volume to expect from your workout, based on your 1RM and on your last "

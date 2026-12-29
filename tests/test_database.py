@@ -138,6 +138,7 @@ def test_copy_to_mysql_brings_everything_over(mysql, sqlite_files, monkeypatch, 
 def test_copy_accepts_a_log_from_before_the_users_table(mysql, sqlite_files, tmp_path):
     with SqliteDatabase(tmp_path / "usage.sqlite3").connect(USAGE_SCHEMA) as db:
         db.execute("DROP TABLE users")
+        db.execute("DROP TABLE config")   # newer still
     copied = copydb.copy_to_mysql(mysql, None, tmp_path / "usage.sqlite3")
     assert copied == {"sign_ins": 2}
 
