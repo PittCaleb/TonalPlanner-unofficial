@@ -113,7 +113,7 @@
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a href="/about">About us</a>
-        <a href="/about#contact">Contact us</a>
+        <a href="/feedback?from={{ request.url.path | urlencode }}">Send feedback</a>
         <a href="/privacy">Privacy &amp; data</a>
         <a href="{{ links.tonalweb_github }}" rel="noopener">Tonal Planner on GitHub</a>
         <a href="{{ links.pytonal_github }}" rel="noopener">pytonal-unofficial on GitHub</a>
