@@ -956,7 +956,7 @@ def test_nav_groups_pop_outs_current_page_and_folding_menu(client, fake_tonal):
     assert links == ["/workouts", "/movements", "/library",
                      "/workouts", "/calendar", "/programs", "/coaches",
                      "/movements", "/strength", "/volume", "/balance",
-                     "/library", "/custom", "/settings", "/about"]
+                     "/library", "/custom", "/settings", "/manual", "/about"]
     assert 'class="nav-group-toggle is-current">Progress' in bar   # Balance is under Progress
     assert bar.count("is-current") == 1
     menu = page[page.index('<details class="nav-menu"'):page.index('class="nav-custom"')]
@@ -1624,6 +1624,30 @@ def test_release_history_lists_every_release_without_signing_in(client):
         assert str(escape(release.name)) in page.text and release.released_on in page.text
         assert all(str(escape(change)) in page.text for change in release.changes)
     assert 'href="/releases"' in client.get("/about").text
+
+
+def test_manual_and_overview_are_public_and_linked(client):
+    for path in ["/manual", "/overview"]:
+        page = client.get(path)
+        assert page.status_code == 200 and "Cache-Control" not in page.headers   # public, like the About page
+        assert f"Allow: {path}" in client.get("/robots.txt").text
+        assert f'href="{path}"' in client.get("/").text
+    sign_in(client)
+    dashboard = client.get("/dashboard").text
+    assert 'id="owners-manual"' in dashboard and dashboard.count('href="/manual"') >= 3   # menus, card and footer
+
+
+def test_manual_pictures_and_links_all_exist(client):
+    import re
+    manual, overview = client.get("/manual").text, client.get("/overview").text
+    pictures = set(re.findall(r'<img src="([^"]+)"', manual + overview))
+    assert len(pictures) > 30
+    for picture in pictures:
+        response = client.get(picture)
+        assert response.status_code == 200 and response.headers["content-type"] == "image/webp"
+    ids = re.findall(r' id="([^"]+)"', manual)
+    assert len(ids) == len(set(ids))
+    assert set(re.findall(r'href="#([^"]+)"', manual)) <= set(ids)
 
 
 def test_dashboard_ends_with_the_latest_release(client):

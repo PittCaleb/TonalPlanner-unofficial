@@ -38,7 +38,7 @@
           {% set nav_groups = [
                ("History", [("/workouts", "Workouts"), ("/calendar", "Calendar"), ("/programs", "Programs"), ("/coaches", "Coaches")]),
                ("Progress", [("/movements", "Movements"), ("/strength", "Strength"), ("/volume", "Volume"), ("/balance", "Balance")]),
-               ("Plan", [("/library", "Library"), ("/custom", "Custom workout"), ("/settings", "Settings"), ("/about", "About")])] %}
+               ("Plan", [("/library", "Library"), ("/custom", "Custom workout"), ("/settings", "Settings"), ("/manual", "Owner's manual"), ("/about", "About")])] %}
           {% set here = request.url.path %}
           {% macro current(href, here) %}{% if here == href or here.startswith(href ~ "/") %} aria-current="page"{% endif %}{% endmacro %}
           <div class="nav-links">
@@ -79,6 +79,8 @@
           <a href="/#features">Features</a>
           <a href="/#privacy">Privacy</a>
           <a href="/#open-source">Open source</a>
+          <a href="/overview">Overview</a>
+          <a href="/manual">Manual</a>
           <a href="/about">About</a>
           <a class="nav-cta" href="/login">Sign in</a>
         {% endif %}
@@ -112,6 +114,8 @@
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer">
+        <a href="/overview">One-page overview</a>
+        <a href="/manual">Owner's manual</a>
         <a href="/about">About us</a>
         <a href="/about#contact">Contact us</a>
         <a href="/privacy">Privacy &amp; data</a>

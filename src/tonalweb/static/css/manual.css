@@ -1,0 +1,116 @@
+/* The owner's manual and the one-page overview, on screen and on paper. */
+
+.manual { max-width: 900px; padding-top: 64px; padding-bottom: 88px; counter-reset: figure; }
+.manual h2, .manual h3, .manual h4 { scroll-margin-top: 96px; }
+.manual section { scroll-margin-top: 72px; }
+.manual p, .manual li, .manual dd { color: #cdd3da; }
+.manual .muted { color: var(--muted); }
+.manual .section-kicker, .overview .section-kicker { color: var(--accent); }
+.manual li { margin-bottom: .5em; }
+.manual ul, .manual ol { padding-left: 1.3em; }
+.manual kbd { font-family: var(--mono); font-size: .9em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: .1em .45em; }
+
+.manual-cover { border: 1px solid var(--line); border-top: 6px solid var(--accent); border-radius: var(--radius-sm); background: var(--bg-alt); padding: 40px; }
+.manual-cover h1 { margin-bottom: .3em; }
+.cover-plate { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); margin: 28px 0; }
+.cover-plate div { background: var(--surface); padding: 12px 14px; }
+.cover-plate dt { color: var(--muted); font-size: .8rem; }
+.manual .cover-plate dd { margin: 0; color: var(--text); font-weight: 700; }
+
+.manual-toc { margin: 48px 0 0; }
+.manual-toc ol { columns: 2; column-gap: 48px; }
+.manual-toc ol > li { break-inside: avoid; font-weight: 700; margin-bottom: 1em; }
+.manual-toc ul { list-style: none; padding: 0; margin: .3em 0 0; font-weight: 400; font-size: .95rem; }
+.manual-toc ul li { margin: 0 0 .15em; }
+.manual-toc ul a { color: #cdd3da; }
+
+.part { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 40px; }
+.part-no { font-weight: 800; margin: 0 0 .3em; }
+.manual .part-no { color: var(--accent); }
+.part h3 { font-size: 1.45rem; margin: 2.2em 0 .6em; }
+.part h4 { font-size: 1.1rem; margin: 1.8em 0 .6em; }
+
+.manual .how-to { list-style: none; padding: 0; counter-reset: step; }
+.how-to li { counter-increment: step; position: relative; padding-left: 44px; min-height: 30px; margin-bottom: 12px; }
+.how-to li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 800; font-size: .85rem; line-height: 24px; text-align: center; }
+
+.fig { margin: 28px 0; }
+.fig img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.fig-small { max-width: 580px; }
+.fig figcaption { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+.fig figcaption::before { counter-increment: figure; content: "Figure " counter(figure) ". "; color: var(--text); font-weight: 700; }
+
+.callout { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 14px 18px; margin: 22px 0; }
+.callout p { margin: 0; }
+.callout .callout-tag { font-weight: 800; font-size: .9rem; margin-bottom: .25em; color: var(--text); }
+.callout-extra { border-color: var(--accent); }
+.callout-extra .callout-tag { color: var(--accent); }
+.callout-caution { border-color: var(--warn); }
+.callout-caution .callout-tag { color: var(--warn); }
+
+.table-scroll { overflow-x: auto; margin: 22px 0; }
+.spec { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.spec th, .spec td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+.spec td { color: #cdd3da; }
+.spec thead th { color: var(--muted); font-size: .85rem; border-bottom-width: 2px; }
+.spec tbody th { width: 30%; font-weight: 700; }
+
+.glossary { display: grid; grid-template-columns: 180px 1fr; gap: 10px 20px; }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; }
+.manual-end { margin-top: 48px; }
+
+/* The overview */
+.overview { max-width: 1000px; padding-top: 56px; padding-bottom: 72px; }
+.overview h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); max-width: 17em; }
+.overview h2 { font-size: 1.2rem; margin-bottom: .4em; }
+.overview p, .overview li { color: #cdd3da; }
+.overview .lede { max-width: 44em; }
+.overview .overview-legal { color: var(--muted); margin: 28px 0 0; }
+.overview-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 32px; }
+.overview-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 16px 0 32px; }
+.overview-shots figure { margin: 0; }
+.overview-shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.overview-shots figcaption { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+.overview-split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.overview-extra { border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 20px 24px 10px; }
+.overview-extra ul { padding-left: 1.2em; margin: 0; }
+.overview-extra li { margin-bottom: .4em; }
+.overview-go { display: flex; flex-wrap: wrap; gap: 10px; }
+.overview-url { display: none; }
+
+@media (max-width: 720px) {
+  .manual { padding-top: 32px; }
+  .manual-cover { padding: 24px 20px; }
+  .cover-plate { grid-template-columns: 1fr 1fr; }
+  .manual-toc ol { columns: 1; }
+  .glossary { grid-template-columns: 1fr; gap: 2px; }
+  .glossary dd { margin-bottom: 12px; }
+  .spec-wide { min-width: 620px; }
+  .overview { padding-top: 32px; }
+  .overview-cols, .overview-shots, .overview-split { grid-template-columns: 1fr; gap: 20px; }
+}
+
+/* On paper: black on white, without the site's header and footer. */
+@media print {
+  @page { size: letter; margin: .5in; }
+  html { color-scheme: light; background: #fff; }   /* or the paper's margins print dark */
+  :root { --bg: #fff; --bg-alt: #fff; --surface: #fff; --surface-2: #f2f2f2; --line: #bbb; --text: #000; --muted: #444; --accent: #000; --warn: #000; }
+  body { background: #fff; color: #000; font-size: 10.5pt; line-height: 1.45; }
+  .unofficial-bar, .site-header, .site-footer { display: none; }
+  .wrap.manual, .wrap.overview { max-width: none; padding: 0; }
+  .manual p, .manual li, .manual dd, .manual-toc ul a, .spec td, .overview p, .overview li { color: #000; }
+  .manual h1, .overview h1 { font-size: 24pt; }
+  .part { margin-top: 28pt; padding-top: 14pt; }
+  .part-no, .part h2, .part h3, .part h4 { break-after: avoid; }
+  .fig, .callout, .spec tr, .how-to li { break-inside: avoid; }
+  .fig { margin: 14pt 0; }
+  .fig img { max-height: 3.1in; width: auto; max-width: 100%; }
+  .overview .lede { font-size: 12pt; margin-bottom: 0; }
+  .overview-cols { grid-template-columns: repeat(3, 1fr); gap: 18pt; margin-top: 14pt; }
+  .overview-shots, .overview-split { grid-template-columns: 1fr 1fr; gap: 14pt; }
+  .overview-shots { margin: 4pt 0 14pt; }
+  .overview-go { display: none; }
+  .overview-url { display: block; font-size: 13pt; }
+  .overview .overview-legal { font-size: 8.5pt; margin-top: 12pt; }
+}
