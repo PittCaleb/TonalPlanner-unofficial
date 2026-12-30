@@ -57,6 +57,14 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **User preferences, if we ever keep them.** First one: whether the scores and weight count up on every load, once per
   workout, or never. The once-per-workout logic is already there, switched off (`ONCE_PER_WORKOUT` in `count-up.js`).
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
+- **A form to request a feature or report a bug.** Let people send either from the site, without needing email or a
+  GitHub account (the About page offers only those two today).
+  - **Fields:** feature or bug, what they'd like or what went wrong, and an optional email if they want a reply. For
+    a bug, offer to include the page, browser and site version, shown to them before it's sent.
+  - **Where to link it:** the About page, the owner's manual and the footer.
+  - **To decide:** where requests go (saved in the database with a page to read them, emailed to us, or opened as GitHub
+    issues, which are public), how long they're kept, and whether it needs a sign-in. If it doesn't, it needs spam
+    protection.
 
 ## Getting the word out
 
