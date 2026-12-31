@@ -20,7 +20,7 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
-    Release("0.3.9", date(2026, 12, 30), "Send Feedback", (
+    Release("0.3.9", date(2026, 12, 31), "Send Feedback", (
         "A new feedback form: request a feature, report a bug, or just get in touch.",
         "Find it at the bottom of the dashboard and of every page. You don't need to be signed in.",
         "Add your email if you'd like a reply.",
