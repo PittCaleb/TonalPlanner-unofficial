@@ -48,7 +48,8 @@
     <li><a href="#export">Taking your data with you</a></li>
     <li><a href="#recipes">Common jobs, step by step</a></li>
     <li><a href="#care">Settings, privacy and care</a></li>
-    <li><a href="#trouble">Troubleshooting</a></li>
+    <li><a href="#trouble">Troubleshooting</a>
+      <ul><li><a href="#send-feedback">Sending feedback</a></li></ul></li>
   </ol>
   <p class="toc-back"><b>At the back:</b> <a href="#compare">What you can't do in the Tonal app</a> &middot;
     <a href="#reference">Filter and sorting reference</a> &middot; <a href="#badges">Badges and marks</a> &middot;
@@ -479,6 +480,7 @@
       <tr><th>Your workout history</th><td>Your own browser. It's never saved on our server.</td></tr>
       <tr><th>Your unfinished custom</th><td>Your own browser, until you send it to Tonal.</td></tr>
       <tr><th>Your settings</th><td>A small account record on our server, filed under a hash of your email.</td></tr>
+      <tr><th>Feedback you send</th><td>Our server, apart from your account record. It has your email only if you add it.</td></tr>
     </tbody>
   </table></div>
   <p>There are no ads and no trackers. The full details are on <a href="/privacy">Privacy &amp; data</a>.</p>
@@ -502,8 +504,20 @@
       <tr><th>The weight on your Tonal is different</th><td>Tonal picks its own weight. Ours is a guide; change it on the machine if you like.</td></tr>
     </tbody>
   </table></div>
-  <p>Still stuck? Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Please don't contact Tonal's
-    support about Tonal Planner, and never send anyone your password.</p>
+  <p>Still stuck? <a href="#send-feedback">Send feedback</a>. Please don't contact Tonal's support about Tonal
+    Planner, and never send anyone your password.</p>
+
+  <h3 id="send-feedback">Sending feedback</h3>
+  <p>Use the <a href="/feedback">feedback form</a> to request a feature, report a bug or just get in touch. You'll find
+    <b>Send feedback</b> at the bottom of the dashboard and of every page. You don't need to be signed in.</p>
+  {% call fig("feedback", 732, 850, "The Send feedback form, with a choice of subject, a headline, a description, a page link and an optional email address", true) %}The feedback form. It fills in the page you came from.{% endcall %}
+  <ol class="how-to">
+    <li>Choose <b>Feature request</b>, <b>Bug report</b> or <b>Contact</b>.</li>
+    <li>Give it a headline and a description. For a bug, say what you did, what you expected and what happened instead.</li>
+    <li>Check the <b>Page link</b>. Change it or clear it if your message is about something else.</li>
+    <li>Add your email if you'd like a reply. Without it, we can't tell who wrote.</li>
+    <li>Choose <b>Send feedback</b>.</li>
+  </ol>
 </section>
 
 <section class="part" id="compare">
@@ -532,7 +546,7 @@
     </tbody>
   </table></div>
   <p class="muted small">As of December 2026. Tonal updates its app often; if it now does one of these,
-    <a href="mailto:{{ contact_email }}">tell us</a> and we'll correct the list.</p>
+    <a href="/feedback?from=/manual">tell us</a> and we'll correct the list.</p>
 </section>
 
 <section class="part" id="reference">

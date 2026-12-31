@@ -20,6 +20,17 @@
 - The Release history page is public. Write what someone using the site would notice, in plain words, and leave out how
   the site is built, hosted or run. If there's nothing to notice, use one line saying so.
 
+## Owner's manual
+
+- **Every pull request that adds, changes or removes a feature updates the owner's manual in the same pull request**:
+  `src/tonalweb/templates/manual.html`, public at `/manual`. Check everywhere the feature appears: its own section,
+  the contents, the filter and sorting reference, the badges, the glossary, "What's kept, and where", troubleshooting,
+  and "What you can't do in the Tonal app".
+- Retake any picture that no longer matches the site. They're in `src/tonalweb/static/img/manual`. Never show a real
+  name or email address in one.
+- Update the one-page overview (`src/tonalweb/templates/overview.html`) too if the feature is mentioned there or is big
+  enough to be. It must still print on one page.
+
 ## Data version
 
 - People's browsers keep their finished workout history between visits and only add new workouts to it. Raise
