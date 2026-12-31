@@ -20,6 +20,10 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.11", date(2026, 12, 31), "Small Fixes", (
+        "Last 1RM now skips recovery-mode workouts and movements you skipped, and shows your last real one.",
+        "The last number on the Strength benchmark chart is no longer cut off.",
+    )),
     Release("0.3.10", date(2026, 12, 31), "A Better Welcome", (
         "The home page now shows what Tonal Planner can do today, including the library, custom builder and your weights "
         "for any workout.",
