@@ -630,7 +630,10 @@
     svgEl("line", { x1: l, x2: W - r, y1: Y(0), y2: Y(0), "class": "bench-axis" }, svg);
     var step = niceStep(xmax, 4);
     for (var v = 0; v <= xmax; v += step) {
-      svgEl("text", { x: X(v), y: H - 6, "text-anchor": v === 0 ? "start" : "middle", "class": "bench-tick" }, svg).textContent = fmt(v);
+      var tick = svgEl("text", { x: X(v), y: H - 6, "text-anchor": v === 0 ? "start" : "middle", "class": "bench-tick" }, svg);
+      tick.textContent = fmt(v);
+      // Near the right edge, slide the number left so it isn't cut off.
+      if (v) tick.setAttribute("x", Math.min(X(v), W - 1 - tick.getComputedTextLength() / 2));
     }
     if (score) {
       var sx = X(score);

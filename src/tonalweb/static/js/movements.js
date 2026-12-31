@@ -106,12 +106,13 @@
       count: 0, volume: 0, max1rm: 0, last1rm: null, lastDate: null,
       library: libraryCounts[movement.id] ? libraryCounts[movement.id].workouts : null
     };
+    // A session of only warm-ups or drop sets has no 1RM. That's a blank, not a zero.
     movement.sessions.forEach(function (s) {
       if (start && s[iDate] < start) return;
       row.count += 1;
       row.volume += s[iVol] || 0;
       row.max1rm = Math.max(row.max1rm, s[i1rm] || 0);
-      if (!row.lastDate || s[iDate] >= row.lastDate) { row.lastDate = s[iDate]; row.last1rm = s[i1rm] || 0; }
+      if (!row.lastDate || s[iDate] >= row.lastDate) { row.lastDate = s[iDate]; row.last1rm = s[i1rm] || null; }
     });
     if (!row.count || movement.noWeight || movement.timed) { row.volume = null; row.max1rm = null; row.last1rm = null; }
     return row;
