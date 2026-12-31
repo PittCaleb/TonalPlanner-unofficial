@@ -135,6 +135,12 @@
     </div>
     {% endif %}
 
+    <h2 class="dash-sub">Feedback</h2>
+    <div class="feature tip-card" id="feedback">
+      <p>Is something missing, or not working? Ideas and bug reports decide what gets built next.</p>
+      <a class="btn btn-ghost btn-small" href="/feedback?from=/dashboard">Send feedback &rarr;</a>
+    </div>
+
     <h2 class="dash-sub">Release history</h2>
     <div class="feature tip-card" id="latest-release">
       <p><b>{{ latest_release.name }}</b><br>Version {{ latest_release.version }} &middot; {{ latest_release.released_on }}</p>

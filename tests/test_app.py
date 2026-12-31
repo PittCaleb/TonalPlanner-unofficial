@@ -1594,7 +1594,7 @@ def test_about_page_has_the_contact_address(client):
     page = client.get("/about").text
     assert "mailto:caleb@tonalplanner.fit" in page and 'id="contact"' in page
     footer = client.get("/").text
-    assert 'href="/about"' in footer and 'href="/about#contact"' in footer
+    assert 'href="/about"' in footer and 'href="/feedback?from=/"' in footer
 
 
 def test_about_page_shows_the_version_and_when_it_was_merged(client, monkeypatch):

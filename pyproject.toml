@@ -36,6 +36,7 @@ test = ["pytest", "httpx", "coverage", "PyMySQL>=1.1"]
 tonalweb = "tonalweb.cli:main"
 tonalweb-usage = "tonalweb.usage:main"
 tonalweb-config = "tonalweb.config:main"
+tonalweb-feedback = "tonalweb.feedback:main"
 tonalweb-library = "tonalweb.librarydb:main"
 tonalweb-copy-to-mysql = "tonalweb.copydb:main"
 

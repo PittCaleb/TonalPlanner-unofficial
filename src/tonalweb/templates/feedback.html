@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Send feedback · Tonal Planner (unofficial){% endblock %}
+{% block head %}
+  <script src="{{ asset('/js/feedback.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+
+<section class="section">
+  <div class="wrap settings">
+    <p class="section-kicker">Feedback</p>
+    <h1>Send feedback</h1>
+    <p class="lede">Got an idea, found a bug, or just want to say something? It goes straight to the person who builds
+      Tonal Planner.</p>
+    {% if not available %}
+      <div class="alert alert-warn">This form isn't available here. Please email
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> instead.</div>
+    {% else %}
+      <form id="feedback-form" class="settings-form">
+        <div class="setting">
+          <label for="fb-kind">What's this about?</label>
+          <select id="fb-kind" required>
+            {% for value, label in kinds.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="setting">
+          <label for="fb-headline">Headline</label>
+          <input id="fb-headline" class="wide" type="text" maxlength="{{ max_headline }}" autocomplete="off" required>
+        </div>
+        <div class="setting">
+          <label for="fb-details">Description</label>
+          <textarea id="fb-details" rows="7" maxlength="{{ max_details }}" required aria-describedby="fb-details-help"></textarea>
+          <p class="muted small" id="fb-details-help">For a bug, tell us what you did, what you expected, and what
+            happened instead. Never include your Tonal password.</p>
+        </div>
+        <div class="setting">
+          <label for="fb-page">Page link <span class="muted">(optional)</span></label>
+          <input id="fb-page" class="wide" type="text" maxlength="{{ max_page }}" autocomplete="off" value="{{ page }}"
+                 aria-describedby="fb-page-help">
+          <p class="muted small" id="fb-page-help">The page this is about. Change it or clear it if it's not the right one.</p>
+        </div>
+        <div class="setting">
+          <label for="fb-email">Your email <span class="muted">(optional)</span></label>
+          <input id="fb-email" type="email" maxlength="{{ max_email }}" autocomplete="email" aria-describedby="fb-email-help">
+          <p class="muted small" id="fb-email-help">Add it if you'd like a reply. Without it, we can't tell who sent this.</p>
+        </div>
+        {# People never see this one; spam scripts fill it in. #}
+        <div class="visually-hidden" aria-hidden="true">
+          <label for="fb-website">Leave this empty</label>
+          <input id="fb-website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <p class="muted small">Sent with your message: Tonal Planner version {{ version }}.
+          <a href="/privacy#feedback">What we keep</a></p>
+        <button class="btn btn-primary" type="submit">Send feedback</button>
+      </form>
+      <div id="feedback-result" class="alert" role="status" hidden></div>
+      <noscript><div class="alert alert-warn">This form needs JavaScript. You can also email
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</div></noscript>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

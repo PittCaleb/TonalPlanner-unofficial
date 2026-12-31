@@ -37,6 +37,20 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   (`durationBasedRepGoal` is 0 on every one seen), and what you actually did isn't what Tonal wanted. Caleb will
   note the weight Tonal suggests for timed sets during live sessions and build his own chart of time to reps per
   movement; later, use it in Plan Workout to show a weight for timed sets.
+- **Library: projected volume and set filters.** Show how much each workout in the library should add up to for you,
+  and sort and filter by it. For each movement, take your Last lift (your best set from the most recent workout with it),
+  turn its 1RM into a weight for each planned set, and add it all up, as Plan Workout does now for one workout.
+  - **Sortable columns:** Last volume, volume per minute (total volume mostly puts the longest workouts first), and
+    number of working sets.
+  - **Filters:** a volume range slider; rep range (only sets of 8 and under, only sets of 12 and over, or a range in
+    between); drop sets; weight mode (Smart Flex, Chains, Eccentric); warm-ups; and only workouts whose volume is
+    complete.
+  - **Partial totals:** a movement you have no history for adds nothing, so mark those workouts and sort them last.
+  - **Needs every workout's sets first.** Tonal gives sets, reps and modes only in a workout's own record, one call
+    each, so they're saved when someone first opens a workout. Let those build up after the Reddit post; once things
+    settle, fetch the rest slowly, once (about 7,250 calls if done today, a bit over 2 hours at one a second). Then
+    keep up with new and republished workouts in the daily refresh.
+  - **Keep it light:** save a compact form of each workout's sets, and do the math in the browser from the saved history.
 - **A strength score based on worldwide averages.** A new score, separate from Tonal's Strength Score, that rates
   your lifts against published worldwide statistical averages rather than against Tonal members.
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
