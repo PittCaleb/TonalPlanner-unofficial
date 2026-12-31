@@ -347,6 +347,7 @@ tr.is-picked td { background: rgba(255, 107, 107, .07); }
 .tip-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .tip-card p { margin: 0; color: var(--muted); max-width: 62ch; }
 .tip-card .btn { flex-shrink: 0; }
+.tip-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 640px) { .tip-card { flex-direction: column; align-items: flex-start; gap: 14px; } }
 
 /* Dashboard links */
