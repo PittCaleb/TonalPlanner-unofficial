@@ -401,6 +401,14 @@ def test_dashboard_reads_live_stats_with_token_only_client(client, fake_tonal):
     assert token_client.password is None and token_client.id_token == "id-token-abc"
 
 
+def test_dashboard_points_to_the_exports(client):
+    sign_in(client)
+    card = client.get("/dashboard").text.split('id="export-data"')[1].split("</div>")[0]
+    for page in ("/workouts", "/movements"):
+        assert f'href="{page}"' in card
+        assert 'id="export-history"' in client.get(page).text
+
+
 def test_dashboard_predicts_the_next_million(client, fake_tonal):
     sign_in(client)
     text = client.get("/dashboard").text
