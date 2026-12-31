@@ -139,6 +139,7 @@ def test_copy_accepts_a_log_from_before_the_users_table(mysql, sqlite_files, tmp
     with SqliteDatabase(tmp_path / "usage.sqlite3").connect(USAGE_SCHEMA) as db:
         db.execute("DROP TABLE users")
         db.execute("DROP TABLE config")   # newer still
+        db.execute("DROP TABLE feedback")
     copied = copydb.copy_to_mysql(mysql, None, tmp_path / "usage.sqlite3")
     assert copied == {"sign_ins": 2}
 

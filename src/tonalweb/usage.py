@@ -2,7 +2,8 @@
 
 One row per sign-in: when (UTC), a hash of the email used to sign in, and how many workouts that
 account had. The `users` table beside it (users.py) has one row per person, under the same hash,
-with their settings and display name. Neither has an email, password, token or IP address.
+with their settings and display name. Neither has an email, password, token or IP address. The `feedback` table
+(feedback.py) holds messages people send, with an email address only if they give one.
 
 The hash is an HMAC of the email (trimmed and lowercased) with a random salt made when the
 log is created and kept inside it. The same email always gives the same hash, so distinct users can
@@ -60,6 +61,16 @@ SCHEMA = Schema(tables=(
     """CREATE TABLE IF NOT EXISTS config (
         name VARCHAR(64) PRIMARY KEY,        -- a setting for the whole site: see config.py
         value TEXT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS feedback (
+        id INTEGER PRIMARY KEY,              -- messages from the Feedback page: see feedback.py
+        sent_at VARCHAR(64) NOT NULL,        -- UTC, ISO 8601
+        kind VARCHAR(16) NOT NULL,           -- feature, bug or contact
+        headline TEXT NOT NULL,
+        details TEXT NOT NULL,
+        page TEXT NOT NULL,                  -- the page it's about; blank if not given
+        email TEXT NOT NULL,                 -- for a reply; blank if not given
+        version VARCHAR(32) NOT NULL         -- the site's version when it was sent
     )""",
 ), indexes=(
     Index("sign_ins_email_hash", "sign_ins", "email_hash"),

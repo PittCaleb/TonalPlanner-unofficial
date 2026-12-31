@@ -26,6 +26,7 @@ from .config import Config
 from .custom import DraftError, clean_title, draft_blocks
 from .library import WorkoutLibrary, default_library_path
 from .database import DatabaseUnavailable
+from .feedback import KINDS, MAX_DETAILS, MAX_EMAIL, MAX_HEADLINE, MAX_PAGE, Feedback, clean_message
 from .line import SIGN_IN_SECONDS, HOLD_SECONDS, NewUserLine, Place
 from .librarydb import MAX_LOOKUPS, LibraryStore, default_library_database, fetch_movement
 from .plan import plan_blocks
@@ -190,6 +191,11 @@ def create_app(
         usage = UsageLog(usage_database) if usage_database else None
     users = Users(usage) if usage else None
     config = Config(usage.database if usage else None)
+    feedback = Feedback(usage.database) if usage else None
+    # The Feedback page works signed out (being unable to sign in is worth reporting), so spam is held down by address
+    # and, in case it comes from many, for the whole site.
+    feedback_limiter = AttemptLimiter(max_attempts=5, window_seconds=600)
+    all_feedback_limiter = AttemptLimiter(max_attempts=200, window_seconds=86400)
     line = NewUserLine()
     line_limiter = AttemptLimiter(max_attempts=30, window_seconds=600)   # per address, so nobody can fill the line
     if library_db is None:
@@ -449,6 +455,46 @@ def create_app(
         if not request.headers.get("content-type", "").startswith("application/json"):
             return JSONResponse({"error": "json_only"}, status_code=415)
         return None
+
+    @app.get("/feedback", response_class=HTMLResponse)
+    def feedback_page(request: Request):
+        """The links here say which page they were on (?from=/library), to fill in the form's page link."""
+        path = request.query_params.get("from", "")
+        ours = path.startswith("/") and not path.startswith("//") and path != "/feedback"
+        page = (str(request.base_url).rstrip("/") + path)[:MAX_PAGE] if ours else ""
+        return render(request, "feedback.html", available=bool(feedback), kinds=KINDS, page=page,
+                      max_headline=MAX_HEADLINE, max_details=MAX_DETAILS, max_page=MAX_PAGE, max_email=MAX_EMAIL)
+
+    @app.post("/api/feedback")
+    async def send_feedback(request: Request):
+        refused = not_from_this_site(request)
+        if refused:
+            return refused
+        instead = f"Please try again in a few minutes, or email {CONTACT_EMAIL}."
+        if not feedback:
+            return JSONResponse({"error": "unavailable", "message": f"This form isn't available here. Please email "
+                                 f"{CONTACT_EMAIL} instead."}, status_code=503)
+        try:
+            sent = await request.json()
+            if not isinstance(sent, dict):
+                raise ValueError("That message couldn't be read. Reload the page and try again.")
+            if sent.get("website"):   # the hidden box only spam scripts fill in; don't tell them it didn't work
+                return JSONResponse({"sent": True})
+            message = clean_message(sent)
+        except ValueError as error:
+            text = str(error) if type(error) is ValueError else "That message couldn't be read."
+            return JSONResponse({"error": "bad_message", "message": text}, status_code=400)
+        if not (feedback_limiter.allow(request.client.host if request.client else "unknown")
+                and all_feedback_limiter.allow("everyone")):
+            return JSONResponse({"error": "too_many", "message": f"That's a lot of messages at once. {instead}"},
+                                status_code=429)
+        try:
+            await run_in_threadpool(feedback.save, message)
+        except feedback.database.errors as error:
+            logger.warning("Feedback could not be saved to %s: %s", feedback.database, error)
+            return JSONResponse({"error": "unavailable", "message": f"Your message couldn't be saved. {instead}"},
+                                status_code=503)
+        return JSONResponse({"sent": True})
 
     def save_user(request: Request, session: Session, save, *args) -> Response:
         """Saves to the user's row, then sends the cookie again so this browser's pages follow it at once."""

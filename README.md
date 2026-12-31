@@ -101,8 +101,8 @@ export TONALWEB_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_ur
 
 `TONALWEB_DATA_DIR` is where the sign-in log goes (default `~/.local/share/tonalweb`). The log is
 `usage.sqlite3`, with one row per sign-in: the UTC time, a salted HMAC of the sign-in email (lowercased) and the
-account's workout count. The file also holds the `users` table. It has no email, password or IP address, and is kept
-at mode 600. `tonalweb-usage`
+account's workout count. The file also holds the `users` table. Neither has an email, password or IP address, and the
+file is kept at mode 600. `tonalweb-usage`
 prints how many people have signed in; `tonalweb-usage --check someone@example.com` says whether, and when, that
 address has. Or open it with any SQLite tool:
 `sqlite3 ~/.local/share/tonalweb/usage.sqlite3 "SELECT COUNT(DISTINCT email_hash), COUNT(*) FROM sign_ins"`.
@@ -111,6 +111,10 @@ Set `TONALWEB_DATA_DIR=off` to keep no log.
 Its `config` table holds settings that can be changed while the site runs, with no restart. `tonalweb-config` lists
 them. There's one so far: once 20 people's histories are loading, people signing in for the first time wait in a line.
 `tonalweb-config new_user_line_at 30` changes that number within 10 seconds, and 0 turns the line off.
+
+Messages from the Feedback page are in the same file's `feedback` table: what the person typed, the page, the time, the
+site's version, and an email address only if they gave one. `tonalweb-feedback` lists them, newest first, and
+`tonalweb-feedback --delete 12` deletes one.
 
 The same folder holds `library.sqlite3`, a permanent copy of Tonal's workout library (every guided workout, program
 and coach) shared by all users. It holds nothing about any user. It refreshes at most once a day: the first person to

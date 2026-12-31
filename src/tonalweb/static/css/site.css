@@ -1316,12 +1316,20 @@ a.up-card:hover { text-decoration: none; border-color: rgba(200, 240, 49, .45); 
 /* Settings */
 .settings { max-width: 720px; }
 .settings-form { display: grid; gap: 28px; margin-top: 24px; justify-items: start; }
+.settings-form[hidden] { display: none; }
 .setting { width: 100%; }
 .setting > label { display: block; font-weight: 700; margin-bottom: 6px; }
 .setting input[type="text"] {
   width: min(360px, 100%); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line);
   background: var(--bg); color: var(--text); font: inherit;
 }
+.setting input[type="email"], .setting select, .setting textarea {
+  width: min(360px, 100%); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit;
+}
+.setting textarea, .setting input[type="text"].wide { width: 100%; }
+.setting textarea { display: block; resize: vertical; }
+.setting input[type="email"]:focus-visible, .setting select:focus-visible, .setting textarea:focus-visible,
 .setting input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .setting p { margin: 8px 0 0; }
 .setting > .setting-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
