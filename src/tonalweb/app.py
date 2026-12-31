@@ -12,13 +12,16 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import quote
+from xml.sax.saxutils import escape
 
 import requests
 from fastapi import BackgroundTasks, FastAPI, Form, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pytonal_unofficial import TonalApiError, TonalAuthError, TonalClient, build_workout_sets
 
 from . import __version__
@@ -49,7 +52,6 @@ CONTACT_EMAIL = "caleb@tonalplanner.fit"
 LINKS = {
     "pytonal_pypi": "https://pypi.org/project/pytonal-unofficial/",
     "pytonal_github": "https://github.com/PittCaleb/pytonal-unofficial",
-    "tonalweb_pypi": "https://pypi.org/project/tonalweb-unofficial/",
     "tonalweb_github": "https://github.com/PittCaleb/TonalPlanner-unofficial",
     "tonal_mcp": "https://github.com/JeffOtano/tonal-mcp",
     "jeff": "https://github.com/JeffOtano",
@@ -63,6 +65,9 @@ HISTORY_LOADS_AT_ONCE = 2
 
 UPDATE_PAGE = 50     # workouts read when adding to a saved history; with this many or more new, it's all read again
 SUMMARY_PAGE = 100
+
+# Pages anyone can read, which search engines are told about.
+PUBLIC_PAGES = ("/", "/overview", "/manual", "/about", "/releases", "/privacy")
 
 SECURITY_HEADERS = {
     # Everything is served from this site: no third-party scripts, fonts, analytics or trackers.
@@ -209,8 +214,29 @@ def create_app(
         logger.warning("%s", error)
         if request.url.path.startswith("/api/"):
             return JSONResponse({"error": "library_unavailable"}, status_code=503)
-        return PlainTextResponse("The workout library isn't available right now. Please try again in a few minutes.",
-                                 status_code=503)
+        return error_page(request, 503, "The library isn't available",
+                          "The workout library isn't available right now. Please try again in a few minutes.")
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, error: StarletteHTTPException):
+        """A page for people who follow a bad link; scripts and files get the plain answer."""
+        if error.status_code != 404 or request.url.path.startswith(("/api/", "/static/")):
+            return await http_exception_handler(request, error)
+        return error_page(request, 404, "Page not found",
+                          "There's nothing at this address. The link may be old, or have a typo in it.")
+
+    @app.exception_handler(Exception)
+    def server_error(request: Request, error: Exception):
+        """Anything unexpected. The error itself still goes to the server's log, never to the page."""
+        if request.url.path.startswith("/api/"):
+            response = JSONResponse({"error": "server_error"}, status_code=500)
+        else:
+            response = error_page(request, 500, "Something went wrong",
+                                  "That's a problem on our side, not yours. Please try again in a minute.")
+        # This answer is sent from outside the middleware that adds these to every other one.
+        for name, value in {**SECURITY_HEADERS, "Cache-Control": "no-store"}.items():
+            response.headers.setdefault(name, value)
+        return response
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -219,7 +245,7 @@ def create_app(
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/static"):
             response.headers.setdefault("Cache-Control", "no-cache")  # revalidate (a cheap 304) before reuse
-        elif request.url.path not in ("/", "/privacy", "/about", "/overview", "/manual", "/releases", "/robots.txt"):
+        elif request.url.path not in (*PUBLIC_PAGES, "/robots.txt", "/sitemap.xml"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -230,6 +256,9 @@ def create_app(
         context.setdefault("session", current_session(request))
         context.update(links=LINKS, version=__version__, data_version=DATA_VERSION, contact_email=CONTACT_EMAIL)
         return templates.TemplateResponse(request, name, context, status_code=status_code)
+
+    def error_page(request: Request, code: int, heading: str, message: str) -> HTMLResponse:
+        return render(request, "error.html", status_code=code, code=code, heading=heading, message=message)
 
     def set_session_cookie(request: Request, response: Response, session: Session) -> None:
         response.set_cookie(
@@ -286,11 +315,19 @@ def create_app(
         app.add_api_route(path, icon_route(name, media_type), methods=["GET"], include_in_schema=False)
 
     @app.get("/robots.txt", response_class=PlainTextResponse)
-    def robots():
+    def robots(request: Request):
         # The public pages may be indexed; everything behind sign-in is no use to a crawler.
-        allowed = ("/", "/overview", "/manual", "/about", "/privacy", "/login", "/static/")
+        allowed = (*PUBLIC_PAGES, "/login", "/feedback", "/sitemap.xml", "/static/")
         lines = ["User-agent: *"] + ["Allow: " + path + ("$" if path == "/" else "") for path in allowed]
-        return "\n".join(lines + ["Disallow: /", ""])
+        return "\n".join(lines + ["Disallow: /", "", f"Sitemap: {request.base_url}sitemap.xml", ""])
+
+    @app.get("/sitemap.xml")
+    def sitemap(request: Request):
+        site = escape(str(request.base_url).rstrip("/"))
+        pages = "".join(f"<url><loc>{site}{path}</loc></url>" for path in PUBLIC_PAGES)
+        return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
+                        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{pages}</urlset>\n',
+                        media_type="application/xml")
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request):

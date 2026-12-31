@@ -136,8 +136,14 @@ p { margin: 0 0 1em; }
 .nav-menu-dashboard { display: none; }
 @media (max-width: 480px) {
   .site-nav .nav-cta { display: none; }
+  .site-nav .nav-sign-in { display: inline-block; }   /* signed out, there's room for it and it's not in the menu */
   .nav-menu-list a.nav-menu-dashboard { display: block; }
   .nav-menu-dashboard + .nav-menu-heading { padding-top: 12px; }
+}
+@media (max-width: 360px) {
+  .site-header .wrap { padding: 0 14px; }
+  .site-nav { gap: 8px; }
+  .site-nav .nav-sign-in { padding: 8px 12px; }
 }
 
 /* Buttons */

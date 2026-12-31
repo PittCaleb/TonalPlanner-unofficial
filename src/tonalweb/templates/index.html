@@ -8,9 +8,9 @@
       <p class="eyebrow"><span class="pill">Early preview</span> Free &amp; open source</p>
       <h1>Your Tonal data,<br><span class="accent">unlocked.</span></h1>
       <p class="lede">
-        Tonal Planner is an unofficial web app for going deeper into your own Tonal training. Pull up the details of any
-        workout, dig through your full workout and movement history, and slice your numbers in ways the Tonal app
-        simply doesn't let you.
+        Tonal Planner is an unofficial web app for Tonal owners. See your weights before you start a workout, build
+        customs and send them to your Tonal, and dig through every set you've ever done in ways the Tonal app simply
+        doesn't let you.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="/login">Sign in with your Tonal account</a>
@@ -59,52 +59,50 @@
 
 <section id="features" class="section">
   <div class="wrap">
-    <p class="section-kicker">What you'll be able to do</p>
+    <p class="section-kicker">What you can do</p>
     <h2>Go past the summary screen</h2>
     <p class="section-lede">
-      The Tonal app is built for training. Tonal Planner is built for looking back: every set, every rep, every movement,
-      across your whole history.
+      The Tonal app is built for training. Tonal Planner is built for the time around it: planning what's next, and
+      looking back at every set, every rep and every movement you've done.
     </p>
 
     <div class="feature-grid">
       <article class="feature">
         <div class="feature-icon">01</div>
-        <h3>Workout details</h3>
-        <p>Open any workout and see every set: reps, weight, volume, time under tension, and the modes you used
-          (spotter, eccentric, chains, burnout).</p>
+        <h3>Your weights before you start</h3>
+        <p>Open any workout and see the weight for every set, worked out from your own best lifts, for any number of reps and
+          any mode. Print it or save it as an image.</p>
       </article>
       <article class="feature">
         <div class="feature-icon">02</div>
-        <h3>Workout history deep dive</h3>
-        <p>Your entire history in one place. Filter and sort by date, type, length or volume, and see weekly totals,
-          streaks and consistency over months or years.</p>
+        <h3>Tonal's whole library, searchable</h3>
+        <p>Filter thousands of workouts by coach, level, type or the movements in them, then put one on your Tonal
+          calendar.</p>
       </article>
       <article class="feature">
         <div class="feature-icon">03</div>
-        <h3>Movement history</h3>
-        <p>Pick a movement and follow it over time: working weights, estimated 1RM, best sets, and how your latest
-          session compares to your best.</p>
+        <h3>Build your own customs</h3>
+        <p>Start from scratch or copy a Tonal workout, change what you like, and send it to your Tonal. You can even put a
+          drop set on just the last set.</p>
       </article>
       <article class="feature">
         <div class="feature-icon">04</div>
-        <h3>Mine your data</h3>
-        <p>Ask questions the app can't answer. Push vs. pull balance, volume by body region, muscles you've been
-          neglecting, which movements are stalling and which are climbing.</p>
+        <h3>Every set you've ever done</h3>
+        <p>Your entire history in one place, down to each set's reps, weight, volume, time under tension and modes. Search,
+          filter and sort all of it.</p>
       </article>
       <article class="feature">
         <div class="feature-icon">05</div>
-        <h3>Strength score trends</h3>
-        <p>Chart your strength scores and muscle readiness over time, by region, instead of a single number on
-          today's screen.</p>
+        <h3>See what's climbing</h3>
+        <p>Follow every lift over time, spot the ones that are stuck, chart your Strength Score, compare your push with your
+          pull, and see when you'll reach your next volume milestone.</p>
       </article>
       <article class="feature">
         <div class="feature-icon">06</div>
         <h3>Take your data with you</h3>
-        <p>Export your workouts and movement history to CSV or JSON for your own spreadsheets, scripts or
-          coach.</p>
+        <p>Export your workouts, set by set, or your movements to a CSV file for your own spreadsheets, scripts or coach.</p>
       </article>
     </div>
-    <p class="fine-print">Tonal Planner is an early preview, and these features are being built now.</p>
   </div>
 </section>
 
@@ -194,12 +192,11 @@
       <article class="oss-card">
         <p class="oss-label">This website</p>
         <h3>TonalPlanner-unofficial</h3>
-        <p>This whole site, packaged so you can run it on your own machine. Install it, set your
-          <code>TONAL_CLIENT_ID</code>, and open it in your browser.</p>
-        <pre class="code"><code>pip install tonalweb-unofficial
-tonalweb</code></pre>
+        <p>This whole site, to run on your own machine. Get the code from GitHub, then follow the setup guide to
+          install it, set your <code>TONAL_CLIENT_ID</code>, and open it in your browser.</p>
+        <pre class="code"><code>git clone {{ links.tonalweb_github }}</code></pre>
         <div class="oss-links">
-          <a class="btn btn-small" href="{{ links.tonalweb_pypi }}" rel="noopener">PyPI</a>
+          <a class="btn btn-small" href="{{ links.tonalweb_github }}#running-it" rel="noopener">Setup guide</a>
           <a class="btn btn-small" href="{{ links.tonalweb_github }}" rel="noopener">GitHub</a>
         </div>
       </article>

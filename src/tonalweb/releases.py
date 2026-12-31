@@ -20,6 +20,14 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.10", date(2026, 12, 31), "A Better Welcome", (
+        "The home page now shows what Tonal Planner can do today, including the library, custom builder and your weights "
+        "for any workout.",
+        "On a phone, there's now a menu and a Sign in button before you sign in.",
+        "Links you share now show a preview with a picture.",
+        "If a link is wrong or something breaks, you get a proper page with a way back.",
+        "The privacy page explains how to have your account record deleted.",
+    )),
     Release("0.3.9", date(2026, 12, 31), "Owner's Manual and Send Feedback", (
         "There's now an owner's manual, with pictures, covering every page, filter and chart.",
         "A one-page overview is there to share with other Tonal owners.",
