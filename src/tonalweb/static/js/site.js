@@ -51,6 +51,10 @@
     });
   });
   if (menus.length) {
+    // A link to a section of this same page doesn't load anything, so the menu has to be closed for it.
+    menus.forEach(function (menu) {
+      menu.addEventListener("click", function (event) { if (event.target.closest("a")) menu.open = false; });
+    });
     document.addEventListener("click", function (event) {
       menus.forEach(function (menu) { if (menu.open && !menu.contains(event.target)) menu.open = false; });
     });

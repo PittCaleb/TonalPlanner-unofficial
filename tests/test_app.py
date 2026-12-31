@@ -296,14 +296,58 @@ def sign_in(client):
 def test_splash_has_the_key_messages(client):
     page = client.get("/").text
     for text in [
-        "Your Tonal data", "Workout details", "Movement history", "Mine your data",
+        "Your Tonal data", "Your weights before you start", "Build your own customs", "See what's climbing",
         "We never store your password", "We never store tokens", "saved in your own browser, not on our server",
-        "pip install pytonal-unofficial", "pip install tonalweb-unofficial",
+        "pip install pytonal-unofficial", "git clone https://github.com/PittCaleb/TonalPlanner-unofficial",
         "https://pypi.org/project/pytonal-unofficial/", "https://github.com/PittCaleb/pytonal-unofficial",
-        "https://pypi.org/project/tonalweb-unofficial/", "https://github.com/PittCaleb/TonalPlanner-unofficial",
+        "https://github.com/PittCaleb/TonalPlanner-unofficial#running-it",
         "not affiliated", "Jeff Otano",
     ]:
         assert text in page, text
+    assert "tonalweb-unofficial" not in page   # not on PyPI, so nobody should be told to install it from there
+
+
+def test_signed_out_pages_have_a_menu_and_sign_in(client):
+    page = client.get("/about").text
+    menu = page[page.index('<details class="nav-menu"'):page.index("</details>")]
+    assert all(f'href="{path}"' in menu for path in ["/#features", "/overview", "/manual", "/about"])
+    assert 'class="nav-cta nav-sign-in" href="/login"' in page
+
+
+def test_shared_links_have_a_preview(client):
+    import re
+    for path in ["/", "/manual", "/login"]:
+        page = client.get(path + "?from=reddit").text
+        assert f'<link rel="canonical" href="http://testserver{path}">' in page
+        assert '<meta property="og:title" content="' in page and 'content="Sign in' not in page
+        image = re.search(r'property="og:image" content="http://testserver([^"]+)"', page).group(1)
+        assert client.get(image).headers["content-type"] == "image/png"
+
+
+def test_unknown_address_gets_a_page_and_scripts_get_json(client):
+    page = client.get("/no-such-page")
+    assert page.status_code == 404 and "Page not found" in page.text and 'href="/"' in page.text
+    assert page.headers["cache-control"] == "no-store" and page.headers["x-frame-options"] == "DENY"
+    for path in ["/api/no-such-thing", "/static/no-such-file.js"]:
+        missing = client.get(path)
+        assert missing.status_code == 404 and missing.json() == {"detail": "Not Found"}
+    sign_in(client)
+    assert "Go to your dashboard" in client.get("/no-such-page").text
+
+
+def test_unexpected_errors_get_a_page_without_the_details():
+    app = create_app(secret_key=SECRET, client_id="cid")
+
+    def broken():
+        raise RuntimeError("private detail")
+
+    app.add_api_route("/broken", broken)
+    app.add_api_route("/api/broken", broken)
+    c = TestClient(app, raise_server_exceptions=False)
+    page = c.get("/broken")
+    assert page.status_code == 500 and "Something went wrong" in page.text and "private detail" not in page.text
+    assert "default-src 'self'" in page.headers["content-security-policy"] and page.headers["cache-control"] == "no-store"
+    assert c.get("/api/broken").json() == {"error": "server_error"}
 
 
 def test_login_page_explains_pass_through(client):
@@ -314,7 +358,8 @@ def test_login_page_explains_pass_through(client):
 
 
 def test_privacy_page(client):
-    assert "never store your password" in client.get("/privacy").text
+    page = client.get("/privacy").text
+    assert "never store your password" in page and "Want it deleted?" in page
 
 
 def test_security_headers(client):
@@ -1663,7 +1708,17 @@ def test_dashboard_ends_with_the_latest_release(client):
 def test_robots_keeps_crawlers_to_the_public_pages(client):
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
-    assert "Allow: /$" in robots.text and "Allow: /about" in robots.text and robots.text.rstrip().endswith("Disallow: /")
+    assert "Allow: /$" in robots.text and "Allow: /about" in robots.text and "\nDisallow: /\n" in robots.text
+    assert "Allow: /releases" in robots.text and "Sitemap: http://testserver/sitemap.xml" in robots.text
+
+
+def test_sitemap_lists_the_public_pages(client):
+    import xml.etree.ElementTree as ET
+    response = client.get("/sitemap.xml")
+    assert response.headers["content-type"].startswith("application/xml")
+    pages = [loc.text for loc in ET.fromstring(response.content).iter() if loc.tag.endswith("loc")]
+    assert "http://testserver/manual" in pages and len(pages) == 6
+    assert all(client.get(page).status_code == 200 for page in pages)
 
 
 def test_behind_a_trusted_proxy_https_requests_pass_the_origin_check():
