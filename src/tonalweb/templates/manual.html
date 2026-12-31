@@ -226,11 +226,12 @@
 
   <h3 id="movements">Movements</h3>
   <p>Workouts, turned on their side: one row for every movement you've done.</p>
-  {% call fig("movements", 1136, 644, "The Movements page filtered to triceps and sorted by max 1RM") %}Movements that work the triceps, sorted by best 1RM.{% endcall %}
+  {% call fig("movements", 1456, 819, "The Movements page filtered to triceps and sorted by max 1RM") %}Movements that work the triceps, sorted by best 1RM.{% endcall %}
   <ul>
     <li><b>Filters</b> cover body area, push or pull, arm angle, muscle and accessory.</li>
-    <li><b>Last 1RM</b> shows <b>PR</b> if your latest session was your best, or how far below your best it was. A
-      dash means that session had no 1RM, because every set was a warm-up or a drop set, for example.</li>
+    <li><b>Last 1RM</b> shows <b>PR</b> if it matches your best, or how far below your best it is. It skips
+      recovery-mode sessions and any without a 1RM, so it can be older than <b>Last done</b>. Point at the number to see
+      its date.</li>
     <li><b>In library</b> counts the Tonal workouts that use the movement. Click it to see them.</li>
     <li>Set <b>Show</b> to <b>Whole movement library</b> to include movements you've never tried.</li>
   </ul>
@@ -577,7 +578,7 @@
       <tr><th>C</th><td>Chains</td></tr>
       <tr><th>D</th><td>Drop set</td></tr>
       <tr><th>W</th><td>Warm-up set, shown dimmed</td></tr>
-      <tr><th>R</th><td>Done in recovery mode; not counted in strength trends</td></tr>
+      <tr><th>R</th><td>Done in recovery mode; not counted in strength trends or as your last 1RM</td></tr>
       <tr><th>ERR</th><td>Probably miscounted by Tonal; left out of 1RM and PRs</td></tr>
       <tr><th>Light</th><td>A set the workout makes lighter on purpose</td></tr>
       <tr><th>≈</th><td>An estimate, because the lift is done for time</td></tr>

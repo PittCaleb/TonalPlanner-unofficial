@@ -254,12 +254,15 @@
     }
     cards.push(kpi("Best 1RM", best && best.best1rm ? H.fmtNumber(best.best1rm, 1) : "—",
       best && best.best1rm ? H.fmtDate(best.date) : ""));
+    // The latest session with a real 1RM: not recovery mode, which is light on purpose, and not one that has none.
+    var lastReal = sessions.filter(function (s) { return s.best1rm > 0 && !s.recovery; }).pop();
     var lastNote = "";
-    if (last && best && best.best1rm > 0) {
-      var pct = Math.round(((best.best1rm - last.best1rm) / best.best1rm) * 100);
-      lastNote = pct <= 0 ? "a personal best" : pct + "% under your best";
+    if (lastReal) {
+      var pct = Math.round(((best.best1rm - lastReal.best1rm) / best.best1rm) * 100);
+      lastNote = (pct <= 0 ? "a personal best" : pct + "% under your best") +
+        (lastReal === last ? "" : " · " + H.fmtDate(lastReal.date));
     }
-    cards.push(kpi("Last 1RM", last && last.best1rm ? H.fmtNumber(last.best1rm, 1) : "—", lastNote));
+    cards.push(kpi("Last 1RM", lastReal ? H.fmtNumber(lastReal.best1rm, 1) : "—", lastNote));
     cards.push(kpi("Heaviest weight", heaviest && heaviest.maxWeight ? H.fmtNumber(heaviest.maxWeight, 1) : "—",
       heaviest && heaviest.maxWeight ? H.fmtDate(heaviest.date) : ""));
     cards.push(kpi("Total volume (lbs)", volume ? H.fmtNumber(volume) : "—"));
