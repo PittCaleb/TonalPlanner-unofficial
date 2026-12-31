@@ -56,6 +56,9 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
 - **User preferences, if we ever keep them.** First one: whether the scores and weight count up on every load, once per
   workout, or never. The once-per-workout logic is already there, switched off (`ONCE_PER_WORKOUT` in `count-up.js`).
+- **Movements: sort by how far Last 1RM is below your PR.** The Movements page (`/movements`) shows a percentage next to
+  Last 1RM, such as −10%, but the column only sorts by the weight. Let it sort by the percentage too, so the lifts
+  furthest from (or closest to) your best come first. Movements at their PR count as 0%, and ones with no last 1RM go last.
 - **Lock the column headers on tall tables.** On tables with many rows and columns, keep the headers in view while you
   scroll down: Movements (`/movements`), Programs (`/programs`), the sessions table on each movement's page, and any
   others like them. The headers are already set to stick (`.data-table thead th` in `site.css`), but it has no effect as
