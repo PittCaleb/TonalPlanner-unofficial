@@ -99,19 +99,25 @@
 
   function summarize(movement, start) {
     var cols = data.sessionColumns;
-    var iDate = cols.indexOf("date"), iVol = cols.indexOf("volume"), i1rm = cols.indexOf("best1rm");
+    var iDate = cols.indexOf("date"), iVol = cols.indexOf("volume"), i1rm = cols.indexOf("best1rm"), iRec = cols.indexOf("recovery");
     var row = {
       id: movement.id, name: movement.name, unlisted: movement.unlisted, bodyRegion: movement.bodyRegion, pushPull: movement.pushPull,
       armAngle: movement.armAngle, muscles: movement.muscleGroups.join(", "), movement: movement,
-      count: 0, volume: 0, max1rm: 0, last1rm: null, lastDate: null,
+      count: 0, volume: 0, max1rm: 0, last1rm: null, last1rmDate: null, lastDate: null,
       library: libraryCounts[movement.id] ? libraryCounts[movement.id].workouts : null
     };
+    // Last 1RM is from the latest session that has a real one: recovery mode is light on purpose, and a skipped movement,
+    // or one with only warm-ups or drop sets, has none.
     movement.sessions.forEach(function (s) {
       if (start && s[iDate] < start) return;
       row.count += 1;
       row.volume += s[iVol] || 0;
       row.max1rm = Math.max(row.max1rm, s[i1rm] || 0);
-      if (!row.lastDate || s[iDate] >= row.lastDate) { row.lastDate = s[iDate]; row.last1rm = s[i1rm] || 0; }
+      if (!row.lastDate || s[iDate] >= row.lastDate) row.lastDate = s[iDate];
+      if (s[i1rm] > 0 && !s[iRec] && (!row.last1rmDate || s[iDate] >= row.last1rmDate)) {
+        row.last1rm = s[i1rm];
+        row.last1rmDate = s[iDate];
+      }
     });
     if (!row.count || movement.noWeight || movement.timed) { row.volume = null; row.max1rm = null; row.last1rm = null; }
     return row;
@@ -154,6 +160,7 @@
 
   function lastCell(tr, row) {
     var td = cell(tr, row.last1rm === null || !row.count ? "—" : H.fmtNumber(row.last1rm, 1), "col-num");
+    if (row.last1rm !== null && row.last1rmDate !== row.lastDate) td.title = "From " + H.fmtDate(row.last1rmDate);
     if (row.count && row.max1rm > 0 && row.last1rm !== null) {
       var badge = document.createElement("span");
       var pct = Math.round(((row.max1rm - row.last1rm) / row.max1rm) * 100);
