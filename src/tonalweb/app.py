@@ -219,7 +219,7 @@ def create_app(
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/static"):
             response.headers.setdefault("Cache-Control", "no-cache")  # revalidate (a cheap 304) before reuse
-        elif request.url.path not in ("/", "/privacy", "/about", "/releases", "/robots.txt"):
+        elif request.url.path not in ("/", "/privacy", "/about", "/overview", "/manual", "/releases", "/robots.txt"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -254,6 +254,14 @@ def create_app(
     def about(request: Request):
         return render(request, "about.html", merged_on=last_merged())
 
+    @app.get("/overview", response_class=HTMLResponse)
+    def overview(request: Request):
+        return render(request, "overview.html")
+
+    @app.get("/manual", response_class=HTMLResponse)
+    def manual(request: Request):
+        return render(request, "manual.html")
+
     @app.get("/releases", response_class=HTMLResponse)
     def release_history(request: Request):
         return render(request, "releases.html", releases=RELEASES)
@@ -280,7 +288,7 @@ def create_app(
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():
         # The public pages may be indexed; everything behind sign-in is no use to a crawler.
-        allowed = ("/", "/about", "/privacy", "/login", "/static/")
+        allowed = ("/", "/overview", "/manual", "/about", "/privacy", "/login", "/static/")
         lines = ["User-agent: *"] + ["Allow: " + path + ("$" if path == "/" else "") for path in allowed]
         return "\n".join(lines + ["Disallow: /", ""])
 

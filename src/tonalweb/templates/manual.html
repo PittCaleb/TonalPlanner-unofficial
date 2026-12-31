@@ -1,0 +1,607 @@
+{% extends "base.html" %}
+{% block title %}Owner's manual · Tonal Planner (unofficial){% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('/css/manual.css') }}">{% endblock %}
+{% block content %}
+{# Figures are screenshots in static/img/manual, taken from a real account with the name changed. Figure numbers come
+   from a CSS counter, so figures can be added or moved without renumbering. #}
+{% macro fig(name, w, h, alt, small=false) %}
+<figure class="fig{{ ' fig-small' if small }}">
+  <a href="{{ asset('/img/manual/' ~ name ~ '.webp') }}" aria-label="Open this picture full size"><img src="{{ asset('/img/manual/' ~ name ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="{{ alt }}" loading="lazy"></a>
+  <figcaption>{{ caller() }}</figcaption>
+</figure>
+{% endmacro %}
+{% macro extra() %}<aside class="callout callout-extra"><p class="callout-tag">Not in the Tonal app</p>{{ caller() }}</aside>{% endmacro %}
+{% macro note(tag="Note") %}<aside class="callout"><p class="callout-tag">{{ tag }}</p>{{ caller() }}</aside>{% endmacro %}
+{% macro caution() %}<aside class="callout callout-caution"><p class="callout-tag">Caution</p>{{ caller() }}</aside>{% endmacro %}
+
+<div class="wrap manual">
+
+<header class="manual-cover">
+  <p class="section-kicker">Owner's manual</p>
+  <h1>Tonal Planner</h1>
+  <p class="lede">Operating instructions for every page, button, filter and chart. Read Part 1 before you begin, then
+    keep the rest handy for reference. Click any picture to see it full size.</p>
+  <dl class="cover-plate">
+    <div><dt>Works with</dt><dd>Any Tonal account</dd></div>
+    <div><dt>Runs in</dt><dd>Any web browser</dd></div>
+    <div><dt>Price</dt><dd>Free, open source</dd></div>
+    <div><dt>Covers version</dt><dd>{{ version }}</dd></div>
+  </dl>
+  <p class="muted small">In a hurry? Read the <a href="/overview">one-page overview</a> instead. Tonal Planner is an
+    independent project, not made or supported by Tonal.</p>
+</header>
+
+<nav class="manual-toc" aria-labelledby="toc-title">
+  <h2 id="toc-title">Contents</h2>
+  <ol>
+    <li><a href="#before">Before you begin</a>
+      <ul><li><a href="#what">What it does</a></li><li><a href="#sign-in">Signing in</a></li><li><a href="#read-this">Good to know first</a></li></ul></li>
+    <li><a href="#controls">Parts and controls</a>
+      <ul><li><a href="#menus">The menus</a></li><li><a href="#search">Search</a></li><li><a href="#filters">Filters</a></li><li><a href="#sorting">Sorting</a></li><li><a href="#charts">Charts</a></li><li><a href="#plus">The ⊕ button</a></li></ul></li>
+    <li><a href="#dashboard">The dashboard</a></li>
+    <li><a href="#history">Looking back</a>
+      <ul><li><a href="#workouts">Workouts</a></li><li><a href="#workout">One workout</a></li><li><a href="#calendar">Calendar</a></li><li><a href="#programs">Programs</a></li><li><a href="#coaches">Coaches</a></li></ul></li>
+    <li><a href="#progress">Measuring progress</a>
+      <ul><li><a href="#movements">Movements</a></li><li><a href="#movement">One movement</a></li><li><a href="#weight-to-match">Weight to match</a></li><li><a href="#strength">Strength Score</a></li><li><a href="#lift-trends">Lift trends</a></li><li><a href="#volume">Volume and milestones</a></li><li><a href="#balance">Muscle balance</a></li></ul></li>
+    <li><a href="#planning">Planning what's next</a>
+      <ul><li><a href="#library">The library</a></li><li><a href="#plan">Plan Workout</a></li><li><a href="#schedule">Scheduling</a></li><li><a href="#builder">The custom builder</a></li><li><a href="#customs">Managing your customs</a></li></ul></li>
+    <li><a href="#export">Taking your data with you</a></li>
+    <li><a href="#recipes">Common jobs, step by step</a></li>
+    <li><a href="#care">Settings, privacy and care</a></li>
+    <li><a href="#trouble">Troubleshooting</a>
+      <ul><li><a href="#send-feedback">Sending feedback</a></li></ul></li>
+  </ol>
+  <p class="toc-back"><b>At the back:</b> <a href="#compare">What you can't do in the Tonal app</a> &middot;
+    <a href="#reference">Filter and sorting reference</a> &middot; <a href="#badges">Badges and marks</a> &middot;
+    <a href="#glossary">Glossary</a></p>
+</nav>
+
+<section class="part" id="before">
+  <p class="part-no">Part 1</p>
+  <h2>Before you begin</h2>
+
+  <h3 id="what">What it does</h3>
+  <p>Your Tonal records every rep you do. The Tonal app is built for the workout in front of you; Tonal Planner is built
+    for the time around it. It reads your own history from Tonal and lets you do three things with it:</p>
+  <ul>
+    <li><b>Look back.</b> Every workout, block, movement and set you've ever done, searchable and sortable.</li>
+    <li><b>Measure progress.</b> Charts of your strength, volume and balance, and which lifts are moving or stuck.</li>
+    <li><b>Plan what's next.</b> Find workouts, see your weights before you start, build customs and put them on your Tonal calendar.</li>
+  </ul>
+  <p>Passages marked like this one point out things we don't know of a way to do in the Tonal app:</p>
+  {% call extra() %}<p>Look for this label through the manual, or skip to the <a href="#compare">full list</a>.</p>{% endcall %}
+
+  <h3 id="sign-in">Signing in</h3>
+  <ol class="how-to">
+    <li>Go to <b>tonalplanner.fit</b> and choose <b>Sign in</b>.</li>
+    <li>Enter the same email and password you use in the Tonal app.</li>
+    <li>Wait while your history is read from Tonal. This usually takes a few seconds; a long history can take 10 to 15.</li>
+  </ol>
+  <p>There's no separate account to create. Your password goes straight through to Tonal's own sign-in and is never
+    stored. You stay signed in for a few hours, and the dashboard tells you how long is left.</p>
+  {% call note() %}<p>If a lot of new people arrive at once, your very first sign-in may wait in a short line. Keep the
+    page open and you'll be let in automatically. After that you never wait in line.</p>{% endcall %}
+
+  <h3 id="read-this">Good to know first</h3>
+  <ul>
+    <li><b>Looking is always safe.</b> Browsing, filtering and charting never change anything on your Tonal. Only
+      buttons that say so do: Send to Tonal, Schedule, Save changes and Delete.</li>
+    <li><b>Weights are per cable.</b> A 50 lb bench press with two handles is shown as 50, the way Tonal shows it. Lifts
+      done with the bar show the weight of the whole bar.</li>
+    <li><b>1RMs are estimates.</b> They're Tonal's own estimate of the most you could lift once, worked out from the
+      reps and weight of a set.</li>
+    <li><b>It works on a phone,</b> and it's at its best on a bigger screen. On a phone, swipe sideways across wide
+      tables and charts. You can add it to your home screen like an app.</li>
+  </ul>
+</section>
+
+<section class="part" id="controls">
+  <p class="part-no">Part 2</p>
+  <h2>Parts and controls</h2>
+  <p>The same few controls appear all over the site. Learn them once here and every page will feel familiar.</p>
+
+  <h3 id="menus">The menus</h3>
+  {% call fig("menu", 1120, 300, "The menu bar with the Progress menu open, listing Movements, Strength, Volume and Balance") %}The menu bar, with the Progress menu open. The number on Custom is how many movements are in the workout you're building.{% endcall %}
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Menu</th><th>What's in it</th></tr></thead>
+    <tbody>
+      <tr><th>Workouts, Movements, Library</th><td>The three most-used pages, always in the bar on a computer.</td></tr>
+      <tr><th>History</th><td>What you've done: Workouts, Calendar, Programs, Coaches.</td></tr>
+      <tr><th>Progress</th><td>How it's going: Movements, Strength, Volume, Balance.</td></tr>
+      <tr><th>Plan</th><td>What's next: Library, Custom workout, and also Settings, this manual and About.</td></tr>
+      <tr><th>+ Custom</th><td>The custom workout you're building.</td></tr>
+      <tr><th>Dashboard</th><td>Your home page.</td></tr>
+    </tbody>
+  </table></div>
+  <p>On a phone, these fold into a single <b>Menu</b> button.</p>
+
+  <h3 id="search">Search</h3>
+  <p>Type in a <b>Search</b> box and the page narrows as you go. You can type several words, in any order; a row has to
+    match all of them. On Workouts, search looks through workout names, movements, coaches and programs at once, so
+    <kbd>horton bench</kbd> finds workouts with Tony Horton that included a bench press.</p>
+
+  <h3 id="filters">Filters</h3>
+  <p>The drop-down lists above each table are filters. Use as many as you like together: each one narrows the results
+    further. The totals above the table are worked out again for whatever is showing. <b>Clear</b> resets everything.</p>
+  {% call note("Tip") %}<p>On the Workouts page, your filters and sort order are kept in the page's web address. Set up a view you like
+    and bookmark it, and it'll come back the same way with your latest workouts in it.</p>{% endcall %}
+
+  <h3 id="sorting">Sorting</h3>
+  <p>Click a column's header to sort by it. Click it again to flip the order. An arrow (▼ or ▲) marks the column in use.</p>
+
+  <h3 id="charts">Charts</h3>
+  <ul>
+    <li><b>Range buttons</b> (30 days, 90 days, 12 months, All time) set how far back to look.</li>
+    <li><b>Hover</b> over a chart to read the exact value at any point. On most charts you can also click
+      the chart and step along it with the left and right arrow keys.</li>
+    <li><b>Click a point</b> on the Strength or Volume chart to open the workout behind it.</li>
+    <li><b>The strip</b> under those two charts shows your whole history in miniature. Drag it, or either end of it, to
+      choose any dates you want.</li>
+  </ul>
+
+  <h3 id="plus">The ⊕ button</h3>
+  <p>A <b>⊕</b> sits beside almost every movement on the site. Click it and that movement joins the custom workout
+    you're building. See something in an old workout that you'd like to do again? One click. (Aero movements don't have
+    the button.)</p>
+</section>
+
+<section class="part" id="dashboard">
+  <p class="part-no">Part 3</p>
+  <h2>The dashboard</h2>
+  <p>The first page you see after signing in: where you stand today, and what's coming up.</p>
+  {% call fig("dashboard", 1030, 768, "The dashboard: 703 workouts, 491 hours, 6,946,204 lbs, a 13 week streak, a projected milestone date and a Strength Score of 1,390") %}The top of the dashboard: lifetime totals, the next milestone and Strength Score.{% endcall %}
+  <ul>
+    <li><b>Totals.</b> Workouts, hours trained, total volume, and your weekly streak beside your best ever.</li>
+    <li><b>Next milestone.</b> The date you're on course to reach your next big round number of pounds, with how much
+      is left and about how many workouts that is. It's projected from your pace over the past 90 days, so train more
+      and the date moves closer. In the picture, 7,000,000 lbs is expected on January 9.</li>
+    <li><b>Strength Score.</b> Overall, upper, core and lower, the change from your last workout, and how you compare
+      with other Tonal members.</li>
+  </ul>
+  {% call extra() %}<p><b>A projected date for your next milestone</b>, recalculated after every workout.</p>{% endcall %}
+
+  <h3>Up next</h3>
+  {% call fig("up-next", 1534, 572, "Four upcoming workouts, each with its day, length, program, coach and list of movements") %}Up next: what's on your Tonal calendar, plus today's Daily Lift, with the movements in each.{% endcall %}
+  <p>Click any card to open its <a href="#plan">plan</a>, with your own weights for every set.</p>
+
+  <h3>Your past 12 months</h3>
+  {% call fig("heat-map", 1568, 372, "A year of training as a grid of small squares, brighter on days with more workouts, with totals for each day of the week") %}A year of training at a glance. Switch it between workouts, volume and PRs set.{% endcall %}
+  <p>Each square is a day; brighter means more. Hover over a day to see what you did. The bars on the right show which
+    days of the week you train most. The full version is the <a href="#calendar">Calendar</a>.</p>
+</section>
+
+<section class="part" id="history">
+  <p class="part-no">Part 4</p>
+  <h2>Looking back</h2>
+
+  <h3 id="workouts">Workouts</h3>
+  <p>Every workout you've ever done, in one table.</p>
+  {% call fig("workouts", 1080, 665, "The Workouts page filtered to bench press, last 12 months, workouts with a PR: 28 of 703 workouts shown") %}Three filters at once: “bench press”, the last 12 months, and only workouts with a PR. That's 28 of 703 workouts, and the totals cover just those 28.{% endcall %}
+  <p>You can filter by date, source (custom, guided, program and so on), program, coach, target, body area and PRs, and
+    sort by any column. Want your biggest day ever? Click <b>Volume</b>. Your longest? Click <b>Time</b>.</p>
+  {% call extra() %}<p><b>Ask one question across your whole history</b>: combine search, filters and sorting, and get
+    totals for exactly the workouts that match.</p>{% endcall %}
+  <p>The <b>Export</b> button saves what's showing as a spreadsheet file. See <a href="#export">Part 7</a>.</p>
+
+  <h3 id="workout">One workout</h3>
+  <p>Click a workout to open it.</p>
+  {% call fig("workout", 1568, 752, "A workout page: 1 hour 18 minutes, 17,520 lbs, density 226 lbs per minute, 19 sets, 210 reps, volume by body area and working sets per muscle") %}The summary: time, volume, sets, reps and PRs, volume by body area, and working sets for each muscle.{% endcall %}
+  {% call fig("workout-blocks", 1568, 723, "Two movements from the workout, each with every set's reps, weight, volume and estimated 1RM, and a comparison with the last time") %}Every set, and how each movement compares with the last time you did it.{% endcall %}
+  <ul>
+    <li><b>Density</b> is pounds lifted per minute. It's a handy way to compare a short, hard workout with a long one.</li>
+    <li><b>Reps</b> show what you did beside the target, such as 12 / 12.</li>
+    <li><b>Last time</b> lists your sets from your previous session of that movement, with the change in volume and 1RM.
+      In the picture, Triceps Extension is up 129 lbs of volume, and its best 1RM is up 2.2 lbs.</li>
+    <li><b>Schedule again</b> puts the same workout on your Tonal calendar. See <a href="#schedule">Scheduling</a>.</li>
+  </ul>
+  {% call extra() %}<p><b>A set-by-set comparison with last time</b> for every movement in the workout, on one page.</p>{% endcall %}
+
+  <h3 id="calendar">Calendar</h3>
+  {% call fig("calendar", 1568, 594, "The calendar for 2022 shaded by volume: 2,438,971 lbs lifted, 215 days trained, a longest run of 27 days") %}The whole of 2022, shaded by volume. Below: days trained, longest run and best day.{% endcall %}
+  <p>Pick the past 12 months or any year since you started, then shade it by <b>Workouts</b>, <b>Volume</b> or
+    <b>PRs set</b>. Hover over a day to see its workouts; click to open one. On the right, each day of the week is
+    totaled and averaged.</p>
+
+  <h3 id="programs">Programs</h3>
+  <p>Every program you've started, whether or not you finished.</p>
+  {% call fig("programs", 1152, 600, "The Programs page: 38 programs, 16 finished, with sessions done, time, volume and PRs for each") %}38 programs, 16 finished. The bars show how far you got in each.{% endcall %}
+  <p>Set <b>Status</b> to <b>Not finished</b> to find the ones you left behind. Click a program to open it.</p>
+  {% call fig("program", 1152, 660, "The Built to Last program page: 12 of 12 sessions done, 184,419 lbs, 52 PRs, with a grid of sessions by week") %}One program. Filled squares are sessions you've done; “2×” means you did it twice.{% endcall %}
+  <p>Click a filled square to see that workout. Click an empty one to plan it. If you haven't finished, <b>Next up</b>
+    shows the session you're on.</p>
+  {% call fig("program-lifts", 1136, 468, "A table of movements with first 1RM, last 1RM and percentage change during the program") %}What the program did for your lifts: your 1RM the first and last time you did each movement in it.{% endcall %}
+  {% call extra() %}<p><b>Did that program work?</b> See each lift's 1RM at the start and end of a program, and sort by
+    what improved most.</p>{% endcall %}
+
+  <h3 id="coaches">Coaches</h3>
+  {% call fig("coaches", 1136, 520, "The Coaches page: 30 coaches with workouts, share of coached workouts, programs, time, volume and PRs for each") %}Every coach you've trained with, and how much.{% endcall %}
+  {% call fig("coach", 1152, 680, "One coach's page: 121 workouts, 71 hours, 1,004,138 lbs, a chart of workouts by month, and progress through each program") %}One coach: totals, workouts by month, and how far you got in each of their programs.{% endcall %}
+  {% call extra() %}<p><b>Lifetime totals with each coach</b>: workouts, hours, volume and PRs, and your progress through
+    everything of theirs you've started.</p>{% endcall %}
+</section>
+
+<section class="part" id="progress">
+  <p class="part-no">Part 5</p>
+  <h2>Measuring progress</h2>
+
+  <h3 id="movements">Movements</h3>
+  <p>Workouts, turned on their side: one row for every movement you've done.</p>
+  {% call fig("movements", 1136, 644, "The Movements page filtered to triceps and sorted by max 1RM") %}Movements that work the triceps, sorted by best 1RM.{% endcall %}
+  <ul>
+    <li><b>Filters</b> cover body area, push or pull, arm angle, muscle and accessory.</li>
+    <li><b>Last 1RM</b> shows <b>PR</b> if your latest session was your best, or how far below your best it was.</li>
+    <li><b>In library</b> counts the Tonal workouts that use the movement. Click it to see them.</li>
+    <li>Set <b>Show</b> to <b>Whole movement library</b> to include movements you've never tried.</li>
+  </ul>
+  {% call extra() %}<p><b>All your 1RMs in one sortable list</b>, with when you last did each lift and how far it is from
+    your best.</p>{% endcall %}
+
+  <h3 id="movement">One movement</h3>
+  {% call fig("movement", 996, 700, "The Bench Press page: 123 sessions, best 1RM 76.8, 305,329 lbs in total, with charts of 1RM, volume, heaviest weight and reps") %}Bench Press over five years and 123 sessions: 1RM, volume, heaviest weight and reps.{% endcall %}
+  <p>In the 1RM chart, the solid line is each session's best and the dashed line is your best so far. Below the charts
+    is every session you've done, with every set:</p>
+  {% call fig("sessions", 1568, 704, "A list of sessions, each showing every set as reps at weight, with volume, heaviest weight and best 1RM") %}Every session, written as reps @ pounds. The small letters are <a href="#badges">badges</a> for the weight mode used.{% endcall %}
+  <p>Movements done for time, such as holds and carries, show time per session instead of a 1RM and volume.</p>
+
+  <h3 id="weight-to-match">Weight to match</h3>
+  <p>You know your best at 7 reps. What should you set for 12, with Chains on? This grid tells you.</p>
+  {% call fig("weight-to-match", 944, 794, "A grid of weights for 6, 8, 10, 12 and 15 reps in Standard, Smart Flex, Chains and Eccentric modes", true) %}From one set, 7 reps at 60 lbs with Eccentric on, the equal weight for five rep counts and four modes.{% endcall %}
+  <ol class="how-to">
+    <li>Open a movement and scroll to <b>Weight to match</b>.</li>
+    <li>Choose where to start: <b>1RM</b> (your best set ever), <b>Last lift</b> (your best from last time), or
+      <b>Adjusted</b> (use the ▲ ▼ arrows to set your own).</li>
+    <li>Find your reps down the side and your weight mode across the top.</li>
+    <li>Dial that weight in to match yourself. Go heavier to beat it.</li>
+  </ol>
+  {% call extra() %}<p><b>Your weight for any reps in any mode</b>, before you start, worked out from your own lifts.</p>{% endcall %}
+
+  <h3 id="strength">Strength Score</h3>
+  {% call fig("strength-score", 1136, 634, "Strength Score over 12 months: overall 1,390, upper 1,336, core 1,417, lower 1,416, as four lines with a date strip beneath") %}Twelve months of Strength Score. Drag the strip at the bottom to look at any dates.{% endcall %}
+  <p>Your score after every workout since your first. Click a tile to show or hide its line. Each tile gives the change
+    over the dates showing and the change from your last workout.</p>
+  {% call fig("muscle-groups", 1568, 469, "Scores for each muscle group with the lowest marked, beside a curve comparing the score with all members") %}Today's score for each muscle, with the lowest in each area marked, and where you stand among Tonal members.{% endcall %}
+  <p>Click a muscle to find movements that train it. Use <b>All members</b>, <b>Men</b> or <b>Women</b> to change who
+    you're compared with.</p>
+
+  <h3 id="lift-trends">Lift trends</h3>
+  <p>Further down the Strength page, every lift you've done in at least four sessions is checked and given a status.</p>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Status</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><th>Climbing</th><td>You set a new high in the last 8 weeks.</td></tr>
+      <tr><th>Plateau</th><td>No new high in 8 weeks or more, but you're within 10% of it.</td></tr>
+      <tr><th>Below best</th><td>You're more than 10% under your high.</td></tr>
+      <tr><th>Not recent</th><td>You haven't done it in 8 weeks.</td></tr>
+    </tbody>
+  </table></div>
+  {% call fig("lift-trends", 1568, 490, "Counts of climbing, plateau, below best and not recent lifts, and lists of the fastest climbing, longest stuck and slipping") %}49 lifts sorted out: what's climbing fastest, what's been stuck longest and what's slipping.{% endcall %}
+  {% call fig("lift-cards", 1512, 762, "Eight cards, each with a lift's small 1RM chart, start and current 1RM, change, all-time best and last date") %}Each lift gets its own card and chart. The dashed line is your all-time best.{% endcall %}
+  <p>“High” means the high within the dates you picked, so a lift you're rebuilding after a break can show as climbing.
+    Workouts done in recovery mode are left out.</p>
+  {% call extra() %}<p><b>Which lifts are stuck?</b> Every lift sorted into climbing, plateaued, slipping or neglected,
+    without opening them one at a time.</p>{% endcall %}
+
+  <h3 id="volume">Volume and milestones</h3>
+  {% call fig("volume", 1512, 729, "A chart of total weight lifted rising to nearly 7 million lbs over five years, with milestones marked") %}Every pound you've ever lifted, added up. Dots mark the milestones.{% endcall %}
+  {% call fig("milestones", 1568, 490, "A table of milestones with the date reached, days and workouts each took, and pounds per workout") %}How long each million took, with the next one projected.{% endcall %}
+  <p>Milestones come every 500,000 lbs up to 3 million, then every million.</p>
+
+  <h3 id="balance">Muscle balance</h3>
+  {% call fig("balance", 1068, 636, "Share of training for each muscle, balance pairs such as push versus pull, and muscles not trained lately") %}Where your training goes, measured in sets over 90 days.{% endcall %}
+  <ul>
+    <li><b>Where your training goes</b> ranks your muscles by share, with how long since you trained each one. Switch
+      between <b>Sets</b> and <b>Volume</b>.</li>
+    <li><b>Balance pairs</b> compare push and pull, upper and lower, chest and back, quads and hamstrings, and biceps and
+      triceps. A pair is <b>Even</b> within 55/45, <b>Leaning</b> up to 60/40 and <b>Lopsided</b> beyond that.</li>
+    <li><b>Not trained lately</b> lists muscles you haven't worked in 14 days. Click one for movements that train it.</li>
+  </ul>
+  {% call fig("balance-months", 1568, 571, "A grid of muscles by month, each square showing that muscle's share of training") %}Month by month. Brighter squares are a bigger share of that month's training.{% endcall %}
+  {% call extra() %}<p><b>Push versus pull, and four other pairs</b>, over any of four time ranges, with a nudge about
+    what you've been skipping.</p>{% endcall %}
+  {% call note() %}<p>The labels are a rule of thumb, not medical or coaching advice. Some programs lean one way on purpose.</p>{% endcall %}
+</section>
+
+<section class="part" id="planning">
+  <p class="part-no">Part 6</p>
+  <h2>Planning what's next</h2>
+
+  <h3 id="library">The library</h3>
+  <p>More than 7,000 Tonal workouts, refreshed daily, with filters to find the right one.</p>
+  {% call fig("library", 1152, 634, "The Library filtered to workouts that contain both Bench Press and Hammer Curl: 54 of 7,339") %}Workouts with both Bench Press and Hammer Curl: 54 of 7,339, and this owner has done 5.{% endcall %}
+  <ul>
+    <li><b>Has movements</b> finds workouts containing a movement. Add several and you'll see only workouts with all of them.</li>
+    <li><b>Done</b> shows only workouts you have, or haven't, done.</li>
+    <li><b>Program</b> can show programs you've done, ones you haven't, single workouts, or one program by name.</li>
+    <li><b>Coach, Level, Type</b> and <b>Released</b> narrow it further.</li>
+    <li><b>Show</b> switches between Tonal's workouts, your own customs, or both.</li>
+  </ul>
+  {% call extra() %}<p><b>Find workouts by the movements in them</b>, several at a time, and combine that with “ones I haven't
+    done”.</p>{% endcall %}
+
+  <h3 id="plan">Plan Workout</h3>
+  <p>Click any workout in the library, or any card under Up next, to see its plan: every set, with your weights filled in.</p>
+  {% call fig("plan-full", 932, 720, "Plan Workout in Full view: each set of each movement with reps, mode, and 1RM and Last weights") %}The Full view. Each set has a weight to match your best (1RM) and your most recent session (Last).{% endcall %}
+  <ul>
+    <li><b>Projected volume</b> is about how much you'd lift in total at those weights.</li>
+    <li><b>Light</b> marks a set Tonal makes lighter on purpose. The big number is the lighter weight; the full weight is beneath.</li>
+    <li>A dash means there's no weight to give: the move is off the machine, or you haven't done it yet.</li>
+    <li><b>Compact</b> fits the whole workout on one screen.</li>
+  </ul>
+  {% call fig("plan-compact", 852, 720, "The same workout in Compact view, with every block on one screen") %}The same workout in Compact view: the one to print, or save to your phone.{% endcall %}
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Button</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><th>Save image</th><td>Saves the plan as a picture. On a phone, it opens the share sheet.</td></tr>
+      <tr><th>Copy image</th><td>Copies the picture, ready to paste into a message.</td></tr>
+      <tr><th>Print</th><td>Prints the plan.</td></tr>
+      <tr><th>Make a custom copy</th><td>Opens the workout in the <a href="#builder">custom builder</a> to change as you like.</td></tr>
+      <tr><th>Schedule</th><td>Puts the workout on your Tonal calendar.</td></tr>
+    </tbody>
+  </table></div>
+  {% call extra() %}<p><b>Your weights for the whole workout, before you start</b>, with projected volume, on a sheet you
+    can print or share.</p>{% endcall %}
+  {% call note() %}<p>These are guides. Tonal still picks its own weight on the machine, and you can change it there as usual.</p>{% endcall %}
+
+  <h3 id="schedule">Scheduling</h3>
+  {% call fig("schedule", 800, 400, "The Schedule workout window with a button for each of the next seven days", true) %}Pick any of the next seven days.{% endcall %}
+  <ol class="how-to">
+    <li>On a workout's plan, choose <b>Schedule</b>. (On a workout you've done, it's <b>Schedule again</b>.)</li>
+    <li>Click a day. The workout goes on your Tonal calendar.</li>
+  </ol>
+  {% call caution() %}<p>Clicking a day adds the workout to your real Tonal calendar right away. Choose <b>Not now</b> to
+    back out. The Daily Lift can't be scheduled; Tonal makes a new one each day.</p>{% endcall %}
+
+  <h3 id="builder">The custom builder</h3>
+  <p>Build your own workout with a full screen and keyboard to work with.</p>
+  {% call fig("builder", 806, 549, "The custom builder: a workout of 6 movements in 3 blocks, with projected volume and suggested weights") %}A custom in progress. Projected volume and suggested weights update as you make changes.{% endcall %}
+  <ol class="how-to">
+    <li><b>Name it.</b> Click the title and type.</li>
+    <li><b>Add movements</b> with any ⊕ on the site, or from the list at the bottom of the builder.</li>
+    <li><b>Arrange it.</b> Drag movements by their dots, within a block or between blocks. Set how many sets each block has.</li>
+    <li><b>Set it up.</b> Click a movement's name to choose its reps and modes.</li>
+    <li><b>Send to Tonal.</b> It appears in your Custom Workouts, and you'll be offered a day to schedule it.</li>
+  </ol>
+  {% call fig("builder-picker", 1152, 540, "The builder's list of 356 movements with search and filters for body, push or pull, arm angle, muscle and accessory") %}Add from 356 movements. The icons show the arm position, attachment and bench each one needs.{% endcall %}
+  {% call note("Tip") %}<p>Use those icons to group movements with the same setup in a block, so you spend less time
+    moving the arms and swapping handles.</p>{% endcall %}
+
+  <h4>Setting up a movement</h4>
+  {% call fig("builder-editor", 1003, 647, "A movement's settings: reps or seconds, reps for all sets, warm-up set, weight modes and assistance modes") %}A movement's settings, open for editing.{% endcall %}
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><th>Set type</th><td>Count reps, or go for a number of seconds.</td></tr>
+      <tr><th>All sets / Each set</th><td>The same reps for every set, or different reps for each, such as 12, 10, 8.</td></tr>
+      <tr><th>Warm-up set</th><td>Adds one lighter set first, at 60% of your working weight.</td></tr>
+      <tr><th>Smart Flex</th><td>Adds weight where in the rep you're strongest and eases off where you're weakest.</td></tr>
+      <tr><th>Eccentric</th><td>Makes the lowering half of each rep about 25% heavier.</td></tr>
+      <tr><th>Chains</th><td>The weight builds as you pull the cable out, up to about 25% more.</td></tr>
+      <tr><th>Spotter</th><td>Lowers the weight if you get stuck partway through a rep. On by default.</td></tr>
+      <tr><th>Burnout</th><td>Lowers the weight when you stall, so you can finish the reps or time.</td></tr>
+      <tr><th>Drop set</th><td>Lowers the weight each time you near failure, up to four times. Use it on every set or only the last.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Smart Flex, Eccentric and Chains can only be used one at a time. Modes Tonal doesn't offer for a movement are grayed out.</p>
+  {% call extra() %}<p><b>A drop set on only the last set.</b> In Tonal's app, a drop set applies to every set of the movement. Here
+    you can keep the earlier sets regular and drop only the last, the way Tonal's coaches often do.</p>{% endcall %}
+  {% call note() %}<p>Your unfinished custom is kept in the browser you're using, even if you close the tab or sign out. It won't
+    appear on your other devices until you send it to Tonal.</p>{% endcall %}
+
+  <h3 id="customs">Managing your customs</h3>
+  {% call fig("customs", 1152, 426, "A list of custom workouts with checkboxes for Bulk Cleanup") %}Your customs in the Library, with Bulk Cleanup turned on.{% endcall %}
+  <p>In the <a href="#library">Library</a>, set <b>Show</b> to <b>Your customs</b>. Open one to plan, schedule, edit or delete it.</p>
+  <ul>
+    <li><b>To change one,</b> open it and choose <b>Edit</b>. Then <b>Save changes</b> replaces the original on your
+      Tonal, or <b>Save as new custom</b> keeps both.</li>
+    <li><b>To clear out old ones,</b> choose <b>Bulk Cleanup</b>, tick as many as you like, and delete them together.</li>
+  </ul>
+  {% call caution() %}<p>Save changes and Delete change your real Tonal account. You'll always be asked to confirm first.</p>{% endcall %}
+  {% call extra() %}<p><b>Delete many old customs at once</b> with Bulk Cleanup.</p>{% endcall %}
+</section>
+
+<section class="part" id="export">
+  <p class="part-no">Part 7</p>
+  <h2>Taking your data with you</h2>
+  <p>Two pages have an <b>Export</b> button. Each saves a CSV file, which opens in Excel, Numbers or Google Sheets, or
+    can be given to an AI assistant to ask questions about.</p>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th></th><th>From Workouts</th><th>From Movements</th></tr></thead>
+    <tbody>
+      <tr><th>One row for</th><td>Every set</td><td>Every movement</td></tr>
+      <tr><th>What's in it</th><td>Date, workout, program, coach, movement, muscles, reps, weight, modes, 1RM, PRs and more</td><td>Your last time, your best, your 90-day trend, sessions and total volume</td></tr>
+      <tr><th>Best for</th><td>Your own charts and a complete backup</td><td>A short summary to share with an AI assistant or a coach</td></tr>
+    </tbody>
+  </table></div>
+  <p>Exports follow your filters. To save one program, one coach or one year, filter first and then export. The file is
+    made in your own browser and goes straight to your device.</p>
+  {% call extra() %}<p><b>Every set you've ever done, in a spreadsheet.</b> Tonal's help pages don't describe any way to
+    download your history from its app.</p>{% endcall %}
+</section>
+
+<section class="part" id="recipes">
+  <p class="part-no">Part 8</p>
+  <h2>Common jobs, step by step</h2>
+
+  <h3>Walk up to your Tonal knowing every weight</h3>
+  <ol class="how-to">
+    <li>On the dashboard, click today's workout under <b>Up next</b>.</li>
+    <li>Choose <b>Compact</b>.</li>
+    <li>Choose <b>Print</b>, or <b>Save image</b> to keep it on your phone.</li>
+  </ol>
+
+  <h3>Break a plateau</h3>
+  <ol class="how-to">
+    <li>Go to <b>Progress &gt; Strength</b> and scroll to <b>Lift trends</b>. Look at <b>Stuck longest</b>.</li>
+    <li>Click a lift, and read its sessions. Have you been doing the same reps in the same mode every time?</li>
+    <li>Use <b>Weight to match</b> to find your weight for a different rep count or mode.</li>
+    <li>Choose <b>Find workouts with this movement</b>, or ⊕ to build it into a custom.</li>
+  </ol>
+
+  <h3>Fix a lopsided pair</h3>
+  <ol class="how-to">
+    <li>Go to <b>Progress &gt; Balance</b> and choose <b>90 days</b>.</li>
+    <li>Find a pair marked <b>Lopsided</b>, or a muscle under <b>Not trained lately</b>.</li>
+    <li>Click the neglected muscle for movements that train it, and ⊕ a few into a custom.</li>
+    <li>Send it to Tonal and pick a day.</li>
+  </ol>
+
+  <h3>Find a new workout built on your favorite lifts</h3>
+  <ol class="how-to">
+    <li>Open the <b>Library</b>. Under <b>Has movements</b>, add two or three movements.</li>
+    <li>Set <b>Done</b> to <b>Workouts I haven't done</b>.</li>
+    <li>Open one to see your weights, then <b>Schedule</b> it.</li>
+  </ol>
+
+  <h3>Tweak a coach's workout</h3>
+  <ol class="how-to">
+    <li>Open the workout from the Library and choose <b>Make a custom copy</b>.</li>
+    <li>Swap movements, change reps or add a warm-up.</li>
+    <li>Choose <b>Send to Tonal</b>. The original isn't affected.</li>
+  </ol>
+</section>
+
+<section class="part" id="care">
+  <p class="part-no">Part 9</p>
+  <h2>Settings, privacy and care</h2>
+  {% call fig("settings", 700, 413, "The Settings page with a display name and the option to save workout history in this browser", true) %}Settings: what to call you, and whether to keep your history in this browser.{% endcall %}
+  <ul>
+    <li><b>Display name</b> is what Tonal Planner calls you. It doesn't change your name on Tonal.</li>
+    <li><b>Save my workout history in this browser</b> makes pages open right away and reads only your new workouts from
+      Tonal. It's on unless you turn it off. <b>Delete it</b> removes the saved copy.</li>
+  </ul>
+  {% call caution() %}<p>On a computer you share, turn saving off. The saved copy stays after you sign out, and anyone using
+    that browser could get at it.</p>{% endcall %}
+  <h3>What's kept, and where</h3>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Item</th><th>Where it's kept</th></tr></thead>
+    <tbody>
+      <tr><th>Your Tonal password</th><td>Nowhere. It's passed to Tonal once and discarded.</td></tr>
+      <tr><th>Your sign-in</th><td>A temporary pass in an encrypted cookie in your browser. It expires in a few hours.</td></tr>
+      <tr><th>Your workout history</th><td>Your own browser. It's never saved on our server.</td></tr>
+      <tr><th>Your unfinished custom</th><td>Your own browser, until you send it to Tonal.</td></tr>
+      <tr><th>Your settings</th><td>A small account record on our server, filed under a hash of your email.</td></tr>
+      <tr><th>Feedback you send</th><td>Our server, apart from your account record. It has your email only if you add it.</td></tr>
+    </tbody>
+  </table></div>
+  <p>There are no ads and no trackers. The full details are on <a href="/privacy">Privacy &amp; data</a>.</p>
+</section>
+
+<section class="part" id="trouble">
+  <p class="part-no">Part 10</p>
+  <h2>Troubleshooting</h2>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>If this happens</th><th>Try this</th></tr></thead>
+    <tbody>
+      <tr><th>Your sign-in isn't accepted</th><td>Use your Tonal email and password, and check that they work in the Tonal app. If you're told Tonal is busy, wait a minute and try again.</td></tr>
+      <tr><th>You're asked to sign in again</th><td>Tonal's pass lasts only a few hours. Your saved history and unfinished custom are still there.</td></tr>
+      <tr><th>Your latest workout is missing</th><td>Choose <b>Reload from Tonal</b> on the Workouts page. If it isn't in the Tonal app either, give Tonal a few minutes to finish saving it.</td></tr>
+      <tr><th>A table looks empty</th><td>A filter is probably on. Choose <b>Clear</b>.</td></tr>
+      <tr><th>A table or chart is cut off on your phone</th><td>Swipe sideways across it, or turn your phone.</td></tr>
+      <tr><th>A movement has no 1RM or volume</th><td>It's done for time or off the machine, so Tonal doesn't measure those.</td></tr>
+      <tr><th>A set is marked ERR</th><td>Tonal seems to have counted both sides' reps as one. That set is left out of your 1RM and PRs.</td></tr>
+      <tr><th>A custom you started isn't on your other computer</th><td>Unfinished customs stay in the browser where you started them. Send it to Tonal, then open it from the Library anywhere.</td></tr>
+      <tr><th>Your custom isn't on your Tonal</th><td>Choose <b>Send to Tonal</b> in the builder. If you already did, refresh the list of customs on your Tonal.</td></tr>
+      <tr><th>The weight on your Tonal is different</th><td>Tonal picks its own weight. Ours is a guide; change it on the machine if you like.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Still stuck? <a href="#send-feedback">Send feedback</a>. Please don't contact Tonal's support about Tonal
+    Planner, and never send anyone your password.</p>
+
+  <h3 id="send-feedback">Sending feedback</h3>
+  <p>Use the <a href="/feedback">feedback form</a> to request a feature, report a bug or just get in touch. You'll find
+    <b>Send feedback</b> at the bottom of the dashboard and of every page. You don't need to be signed in.</p>
+  {% call fig("feedback", 732, 850, "The Send feedback form, with a choice of subject, a headline, a description, a page link and an optional email address", true) %}The feedback form. It fills in the page you came from.{% endcall %}
+  <ol class="how-to">
+    <li>Choose <b>Feature request</b>, <b>Bug report</b> or <b>Contact</b>.</li>
+    <li>Give it a headline and a description. For a bug, say what you did, what you expected and what happened instead.</li>
+    <li>Check the <b>Page link</b>. Change it or clear it if your message is about something else.</li>
+    <li>Add your email if you'd like a reply. Without it, we can't tell who wrote.</li>
+    <li>Choose <b>Send feedback</b>.</li>
+  </ol>
+</section>
+
+<section class="part" id="compare">
+  <p class="part-no">At the back</p>
+  <h2>What you can't do in the Tonal app</h2>
+  <p>The Tonal app already shows your workouts, your Strength Score over time and each movement's history. These are the
+    things we don't know of a way to do there:</p>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>In Tonal Planner you can</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Put a drop set on only the last set of a movement</td><td><a href="#builder">Custom builder</a></td></tr>
+      <tr><td>Download every set you've done as a spreadsheet</td><td><a href="#export">Workouts, Export</a></td></tr>
+      <tr><td>Search, filter and sort your whole history, with totals for what matches</td><td><a href="#workouts">Workouts</a></td></tr>
+      <tr><td>See all your 1RMs in one sortable list</td><td><a href="#movements">Movements</a></td></tr>
+      <tr><td>Get your weight for any reps in any mode</td><td><a href="#weight-to-match">Weight to match</a></td></tr>
+      <tr><td>See which lifts are climbing, stuck or slipping</td><td><a href="#lift-trends">Lift trends</a></td></tr>
+      <tr><td>Compare every movement in a workout with the last time, on one page</td><td><a href="#workout">One workout</a></td></tr>
+      <tr><td>See the date you're on course for your next milestone</td><td><a href="#dashboard">Dashboard</a>, <a href="#volume">Volume</a></td></tr>
+      <tr><td>Check push against pull, and four other pairs</td><td><a href="#balance">Balance</a></td></tr>
+      <tr><td>Measure what a program did for each lift</td><td><a href="#programs">Programs</a></td></tr>
+      <tr><td>Total up your training with each coach</td><td><a href="#coaches">Coaches</a></td></tr>
+      <tr><td>Find workouts that contain several movements you choose</td><td><a href="#library">Library</a></td></tr>
+      <tr><td>See and print your weights for a whole workout before you start</td><td><a href="#plan">Plan Workout</a></td></tr>
+      <tr><td>Know a workout's projected volume while you build it</td><td><a href="#builder">Custom builder</a></td></tr>
+      <tr><td>Delete many old customs at once</td><td><a href="#customs">Bulk Cleanup</a></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted small">As of December 2026. Tonal updates its app often; if it now does one of these,
+    <a href="/feedback?from=/manual">tell us</a> and we'll correct the list.</p>
+</section>
+
+<section class="part" id="reference">
+  <h2>Filter and sorting reference</h2>
+  <div class="table-scroll"><table class="spec spec-wide">
+    <thead><tr><th>Page</th><th>Filter by</th><th>Sort by</th></tr></thead>
+    <tbody>
+      <tr><th>Workouts</th><td>Search, When, Source, Program, Coach, Target, Body, PRs</td><td>Date, Program, Coach, Workout, Source, Time, Movements, Sets, Volume, PRs</td></tr>
+      <tr><th>Movements</th><td>Search, When, Body, Push / pull, Arm angle, Muscle, Accessory, Show</td><td>Movement, Body, Push / pull, Arm angle, Muscles, Sessions, Volume, Max 1RM, Last 1RM, Last done, In library</td></tr>
+      <tr><th>Library</th><td>Search, Show, Released, Done, Program, Coach, Level, Type, Has movements</td><td>Released, Program, Workout, Coach, Type, Time, Done</td></tr>
+      <tr><th>Programs</th><td>Search, Status, Coach, When</td><td>Any column</td></tr>
+      <tr><th>Coaches</th><td>Search, When</td><td>Any column</td></tr>
+      <tr><th>Lift trends</th><td>When, Body area, Status</td><td>Most done, Biggest gain, Longest since a best, Name</td></tr>
+      <tr><th>Builder's movement list</th><td>Search, Body, Push / pull, Arm angle, Muscle, Accessory</td><td>&mdash;</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="part" id="badges">
+  <h2>Badges and marks</h2>
+  <div class="table-scroll"><table class="spec">
+    <thead><tr><th>Mark</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><th>PR</th><td>A new best estimated 1RM on a movement</td></tr>
+      <tr><th>SF</th><td>Smart Flex</td></tr>
+      <tr><th>E</th><td>Eccentric</td></tr>
+      <tr><th>C</th><td>Chains</td></tr>
+      <tr><th>D</th><td>Drop set</td></tr>
+      <tr><th>W</th><td>Warm-up set, shown dimmed</td></tr>
+      <tr><th>R</th><td>Done in recovery mode; not counted in strength trends</td></tr>
+      <tr><th>ERR</th><td>Probably miscounted by Tonal; left out of 1RM and PRs</td></tr>
+      <tr><th>Light</th><td>A set the workout makes lighter on purpose</td></tr>
+      <tr><th>≈</th><td>An estimate, because the lift is done for time</td></tr>
+      <tr><th>⊕</th><td>Add this movement to your custom workout</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="part" id="glossary">
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>1RM</dt><dd>One-rep max: the most you could lift once. Tonal estimates it from your reps and weight.</dd>
+    <dt>Block</dt><dd>A group of movements done in turn, repeated for a number of sets.</dd>
+    <dt>Custom</dt><dd>A workout you built yourself.</dd>
+    <dt>Daily Lift</dt><dd>A workout Tonal makes for you each day.</dd>
+    <dt>Density</dt><dd>Pounds lifted per minute of workout.</dd>
+    <dt>Last</dt><dd>Your best set from the most recent workout with that movement.</dd>
+    <dt>PR</dt><dd>Personal record. Here, a new best estimated 1RM.</dd>
+    <dt>Strength Score</dt><dd>Tonal's own measure of your overall strength.</dd>
+    <dt>Time under tension</dt><dd>How long your muscles were working against the weight.</dd>
+    <dt>Volume</dt><dd>Total pounds lifted: weight times reps, added up the way Tonal counts it.</dd>
+    <dt>Working set</dt><dd>Any set that isn't a warm-up.</dd>
+  </dl>
+  <p class="manual-end"><a href="#toc-title">Back to contents</a> &middot; <a href="/overview">One-page overview</a> &middot; <a href="/releases">What's new</a></p>
+</section>
+
+</div>
+{% endblock %}

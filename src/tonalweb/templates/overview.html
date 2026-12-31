@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Overview · Tonal Planner (unofficial){% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('/css/manual.css') }}">{% endblock %}
+{% block content %}
+{# One printed page (US Letter). If you add something, print it and check it still fits. #}
+<article class="wrap overview">
+  <header class="overview-head">
+    <p class="section-kicker">Tonal Planner at a glance</p>
+    <h1>See everything you've done on your Tonal. Plan what's next.</h1>
+    <p class="lede">Tonal Planner is a free, unofficial website for Tonal owners. Sign in with your Tonal account and
+      your whole training history is there to search, chart and plan from.</p>
+  </header>
+
+  <div class="overview-cols">
+    <section>
+      <h2>Look back</h2>
+      <p>Every workout, set and rep since day one. Search, filter and sort by coach, program, movement, muscle or PR, and
+        export it all to a spreadsheet.</p>
+    </section>
+    <section>
+      <h2>Measure progress</h2>
+      <p>See which lifts are climbing and which are stuck, how your push compares with your pull, and the date you'll hit
+        your next million pounds.</p>
+    </section>
+    <section>
+      <h2>Plan ahead</h2>
+      <p>Search 7,000+ Tonal workouts by the movements in them. See your weight for every set before you start. Build
+        customs and send them to your Tonal.</p>
+    </section>
+  </div>
+
+  <div class="overview-shots">
+    <figure><img src="{{ asset('/img/manual/volume.webp') }}" width="1512" height="729" alt="Total weight lifted over five years, with the next milestone projected for January 9, 2027"><figcaption>Your lifetime volume, and when you'll reach the next milestone</figcaption></figure>
+    <figure><img src="{{ asset('/img/manual/lift-cards.webp') }}" width="1512" height="762" alt="Cards charting the estimated 1RM of eight lifts, most marked Climbing"><figcaption>Every lift, charted: climbing, plateaued or slipping</figcaption></figure>
+  </div>
+
+  <div class="overview-split">
+    <section class="overview-extra">
+      <h2>What you can't do in the Tonal app</h2>
+      <ul>
+        <li>Get your weight for any reps in any mode, from your own best</li>
+        <li>Print or save a workout with all your weights filled in</li>
+        <li>Find workouts by several movements at once</li>
+        <li>See what a program did for each of your lifts</li>
+        <li>Put a drop set on only the last set</li>
+        <li>Download every set you've ever done</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Your data stays yours</h2>
+      <p>Your password goes straight to Tonal and is never stored. Your workout history stays in your own browser. Nothing on
+        your Tonal changes unless you press a button that says so. No ads, no trackers, and the code is open source.</p>
+      <p class="overview-go"><a class="btn btn-primary" href="/login">Sign in with your Tonal account</a>
+        <a class="btn btn-ghost" href="/manual">Read the owner's manual</a></p>
+      <p class="overview-url">Try it free at <b>tonalplanner.fit</b></p>
+    </section>
+  </div>
+  <p class="muted small overview-legal">Tonal Planner is an independent project, not affiliated with or endorsed by Tonal.
+    Works in any browser, on a computer or phone. Comparison as of December 2026.</p>
+</article>
+{% endblock %}

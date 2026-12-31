@@ -20,7 +20,10 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
-    Release("0.3.9", date(2026, 12, 31), "Send Feedback", (
+    Release("0.3.9", date(2026, 12, 31), "Owner's Manual and Send Feedback", (
+        "There's now an owner's manual, with pictures, covering every page, filter and chart.",
+        "A one-page overview is there to share with other Tonal owners.",
+        "You can read both without signing in.",
         "A new feedback form: request a feature, report a bug, or just get in touch.",
         "Find it at the bottom of the dashboard and of every page. You don't need to be signed in.",
         "Add your email if you'd like a reply.",
