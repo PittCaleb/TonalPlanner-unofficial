@@ -115,6 +115,12 @@ p { margin: 0 0 1em; }
 }
 .nav-group .nav-menu-list { left: -12px; right: auto; top: calc(100% + 18px); min-width: 180px; }
 .nav-menu-list a { padding: 10px 12px; border-radius: 8px; }
+.nav-sign-out { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.nav-sign-out button {
+  width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: left;
+  font: inherit; font-weight: 600; font-size: .95rem; color: var(--muted);
+}
+.nav-sign-out button:hover { background: var(--surface-2); color: var(--text); }
 .nav-menu-list a:hover, .nav-menu-list a[aria-current="page"] { background: var(--surface-2); color: var(--text); }
 .nav-menu-heading {
   margin: 0; padding: 12px 12px 4px; font-size: .68rem; font-weight: 700; text-transform: uppercase;

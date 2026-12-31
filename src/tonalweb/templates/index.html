@@ -1,5 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Tonal Planner (unofficial): dig deeper into your Tonal training{% endblock %}
+{% block head %}
+  {# Tells search engines and AI assistants what this is. It's data, not a script, so nothing runs. #}
+  <script type="application/ld+json">{{ {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Tonal Planner (unofficial)",
+    "url": request.base_url | string,
+    "description": "A free, open-source web app for Tonal owners: plan workouts with your own weights, build customs, search the workout library, and see and export your whole training history. Not affiliated with Tonal.",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    "license": "https://opensource.org/license/mit",
+    "sameAs": [links.tonalweb_github],
+  } | tojson }}</script>
+{% endblock %}
 {% block content %}
 
 <section class="hero">

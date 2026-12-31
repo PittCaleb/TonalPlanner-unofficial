@@ -184,6 +184,7 @@ def create_app(
         return f"/static/{path.lstrip('/')}?v={stamp:x}"
 
     templates.env.globals["asset"] = asset
+    templates.env.globals["time_left"] = time_left
     codec = SessionCodec(secret_key)
     limiter = limiter or AttemptLimiter()
     # Each send makes a new workout on the user's Tonal account; this stops a stuck button or script from piling up.
@@ -1468,6 +1469,14 @@ def _entries(payload: Any) -> list:
     if isinstance(payload, dict):
         payload = payload.get("data") or payload.get("entries") or []
     return [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+
+
+def time_left(seconds: float) -> str:
+    """How long a session has left, like "9 hours", or "45 minutes" once it's under an hour and a half."""
+    minutes = max(1, round(seconds / 60))
+    if minutes >= 90:
+        return f"{round(minutes / 60)} hours"
+    return f"{minutes} minute" + ("" if minutes == 1 else "s")
 
 
 def last_merged() -> str:

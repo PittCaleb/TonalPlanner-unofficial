@@ -553,7 +553,7 @@
     state.next = inProgress(state.entries, state.milestones, totalData && totalData.prediction);
     var e = state.entries;
     els.summary.textContent = plural(e.length, "workout", "workouts") + " with weight lifted, from " + fmtDate(e[0].t) + " to " +
-      fmtDate(e[e.length - 1].t) + ", read from Tonal. Nothing here was saved.";
+      fmtDate(e[e.length - 1].t) + ", read from Tonal and never kept on our server.";
     els.note.textContent = total == null
       ? "Tonal's lifetime total couldn't be read just now, so this is the sum of your workouts and there's no projection."
       : built.scale === 1 ? "The total is Tonal's own lifetime figure."

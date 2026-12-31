@@ -16,7 +16,7 @@
         <p class="section-kicker">Signed in</p>
         <h1 class="dash-title">Hi, {{ session.name }}.</h1>
         <p class="muted">
-          Your session ends on its own in about {{ (session.seconds_left / 60) | round | int }} minutes, or when you sign out.
+          Your session ends on its own in about {{ time_left(session.seconds_left) }}, or when you sign out.
         </p>
       </div>
       <div class="dash-actions">

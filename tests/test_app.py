@@ -1712,6 +1712,39 @@ def test_robots_keeps_crawlers_to_the_public_pages(client):
     assert "Allow: /releases" in robots.text and "Sitemap: http://testserver/sitemap.xml" in robots.text
 
 
+def test_each_public_page_has_its_own_description(client):
+    import re
+    found = {}
+    for path in ["/", "/overview", "/manual", "/about", "/releases", "/privacy", "/feedback"]:
+        page = client.get(path).text
+        text = re.search(r'<meta name="description" content="([^"]+)">', page).group(1)
+        assert 50 < len(text) <= 160, path
+        assert f'<meta property="og:description" content="{text}">' in page
+        found[path] = text
+    assert len(set(found.values())) == len(found)
+
+
+def test_home_page_tells_search_engines_what_it_is(client):
+    import json
+    import re
+    data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', client.get("/").text).group(1))
+    assert data["@type"] == "WebApplication" and data["url"] == "http://testserver/"
+    assert data["isAccessibleForFree"] is True and "unofficial" in data["name"]
+
+
+def test_sign_out_is_in_the_menus_on_every_signed_in_page(client):
+    assert 'action="/logout"' not in client.get("/about").text
+    sign_in(client)
+    for path in ["/balance", "/about"]:
+        page = client.get(path).text
+        assert page.count('class="nav-sign-out" method="post" action="/logout"') == 2   # the Plan menu and the folded one
+
+
+def test_session_time_left_reads_naturally():
+    assert [app_module.time_left(m * 60) for m in (547, 100, 89, 1, 0)] == [
+        "9 hours", "2 hours", "89 minutes", "1 minute", "1 minute"]
+
+
 def test_sitemap_lists_the_public_pages(client):
     import xml.etree.ElementTree as ET
     response = client.get("/sitemap.xml")
