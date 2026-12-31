@@ -56,6 +56,11 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Strength analysis by age and gender.** Compare your strength with people of the same age and gender.
 - **User preferences, if we ever keep them.** First one: whether the scores and weight count up on every load, once per
   workout, or never. The once-per-workout logic is already there, switched off (`ONCE_PER_WORKOUT` in `count-up.js`).
+- **Lock the column headers on tall tables.** On tables with many rows and columns, keep the headers in view while you
+  scroll down: Movements (`/movements`), Programs (`/programs`), the sessions table on each movement's page, and any
+  others like them. The headers are already set to stick (`.data-table thead th` in `site.css`), but it has no effect as
+  you scroll the page, probably because each table sits in a box that scrolls sideways. They need to stop below the
+  site's own header, and still line up when you scroll sideways on a phone.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Getting the word out
