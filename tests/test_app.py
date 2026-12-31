@@ -1651,11 +1651,12 @@ def test_manual_pictures_and_links_all_exist(client):
 
 
 def test_dashboard_ends_with_the_latest_release(client):
+    from markupsafe import escape
     from tonalweb.releases import RELEASES
     sign_in(client)
     page = client.get("/dashboard").text
     note = page[page.index('id="latest-release"'):]
-    assert RELEASES[0].name in note and f"Version {RELEASES[0].version}" in note and 'href="/releases"' in note
+    assert str(escape(RELEASES[0].name)) in note and f"Version {RELEASES[0].version}" in note and 'href="/releases"' in note
     assert page.index('id="tip-jar"') < page.index('id="latest-release"')
 
 
