@@ -658,7 +658,7 @@
     }
     var first = state.entries[0], last = state.entries[state.entries.length - 1];
     els.summary.textContent = fmt(state.entries.length) + " scores from " + fmtDate(first.t) + " to " + fmtDate(last.t) +
-      ", read live from Tonal. Nothing here was saved.";
+      ", read live from Tonal and never kept on our server.";
     var bench = bestBenchmark(data);
     if (bench && bench.percentile != null) {
       els.rank.replaceChildren(el("b", null, bench.percentile + "%"), document.createTextNode(" of Tonal members score lower"));

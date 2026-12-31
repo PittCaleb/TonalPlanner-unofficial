@@ -343,7 +343,7 @@
       }
       var dates = state.records.map(function (r) { return r.date; }).sort();
       els.summary.textContent = "Every strength movement from " + H.fmtDate(dates[0]) + " to " + H.fmtDate(dates[dates.length - 1]) +
-        ", read from Tonal. Nothing here was saved.";
+        ", read from Tonal and never kept on our server.";
       els.body.hidden = false;
       draw();
     }).catch(function (error) {

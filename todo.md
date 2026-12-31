@@ -59,6 +59,14 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
 - **Movements: sort by how far Last 1RM is below your PR.** The Movements page (`/movements`) shows a percentage next to
   Last 1RM, such as −10%, but the column only sorts by the weight. Let it sort by the percentage too, so the lifts
   furthest from (or closest to) your best come first. Movements at their PR count as 0%, and ones with no last 1RM go last.
+- **Movements: filter to ones you haven't done lately.** Show only movements not done in more than 30 days, say, while
+  keeping the current sort: sorted by sessions, that's the lifts you do most but have let slide. The When filter does
+  the opposite (it counts only sessions inside the window), so this needs its own choice, such as "Not in the last 30
+  days", also with 90 days and 12 months. Session counts, volume and 1RMs should stay all-time while it's on.
+- **Movements: pick more than one accessory.** The Accessory filter takes one at a time. Let several be picked, such as
+  handles and rope, and show movements that use any of them.
+- **Movements: filter by on Tonal or off Tonal.** A filter for movements done on the machine or off it, like a pushup.
+  The movement data already says which (`onMachine`).
 - **Lock the column headers on tall tables.** On tables with many rows and columns, keep the headers in view while you
   scroll down: Movements (`/movements`), Programs (`/programs`), the sessions table on each movement's page, and any
   others like them. The headers are already set to stick (`.data-table thead th` in `site.css`), but it has no effect as

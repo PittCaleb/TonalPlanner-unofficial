@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Tonal Planner (unofficial){% endblock %}</title>
-  {% set description = "Plan workouts with your own weights, build customs, and dig into every set you've ever done on your Tonal. Free, open source and unofficial: not affiliated with Tonal." %}
-  <meta name="description" content="{{ description }}">
+  {# Shown under the page's name in search results. Each public page has its own; keep them under about 160 characters. #}
+  <meta name="description" content="{% block description %}Plan workouts with your own weights, build customs, and see every set you've done on your Tonal. Free, open source and not affiliated with Tonal.{% endblock %}">
   {# What a shared link looks like on Reddit, Facebook or in a text. These need full addresses. #}
   {% set site_url = (request.base_url | string).rstrip("/") %}
   <link rel="canonical" href="{{ site_url }}{{ request.url.path }}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tonal Planner (unofficial)">
   <meta property="og:title" content="{% block share_title %}{{ self.title() }}{% endblock %}">
-  <meta property="og:description" content="{{ description }}">
+  <meta property="og:description" content="{{ self.description() }}">
   <meta property="og:url" content="{{ site_url }}{{ request.url.path }}">
   <meta property="og:image" content="{{ site_url }}{{ asset('/icons/share-card.png') }}">
   <meta property="og:image:width" content="1200">
@@ -64,6 +64,7 @@
                 <summary class="nav-group-toggle{% if ns.on %} is-current{% endif %}">{{ name }}<span class="nav-chevron" aria-hidden="true"></span></summary>
                 <div class="nav-menu-list">
                   {% for href, label in links %}<a href="{{ href }}"{{ current(href, here) }}>{{ label }}</a>{% endfor %}
+                  {% if loop.last %}<form class="nav-sign-out" method="post" action="/logout"><button type="submit">Sign out</button></form>{% endif %}
                 </div>
               </details>
             {% endfor %}
@@ -82,6 +83,7 @@
                 <p class="nav-menu-heading">{{ name }}</p>
                 {% for href, label in links %}<a href="{{ href }}"{{ current(href, here) }}>{{ label }}</a>{% endfor %}
               {% endfor %}
+              <form class="nav-sign-out" method="post" action="/logout"><button type="submit">Sign out</button></form>
             </div>
           </details>
           <a class="nav-custom" href="/custom"{% if here == "/custom" %} aria-current="page"{% endif %} aria-label="Custom workout">

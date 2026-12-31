@@ -20,6 +20,11 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.12", date(2026, 12, 31), "Site Polishing", (
+        "Sign out is now in the menu on every page, not just the dashboard.",
+        "The dashboard shows how long you'll stay signed in, in hours instead of minutes.",
+        "The Strength, Volume and Balance pages now say more clearly that your history is never kept on our server.",
+    )),
     Release("0.3.11", date(2026, 12, 31), "Small Fixes", (
         "Last 1RM now skips recovery-mode workouts and movements you skipped, and shows your last real one.",
         "The last number on the Strength benchmark chart is no longer cut off.",

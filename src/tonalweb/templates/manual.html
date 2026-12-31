@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Owner's manual · Tonal Planner (unofficial){% endblock %}
+{% block description %}How to use Tonal Planner, with pictures: every page, filter and chart, plus planning workouts, building customs and exporting your Tonal data.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset('/css/manual.css') }}">{% endblock %}
 {% block content %}
 {# Figures are screenshots in static/img/manual, taken from a real account with the name changed. Figure numbers come
@@ -78,7 +79,8 @@
     <li>Wait while your history is read from Tonal. This usually takes a few seconds; a long history can take 10 to 15.</li>
   </ol>
   <p>There's no separate account to create. Your password goes straight through to Tonal's own sign-in and is never
-    stored. You stay signed in for a few hours, and the dashboard tells you how long is left.</p>
+    stored. You stay signed in for a few hours, and the dashboard tells you how long is left. To sign out sooner, choose <b>Sign out</b> at the bottom of the
+    <b>Plan</b> menu or on the dashboard.</p>
   {% call note() %}<p>If a lot of new people arrive at once, your very first sign-in may wait in a short line. Keep the
     page open and you'll be let in automatically. After that you never wait in line.</p>{% endcall %}
 
@@ -258,7 +260,7 @@
   {% call extra() %}<p><b>Your weight for any reps in any mode</b>, before you start, worked out from your own lifts.</p>{% endcall %}
 
   <h3 id="strength">Strength Score</h3>
-  {% call fig("strength-score", 1136, 634, "Strength Score over 12 months: overall 1,390, upper 1,336, core 1,417, lower 1,416, as four lines with a date strip beneath") %}Twelve months of Strength Score. Drag the strip at the bottom to look at any dates.{% endcall %}
+  {% call fig("strength-score", 1136, 632, "Strength Score over 12 months: overall 1,390, upper 1,336, core 1,417, lower 1,416, as four lines with a date strip beneath") %}Twelve months of Strength Score. Drag the strip at the bottom to look at any dates.{% endcall %}
   <p>Your score after every workout since your first. Click a tile to show or hide its line. Each tile gives the change
     over the dates showing and the change from your last workout.</p>
   {% call fig("muscle-groups", 1568, 457, "Scores for each muscle group with the lowest marked, beside a curve comparing the score with all members") %}Today's score for each muscle, with the lowest in each area marked, and where you stand among Tonal members.{% endcall %}
