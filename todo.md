@@ -92,6 +92,10 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   grid, each square adding up that date across all years. Make the dates you've never worked out on easy to spot, and
   say how many there are. To settle: a date falls on a different day of the week each year, so the grid can't line up
   by day of the week the way a single year does, and February 29 comes up only in leap years.
+- **Badges: support them, with their own landing page.** Show the achievement badges you've earned on Tonal, on a page
+  of their own: each badge, when you earned it, and perhaps the ones still to get. **First step:** find out whether
+  Tonal's API returns badges, and what comes with them (name, picture, date, progress); pytonal has nothing for them
+  yet, so this probably needs a pytonal release first.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 - **A Resources section.** A new part of the site, with its own menu, with helpful things for Tonal owners. Open to
   everyone: the menu and its pages show without signing in.
