@@ -72,6 +72,14 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   others like them. The headers are already set to stick (`.data-table thead th` in `site.css`), but it has no effect as
   you scroll the page, probably because each table sits in a box that scrolls sideways. They need to stop below the
   site's own header, and still line up when you scroll sideways on a phone.
+- **Calendar: show days of the week as a percentage.** Beside the heat map, each day of the week shows an average such
+  as 0.57 workouts a day. Show the share of those days you worked out instead, such as 57% of Mondays. Count days
+  trained, not workouts, so two workouts in one day can't push it past 100%. `weekdayStats` in `calendar.js` already
+  counts both. Volume and PRs keep their average per day trained.
+- **Calendar: an "All years" choice.** Add it to the year picker, and combine every year into one January to December
+  grid, each square adding up that date across all years. Make the dates you've never worked out on easy to spot, and
+  say how many there are. To settle: a date falls on a different day of the week each year, so the grid can't line up
+  by day of the week the way a single year does, and February 29 comes up only in leap years.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
 
 ## Getting the word out
