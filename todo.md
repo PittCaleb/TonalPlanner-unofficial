@@ -92,3 +92,11 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   say how many there are. To settle: a date falls on a different day of the week each year, so the grid can't line up
   by day of the week the way a single year does, and February 29 comes up only in leap years.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
+- **A Resources section.** A new part of the site with helpful things for Tonal owners:
+  - **AI assistance**
+    - Suggested AI prompts for reviewing videos of your workouts, based on ones Caleb has used.
+    - Suggested AI prompts to use with your downloaded workouts (the CSV exports).
+  - **Organization**
+    - Links to 3D prints for Tonal accessory hangers, vertical and horizontal.
+  - **Accessories**
+    - Benches, alternative accessories and floor mats.
