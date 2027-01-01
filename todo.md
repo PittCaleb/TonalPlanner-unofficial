@@ -81,16 +81,3 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   say how many there are. To settle: a date falls on a different day of the week each year, so the grid can't line up
   by day of the week the way a single year does, and February 29 comes up only in leap years.
 - **Share a chart or data as an image.** Export a chart or a set of numbers as an image to share.
-
-## Getting the word out
-
-- **Post Tonal Planner to Reddit's Tonal group** over the New Year's weekend, January 2-3, 2027, while people are home
-  to see it. Before posting:
-  - **A real new workout.** After the next workout, check on the live site that it's added to the saved history
-    correctly: sets, PRs, and time under tension.
-  - **A first visit.** Sign in on a phone and in a private window, with nothing saved. Also try an account with few or no
-    workouts.
-  - **The subreddit's rules** on sharing your own project; ask the moderators if they're unclear.
-  - **The post itself.** Say up front that it's unofficial, free and open source, and answer "why should I give you my
-    password?" before anyone asks.
-  - **No releases that day** unless something is broken, and be around for the first few hours to answer and keep watch.
