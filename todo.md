@@ -25,10 +25,11 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   "<text> - <movement name>" (cut short). So it works more like a custom name for that movement in that workout
   than a note: short text, set on every set of the movement. Empty in every Tonal workout and custom seen so far.
   Not yet checked: what the Tonal screen shows during the set itself.
-- **Custom moves (not needed for the MVP release).** Support Tonal's custom moves, which are probably what the set
+- **Custom named movements (Tonal's custom moves).** Support Tonal's custom moves, which are probably what the set
   `description` above is for: a movement shown under your own name. Find out how Tonal stores and shows them
   (in the app and on the machine), then let the builder make, show and edit them, and have Plan mode show the
-  custom name with the real movement alongside.
+  custom name with the real movement alongside. **First step:** Caleb makes one on his Tonal and does a workout with it,
+  then check what comes back: its name, and whether its sets, 1RM and PRs count toward the real movement or separately.
 - **Custom builder: more than one saved custom.** Today there's one draft per browser; keeping several needs
   server storage, which is a new decision.
 - **Custom builder: highlight setup changes (maybe, only if it becomes a pain point).** Mark where the arm angle or
@@ -100,4 +101,4 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   - **Organization**
     - Links to 3D prints for Tonal accessory hangers, vertical and horizontal.
   - **Accessories**
-    - Benches, alternative accessories and floor mats.
+    - Benches, alternative accessories and floor mats. Plain links only, no affiliate links.
