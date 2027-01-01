@@ -72,6 +72,17 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   others like them. The headers are already set to stick (`.data-table thead th` in `site.css`), but it has no effect as
   you scroll the page, probably because each table sits in a box that scrolls sideways. They need to stop below the
   site's own header, and still line up when you scroll sideways on a phone.
+- **Programs: which one improved your lifts most.** Requested by u/Dinco_laVache on Reddit (January 1, 2027); reply to
+  them there when it's live. The reverse of "What it did for your lifts" on a program's page: compare programs by how
+  much your 1RMs went up, both overall and for one movement you pick, such as Bench Press. The first and last 1RM per
+  movement are already worked out in `program.js`, one program at a time. To settle: how to combine lifts into one
+  overall number (average % change, say), how many sessions or lifts a program needs to count, and what to do about
+  programs started after a long break, where getting back to old numbers looks like a big gain.
+- **Programs: which one raised your Strength Score most.** Requested by u/Dinco_laVache on Reddit (January 1, 2027);
+  reply to them there when it's live. Show the change in Strength Score over each program, and sort by it: overall, and
+  perhaps upper, core and lower. The score history (`/api/strength-score`) has a date and workout ID on each entry, so
+  it can be matched to a program's sessions. To settle: workouts from outside the program in the same weeks also move
+  the score, so either count only the changes from the program's own workouts or say that it's the change over those dates.
 - **Calendar: show days of the week as a percentage.** Beside the heat map, each day of the week shows an average such
   as 0.57 workouts a day. Show the share of those days you worked out instead, such as 57% of Mondays. Count days
   trained, not workouts, so two workouts in one day can't push it past 100%. `weekdayStats` in `calendar.js` already
