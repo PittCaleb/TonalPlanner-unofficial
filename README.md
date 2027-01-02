@@ -15,7 +15,7 @@ Early preview. After a pass-through sign-in, you get:
 - CSV exports for a spreadsheet or an AI assistant: your history set by set, or one row per movement
 - every movement you've done, with its history and trends
 - your Strength Score over time, with Tonal's benchmarks
-- your total weight lifted over time, with how long each milestone took and when you'll reach the next
+- your total weight lifted over time, with how long each milestone took, when you'll reach the next, and how big your workouts are
 - your muscle balance: where your sets or volume go, opposing pairs like push vs pull, muscles you haven't trained lately, and each muscle's share month by month
 - Tonal's coaches and programs, with the workouts in each program
 - Tonal's whole workout library with filters, and a Plan view of any workout with your own weights: print it, save it as an image, put it on your Tonal calendar, or edit it into a custom
