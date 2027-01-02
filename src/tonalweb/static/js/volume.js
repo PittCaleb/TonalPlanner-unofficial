@@ -469,6 +469,8 @@
     return a;
   }
 
+  function daysPerWorkout(days, workouts) { return workouts ? (days / workouts).toFixed(1) : "\u2014"; }
+
   function drawTable() {
     els.table.replaceChildren();
     var next = state.next;
@@ -483,6 +485,9 @@
         : fmt(next.soFar), "col-num");
       cell(tr, next.moreWorkouts ? fmt(next.workouts) + " + ~" + fmt(next.moreWorkouts) + " = ~" +
         fmt(next.workouts + next.moreWorkouts) : fmt(next.workouts), "col-num");
+      // The whole milestone as projected, days and workouts both, so it compares with the finished ones below.
+      cell(tr, next.moreWorkouts ? "~" + daysPerWorkout(next.soFar + next.daysAway, next.workouts + next.moreWorkouts)
+        : daysPerWorkout(next.soFar, next.workouts), "col-num");
       cell(tr, next.workouts ? fmt(next.lifted / next.workouts) : "\u2014", "col-num");
       els.table.appendChild(tr);
     }
@@ -492,6 +497,7 @@
       cell(row, link(ms.entry, fmtDate(ms.entry.t)));
       cell(row, fmt(ms.days), "col-num");
       cell(row, fmt(ms.workouts), "col-num");
+      cell(row, daysPerWorkout(ms.days, ms.workouts), "col-num");
       cell(row, ms.workouts ? fmt(ms.lifted / ms.workouts) : "\u2014", "col-num");
       els.table.appendChild(row);
     });
