@@ -92,6 +92,12 @@ Ideas and planned work, roughly in the order they came up. Nothing here is start
   grid, each square adding up that date across all years. Make the dates you've never worked out on easy to spot, and
   say how many there are. To settle: a date falls on a different day of the week each year, so the grid can't line up
   by day of the week the way a single year does, and February 29 comes up only in leap years.
+- **Calendar: show workouts from outside Tonal.** Requested by u/victorywulf on Reddit (January 1, 2027); reply to them
+  there when it's live. Show on the calendar the other workouts Tonal has picked up from your health data, such as
+  Peloton rides, marked apart from Tonal ones. pytonal can already ask for them (`get_external_activities`), but the
+  site doesn't use it yet. **First step:** check what comes back on an account that has some: the source, type, date
+  and length, how far back it goes, and whether Peloton workouts are in it. To settle: whether they count toward days
+  trained and streaks, or are only shown.
 - **Badges: support them, with their own landing page.** Show the achievement badges you've earned on Tonal, on a page
   of their own: each badge, when you earned it, and perhaps the ones still to get. **First step:** find out whether
   Tonal's API returns badges, and what comes with them (name, picture, date, progress); pytonal has nothing for them
