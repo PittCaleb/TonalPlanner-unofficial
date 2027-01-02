@@ -475,6 +475,7 @@ def create_app(
             daily = optional_list(client.get_daily_metrics, "Daily totals", PREDICTION_DAYS)
             stats["last_volume"] = last_day_volume(daily)
             stats["prediction"] = predict_milestone(stats.get("volume"), daily, date.today())
+            stats["reached"] = milestone_reached(stats.get("volume"), daily, date.today())
         except TonalAuthError:
             return signed_out()
         except requests.RequestException as error:
@@ -1672,6 +1673,36 @@ def predict_milestone(total_volume: Any, daily: list, today: date, days: int = P
         "more_workouts": math.ceil((target - total_volume) / per_workout) if per_workout else None,
         "volume_per_workout": round(per_workout) if per_workout else None,
     }
+
+
+CELEBRATE_DAYS = 30
+
+
+def milestone_reached(total_volume: Any, daily: list, today: date, days: int = CELEBRATE_DAYS) -> Optional[Dict[str, Any]]:
+    """The newest milestone and the day it was reached, if that was in the last `days` days, or None.
+
+    Works back from the lifetime total, taking off each day's volume until what's left is under the milestone.
+    """
+    if not isinstance(total_volume, (int, float)):
+        return None
+    step = milestone_step(total_volume)
+    target = int(total_volume // step) * step
+    if target <= 0:
+        return None
+    lifted = []
+    for day in daily:
+        try:
+            when = date.fromisoformat(str(day.get("date"))[:10])
+        except ValueError:
+            continue
+        if when > today - timedelta(days=days) and isinstance(day.get("totalVolume"), (int, float)):
+            lifted.append((when, day["totalVolume"]))
+    before = total_volume
+    for when, volume in sorted(lifted, reverse=True):
+        before -= volume
+        if before < target:
+            return {"target": target, "step": step, "next": target + milestone_step(target), "date": when}
+    return None
 
 
 def last_day_volume(daily: list) -> int:

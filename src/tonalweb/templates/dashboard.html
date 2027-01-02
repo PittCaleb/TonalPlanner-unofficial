@@ -2,12 +2,30 @@
 {% block title %}Dashboard · Tonal Planner (unofficial){% endblock %}
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
+  <script src="{{ asset('/js/milestones.js') }}" defer></script>
   <script src="{{ asset('/js/calendar.js') }}" defer></script>
   <script src="{{ asset('/js/count-up.js') }}" defer></script>
   <script src="{{ asset('/js/strength-score.js') }}" defer></script>
   <script src="{{ asset('/js/up-next.js') }}" defer></script>
 {% endblock %}
 {% block content %}
+
+{% set m = stats.reached if stats else none %}
+{% if m %}
+<dialog class="party" id="milestone-party" aria-labelledby="milestone-party-title" data-user="{{ session.user_id }}"
+        data-target="{{ m.target }}" data-step="{{ m.step }}" data-total="{{ stats.volume }}" data-date="{{ m.date.isoformat() }}">
+  <div class="confetti" id="milestone-confetti" aria-hidden="true"></div>
+  <div class="party-in">
+    <p class="section-kicker">Milestone reached</p>
+    <h2 id="milestone-party-title"><b>{{ "{:,}".format(m.target) }}</b> <span>lbs lifted</span></h2>
+    <p>You got there on {{ m.date.strftime("%B") }} {{ m.date.day }}, {{ m.date.year }}.</p>
+    <p id="milestone-workout"></p>
+    <p id="milestone-took"></p>
+    <p class="muted">Next stop: {{ "{:,}".format(m.next) }} lbs.</p>
+    <button class="btn btn-primary" type="button" data-close autofocus>Keep lifting</button>
+  </div>
+</dialog>
+{% endif %}
 
 <section class="section">
   <div class="wrap">

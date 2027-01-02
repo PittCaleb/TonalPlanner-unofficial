@@ -20,6 +20,10 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.13", date(2027, 1, 2), "Milestone Celebrations", (
+        "When you pass a milestone for total weight lifted, the dashboard now celebrates it.",
+        "Milestones come every 500,000 lbs up to 3 million, then every million.",
+    )),
     Release("0.3.12", date(2026, 12, 31), "Site Polishing", (
         "Sign out is now in the menu on every page, not just the dashboard.",
         "The dashboard shows how long you'll stay signed in, in hours instead of minutes.",

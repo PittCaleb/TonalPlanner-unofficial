@@ -8,6 +8,7 @@
   var app = document.getElementById("volume-app");
   if (!app) return;
   var H = window.TonalWebHistory;
+  var M = window.TonalWebMilestones;
 
   var SVG = "http://www.w3.org/2000/svg";
   var DAY = 86400000;
@@ -102,41 +103,6 @@
   // then every million all the way back (no 500k milestones at all).
   function stepFor(total) { return total < SMALL_UNTIL ? SMALL_STEP : BIG_STEP; }
   function nextMilestone(value) { return (Math.floor(value / state.step) + 1) * state.step; }
-
-  // Every workout with volume, oldest first, carrying the running total.
-  function build(workouts, total) {
-    var rows = workouts.filter(function (w) { return w.volume > 0 && w.date; }).map(function (w) {
-      var hm = (w.time || "12:00").split(":");
-      return { t: Date.parse(w.date + "T00:00:00Z") + (+hm[0] * 60 + +hm[1]) * 60000, vol: w.volume, id: w.id, name: w.name };
-    }).filter(function (e) { return !isNaN(e.t); });
-    rows.sort(function (a, b) { return a.t - b.t; });
-    var sum = rows.reduce(function (a, e) { return a + e.vol; }, 0);
-    // Tonal's lifetime total runs a fraction of a percent off the sum of its per-workout volumes; scaling the line
-    // to end on it keeps the milestones in step with the dashboard. A big gap means something else, so it's left alone.
-    var scale = total && sum && Math.abs(total / sum - 1) < 0.05 ? total / sum : 1;
-    var cum = 0;
-    rows.forEach(function (e, i) { cum += e.vol * scale; e.cum = cum; e.index = i; });
-    return { entries: rows, sum: sum, scale: scale };
-  }
-
-  // The first workout at or past each milestone, with the days and workouts it took from the one before.
-  function milestonesOf(entries) {
-    var out = [];
-    if (!entries.length) return out;
-    var last = entries[entries.length - 1].cum, target = nextMilestone(0), prev = null, i = 0;
-    var start = dayNumber(entries[0].t);
-    while (target <= last) {
-      while (entries[i].cum < target) i++;
-      var e = entries[i];
-      var fromDay = prev ? dayNumber(prev.entry.t) : start;
-      var days = dayNumber(e.t) - fromDay;
-      out.push({ target: target, entry: e, days: days, workouts: prev ? e.index - prev.entry.index : e.index + 1,
-        lifted: e.cum - (prev ? prev.entry.cum : 0) });
-      prev = out[out.length - 1];
-      target = nextMilestone(target);
-    }
-    return out;
-  }
 
   // The milestone in progress: days and workouts so far, plus the dashboard's projection when there is one.
   function inProgress(entries, milestones, prediction) {
@@ -540,7 +506,7 @@
 
   function render(history, totalData) {
     var total = totalData && typeof totalData.total === "number" ? totalData.total : null;
-    var built = build(history.workouts || [], total);
+    var built = M.build(history.workouts || [], total);
     state.entries = built.entries;
     if (!state.entries.length) {
       els.summary.textContent = "There's no lifted volume in your Tonal history yet.";
@@ -549,7 +515,7 @@
     }
     state.total = total;
     state.step = stepFor(total != null ? total : state.entries[state.entries.length - 1].cum);
-    state.milestones = milestonesOf(state.entries);
+    state.milestones = M.reached(state.entries, state.step);
     state.next = inProgress(state.entries, state.milestones, totalData && totalData.prediction);
     var e = state.entries;
     els.summary.textContent = plural(e.length, "workout", "workouts") + " with weight lifted, from " + fmtDate(e[0].t) + " to " +
