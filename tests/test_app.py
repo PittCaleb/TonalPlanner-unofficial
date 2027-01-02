@@ -947,7 +947,7 @@ def test_volume_page_needs_sign_in_and_links_from_nav_and_dashboard(client, fake
     sign_in(client)
     page = client.get("/volume").text
     for marker in ['id="volume-app"', 'id="volume-next"', 'id="volume-chart"', 'id="volume-brush"', 'data-range="all"',
-                   'id="milestone-table"', "volume.js", "history-data.js", 'href="/volume"']:
+                   'id="milestone-table"', "Days per workout", "volume.js", "history-data.js", 'href="/volume"']:
         assert marker in page
     assert '<a href="/volume">See every milestone</a>' in client.get("/dashboard").text
 
