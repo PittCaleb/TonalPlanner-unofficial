@@ -535,6 +535,7 @@
     if (!state.from || state.preset) applyPreset(state.preset || "all");
     els.body.hidden = false;
     drawBrush(); drawKpis(); drawNext(); drawChart(); drawTable();
+    window.TonalWebSizes.draw(state.entries, state.milestones, state.step);
   }
 
   function start(force) {

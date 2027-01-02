@@ -20,6 +20,9 @@ class Release(NamedTuple):
 
 
 RELEASES: Tuple[Release, ...] = (
+    Release("0.3.15", date(2027, 1, 2), "Workout Sizes", (
+        "The Volume page now has a chart of how much you lift per workout, for any milestone or for all your workouts.",
+    )),
     Release("0.3.14", date(2027, 1, 2), "Days per Workout", (
         "The milestones table on the Volume page now shows your days per workout for each milestone.",
     )),

@@ -3,6 +3,7 @@
 {% block head %}
   <script src="{{ asset('/js/history-data.js') }}" defer></script>
   <script src="{{ asset('/js/milestones.js') }}" defer></script>
+  <script src="{{ asset('/js/workout-sizes.js') }}" defer></script>
   <script src="{{ asset('/js/volume.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -62,6 +63,24 @@
           </thead>
           <tbody></tbody>
         </table>
+      </div>
+
+      <h2 class="dash-sub" id="workout-sizes">Workout sizes</h2>
+      <p class="muted score-note">How many of your workouts fall in each range of pounds lifted, for the milestone you're working on, any earlier one, or all of them.</p>
+      <div class="score-bar sizes-bar-row">
+        <label class="filter"><span>Workouts from</span><select id="sizes-bracket"></select></label>
+        <div class="filter"><span id="sizes-groups-label">Each bar covers</span>
+          <div class="heat-years" role="group" aria-labelledby="sizes-groups-label" id="sizes-groups">
+            <button type="button" class="heat-year" data-size="1000" aria-pressed="false">1,000 lbs</button>
+            <button type="button" class="heat-year" data-size="2000" aria-pressed="true">2,000 lbs</button>
+            <button type="button" class="heat-year" data-size="5000" aria-pressed="false">5,000 lbs</button>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-grid kpi-grid-wide sizes-kpis" id="sizes-kpis" aria-live="polite"></div>
+      <div class="score-chart-wrap">
+        <svg class="score-chart" id="sizes-chart" tabindex="0" role="img" aria-label="Workouts by pounds lifted"></svg>
+        <div class="chart-tooltip" id="sizes-tooltip" role="tooltip" hidden></div>
       </div>
       <p class="fine-print" id="volume-note"></p>
     </div>

@@ -868,6 +868,13 @@ a.session:not(.is-done):hover, a.session:not(.is-done):focus-visible { border-co
 .tip-title { font-weight: 700; margin-bottom: 4px; max-width: 240px; white-space: normal; }
 .tip-milestone { color: var(--accent); font-weight: 700; font-size: .8rem; margin-top: 4px; }
 .volume-next { margin-bottom: 24px; }
+.sizes-bar-row { align-items: flex-end; }
+.sizes-bar-row .filter select { max-width: 100%; }
+@media (max-width: 640px) { .sizes-bar-row .filter { flex: 1 0 100%; } }
+.sizes-kpis { margin-bottom: 16px; }
+.sizes-bar { fill: var(--accent); opacity: .85; }
+.sizes-bar.is-on { opacity: 1; }
+.sizes-count { fill: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
 .milestone-next td { background: var(--surface-2); }
 .score-lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 22px; }
 .score-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
