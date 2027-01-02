@@ -58,9 +58,12 @@
   // Hands the page its copy now, and looks for anything newer behind it.
   function current(userId, version, data) {
     if (saving()) Saved.has(userId).then(function (there) { if (!there) save(userId, data); });
-    if (!isChecked(userId)) lookForNew(userId, version, data);
+    if (isChecked(userId)) announce(data); else lookForNew(userId, version, data);
     return data;
   }
+
+  // For anything that has to wait until the history is up to date, not just a copy that's still being checked.
+  function announce(data) { window.dispatchEvent(new CustomEvent("tw-history-latest", { detail: data })); }
 
   function lookForNew(userId, version, data) {
     if (!data.check) return;
@@ -70,7 +73,7 @@
       .then(function (response) { return response.ok ? response.json() : null; })
     ).then(function (answer) {
       if (!answer) return null;   // couldn't check: the next page tries again
-      if (answer.current) { setChecked(userId); return null; }
+      if (answer.current) { setChecked(userId); announce(data); return null; }
       var merged = answer.full ? null : window.TonalWebHistoryMerge.merge(data, answer);
       if (merged) {
         merged.loadedAt = new Date().toISOString();
@@ -93,6 +96,7 @@
     writeCache(userId, data);
     setChecked(userId);
     save(userId, data);
+    announce(data);
   }
 
   // The volume and strength pages keep small totals of their own, now out of date.

@@ -576,6 +576,30 @@ a.filter-link { text-decoration: none; }
 .focus-banner .section-kicker { margin-bottom: .3em; }
 .focus-banner p.muted { margin: 0; }
 
+/* The celebration for reaching a milestone, over the whole dashboard */
+.party { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px; border: 0;
+  background: none; color: var(--text); overflow: hidden auto; }
+.party[open] { display: grid; place-items: center; }
+.party::backdrop { background: #05070a; }
+.party-in { position: relative; max-width: 100%; text-align: center; animation: party-pop .45s cubic-bezier(.2, 1.5, .4, 1); }
+.party-in h2 { margin: 0 0 20px; line-height: 1.05; }
+.party-in h2 b { display: block; font-size: clamp(3.2rem, 15vw, 8.5rem); font-weight: 850; letter-spacing: -.05em;
+  color: var(--accent); font-variant-numeric: tabular-nums; }
+.party-in h2 span { font-size: clamp(1.6rem, 6vw, 2.6rem); }
+.party-in p { margin: 0 0 .5em; overflow-wrap: anywhere; }
+#milestone-workout, #milestone-took { min-height: 1.6em; }   /* filled in a moment later, without a jump */
+.party-in .btn { margin-top: 16px; font-size: 1.05rem; padding: 12px 30px; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -24px; width: 9px; height: 16px; border-radius: 2px; animation: party-fall 3s ease-in both; }
+.confetti .paper-0 { background: var(--accent); }
+.confetti .paper-1 { background: var(--accent-2); }
+.confetti .paper-2 { background: #4cc9f0; }
+.confetti .paper-3 { background: #ffc93f; }
+.confetti .paper-4 { background: #f4f6f8; }
+@keyframes party-pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes party-fall { to { transform: translateY(calc(100vh + 48px)) rotate(900deg); } }
+@media (prefers-reduced-motion: reduce) { .party-in { animation: none; } .confetti { display: none; } }
+
 /* Next milestone card, on the dashboard and the volume page */
 .milestone {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 8px 40px; align-items: center;
